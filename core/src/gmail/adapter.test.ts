@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { MARGEN_SEGURIDAD_SEGUNDOS, construirQueryListado, crearGmailPort, type GmailClientMinimo } from "./adapter.js";
+import {
+  MARGEN_SEGURIDAD_SEGUNDOS,
+  TOPE_IDS_VENTANA,
+  construirQueryListado,
+  crearGmailPort,
+  type GmailClientMinimo,
+} from "./adapter.js";
+import type { MensajeApi } from "./mapear-mensaje.js";
 
 type ParamsList = { userId: string; labelIds?: string[]; q?: string; maxResults?: number; pageToken?: string };
 
 /** Fake escrito a mano: sirve páginas de ids (newest-first, como Gmail) y registra las llamadas. */
 function crearFake(opts: {
   paginas?: { ids: string[]; next?: string }[];
-  mensaje?: Record<string, unknown>;
+  mensaje?: MensajeApi;
   falla?: Error;
 }) {
   const listCalls: ParamsList[] = [];
@@ -46,11 +53,7 @@ function crearFake(opts: {
 }
 
 describe("construirQueryListado", () => {
-  it("sin fecha: solo excluye mensajes propios", () => {
-    expect(construirQueryListado(null)).toBe("-from:me");
-  });
-
-  it("con fecha: after:<unix segundos menos margen> y -from:me, exacto", () => {
+  it("after:<unix segundos menos margen> y -from:me, exacto", () => {
     const desde = new Date(1_700_000_000_000);
     expect(construirQueryListado(desde)).toBe(`after:${1_700_000_000 - MARGEN_SEGURIDAD_SEGUNDOS} -from:me`);
   });
@@ -66,60 +69,85 @@ describe("construirQueryListado", () => {
 });
 
 describe("crearGmailPort.listarNuevos", () => {
-  it("pide INBOX con q exacta, userId me y maxResults", async () => {
+  const DESDE = new Date(1_700_000_000_000);
+
+  it("pide INBOX con q exacta, userId me y 500 por página", async () => {
     const f = crearFake({ paginas: [{ ids: ["c", "b", "a"] }] });
-    await crearGmailPort(f.client).listarNuevos({ desde: new Date(1_700_000_000_000), max: 50 });
+    await crearGmailPort(f.client).listarNuevos({ desde: DESDE, max: 50 });
     expect(f.listCalls).toEqual([
-      { userId: "me", labelIds: ["INBOX"], q: "after:1699999700 -from:me", maxResults: 50, pageToken: undefined },
+      { userId: "me", labelIds: ["INBOX"], q: "after:1699999700 -from:me", maxResults: 500, pageToken: undefined },
     ]);
   });
 
   it("devuelve del más viejo al más nuevo (Gmail entrega newest-first)", async () => {
     const f = crearFake({ paginas: [{ ids: ["c", "b", "a"] }] });
-    expect(await crearGmailPort(f.client).listarNuevos({ desde: null, max: 10 })).toEqual(["a", "b", "c"]);
+    expect(await crearGmailPort(f.client).listarNuevos({ desde: DESDE, max: 10 })).toEqual({
+      ids: ["a", "b", "c"],
+      hayMas: false,
+    });
   });
 
-  it("sigue la paginación hasta agotar páginas", async () => {
+  it("ventana de 6 ids en 3 páginas con max 4: devuelve los 4 MÁS VIEJOS y hayMas true", async () => {
     const f = crearFake({
       paginas: [
-        { ids: ["e", "d"], next: "1" },
-        { ids: ["c", "b"], next: "2" },
-        { ids: ["a"] },
+        { ids: ["f", "e"], next: "1" },
+        { ids: ["d", "c"], next: "2" },
+        { ids: ["b", "a"] },
       ],
     });
-    const ids = await crearGmailPort(f.client).listarNuevos({ desde: null, max: 10 });
-    expect(ids).toEqual(["a", "b", "c", "d", "e"]);
+    const r = await crearGmailPort(f.client).listarNuevos({ desde: DESDE, max: 4 });
+    expect(r).toEqual({ ids: ["a", "b", "c", "d"], hayMas: true });
     expect(f.listCalls.map((c) => c.pageToken)).toEqual([undefined, "1", "2"]);
   });
 
-  it("corta en max, no pide páginas de más y pide solo lo que falta", async () => {
-    const f = crearFake({
-      paginas: [
-        { ids: ["e", "d", "c"], next: "1" },
-        { ids: ["b", "a"], next: "2" },
-        { ids: ["z"] },
-      ],
+  it("max >= ventana: devuelve todo y hayMas false (también con max igual a la ventana)", async () => {
+    const f = crearFake({ paginas: [{ ids: ["c", "b"], next: "1" }, { ids: ["a"] }] });
+    expect(await crearGmailPort(f.client).listarNuevos({ desde: DESDE, max: 3 })).toEqual({
+      ids: ["a", "b", "c"],
+      hayMas: false,
     });
-    const ids = await crearGmailPort(f.client).listarNuevos({ desde: null, max: 4 });
-    expect(ids).toEqual(["b", "c", "d", "e"]);
-    expect(f.listCalls).toHaveLength(2);
-    expect(f.listCalls[1]?.maxResults).toBe(1);
+    const g = crearFake({ paginas: [{ ids: ["c", "b", "a"] }] });
+    expect(await crearGmailPort(g.client).listarNuevos({ desde: DESDE, max: 100 })).toEqual({
+      ids: ["a", "b", "c"],
+      hayMas: false,
+    });
   });
 
-  it("sin mensajes -> lista vacía", async () => {
+  it("tope duro: más de 2000 ids en la ventana lanza error explícito", async () => {
+    expect(TOPE_IDS_VENTANA).toBe(2000);
+    const pag = (n: number, next?: string) => ({
+      ids: Array.from({ length: 500 }, (_, i) => `p${n}-${i}`),
+      next,
+    });
+    const f = crearFake({ paginas: [pag(0, "1"), pag(1, "2"), pag(2, "3"), pag(3, "4"), pag(4)] });
+    await expect(crearGmailPort(f.client).listarNuevos({ desde: DESDE, max: 10 })).rejects.toThrow(/2000/);
+  });
+
+  it("exactamente el tope no lanza", async () => {
+    const pag = (n: number, next?: string) => ({
+      ids: Array.from({ length: 500 }, (_, i) => `p${n}-${i}`),
+      next,
+    });
+    const f = crearFake({ paginas: [pag(0, "1"), pag(1, "2"), pag(2, "3"), pag(3)] });
+    const r = await crearGmailPort(f.client).listarNuevos({ desde: DESDE, max: 10 });
+    expect(r.ids).toHaveLength(10);
+    expect(r.hayMas).toBe(true);
+  });
+
+  it("sin mensajes -> vacío y hayMas false", async () => {
     const f = crearFake({ paginas: [{ ids: [] }] });
-    expect(await crearGmailPort(f.client).listarNuevos({ desde: null, max: 10 })).toEqual([]);
+    expect(await crearGmailPort(f.client).listarNuevos({ desde: DESDE, max: 10 })).toEqual({ ids: [], hayMas: false });
   });
 
-  it("max <= 0 -> vacío sin llamar a la API", async () => {
+  it("max <= 0 lanza (contrato inválido) sin llamar a la API", async () => {
     const f = crearFake({ paginas: [{ ids: ["a"] }] });
-    expect(await crearGmailPort(f.client).listarNuevos({ desde: null, max: 0 })).toEqual([]);
+    await expect(crearGmailPort(f.client).listarNuevos({ desde: DESDE, max: 0 })).rejects.toThrow(/max/);
     expect(f.listCalls).toHaveLength(0);
   });
 
   it("propaga errores de la API", async () => {
     const f = crearFake({ falla: new Error("quota") });
-    await expect(crearGmailPort(f.client).listarNuevos({ desde: null, max: 5 })).rejects.toThrow("quota");
+    await expect(crearGmailPort(f.client).listarNuevos({ desde: DESDE, max: 5 })).rejects.toThrow("quota");
   });
 });
 

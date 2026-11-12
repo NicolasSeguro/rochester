@@ -31,22 +31,25 @@ export interface GmailClientMinimo {
  */
 export const MARGEN_SEGURIDAD_SEGUNDOS = 300;
 
-export function construirQueryListado(desde: Date | null): string {
-  if (!desde) return "-from:me";
+export function construirQueryListado(desde: Date): string {
   const segundos = Math.floor(desde.getTime() / 1000) - MARGEN_SEGURIDAD_SEGUNDOS;
   return `after:${segundos} -from:me`;
 }
+
+const POR_PAGINA = 500;
+/** Tope duro de ids en una ventana. Si se supera, es un error explícito: nunca se trunca en silencio. */
+export const TOPE_IDS_VENTANA = 2000;
 
 export function crearGmailPort(client: GmailClientMinimo): GmailPort {
   const messages = client.users.messages;
   return {
     /**
-     * Gmail lista del más nuevo al más viejo. Se toman hasta `max` ids (los más nuevos de la
-     * ventana) y se devuelven invertidos. Si la ventana tiene más de `max` mensajes, los más
-     * viejos quedan fuera: el caller debe dimensionar `max` según la ventana.
+     * Pagina la ventana COMPLETA (Gmail lista newest-first y no hay otra forma de saber cuáles son
+     * las más viejas), la ordena oldest-first y devuelve las `max` más viejas. `hayMas` indica que
+     * quedaron mensajes más nuevos en la ventana. Ver la regla de avance del cursor en port.ts.
      */
     async listarNuevos({ desde, max }) {
-      if (max <= 0) return [];
+      if (!Number.isInteger(max) || max <= 0) throw new Error(`listarNuevos: max inválido (${max})`);
       const q = construirQueryListado(desde);
       const ids: string[] = [];
       let pageToken: string | undefined;
@@ -55,15 +58,19 @@ export function crearGmailPort(client: GmailClientMinimo): GmailPort {
           userId: "me",
           labelIds: ["INBOX"],
           q,
-          maxResults: max - ids.length,
+          maxResults: POR_PAGINA,
           pageToken,
         });
-        for (const m of data.messages ?? []) {
-          if (m.id && ids.length < max) ids.push(m.id);
+        for (const m of data.messages ?? []) if (m.id) ids.push(m.id);
+        if (ids.length > TOPE_IDS_VENTANA) {
+          throw new Error(
+            `listarNuevos: la ventana supera el tope de ${TOPE_IDS_VENTANA} mensajes; hay que acortar el intervalo de polling o revisar el cursor`,
+          );
         }
-        pageToken = ids.length < max ? (data.nextPageToken ?? undefined) : undefined;
+        pageToken = data.nextPageToken ?? undefined;
       } while (pageToken);
-      return ids.reverse();
+      ids.reverse();
+      return { ids: ids.slice(0, max), hayMas: ids.length > max };
     },
 
     async obtener(id) {

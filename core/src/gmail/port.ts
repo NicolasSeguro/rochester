@@ -26,8 +26,19 @@ export type RespuestaSaliente = {
 };
 
 export interface GmailPort {
-  /** IDs de mensajes nuevos en INBOX, del más viejo al más nuevo, hasta `max`. */
-  listarNuevos(opts: { desde: Date | null; max: number }): Promise<string[]>;
+  /**
+   * Mensajes de INBOX recibidos desde `desde` (con un margen de seguridad hacia atrás), ordenados del
+   * más viejo al más nuevo. Devuelve los `max` MÁS VIEJOS; `hayMas` es true si quedaron más nuevos en
+   * la ventana. `desde` es obligatorio: el puerto nunca recorre todo el historial (el poller lo siembra).
+   * Lanza si la ventana excede el tope duro de ids (nunca trunca en silencio).
+   *
+   * REGLA DE AVANCE DEL CURSOR (`syncState.ultimoPollOkEn`) para el poller:
+   *  - hayMas = true  -> avanzar a la `fechaInterna` del ÚLTIMO mensaje procesado por completo.
+   *  - hayMas = false -> avanzar al instante de INICIO del ciclo, capturado ANTES de listar.
+   *  - Si `obtener` (o el procesamiento) falla a mitad del lote, NO avanzar más allá del último
+   *    mensaje procesado por completo. Avanzar acá perdería mensajes sin que nadie se entere.
+   */
+  listarNuevos(opts: { desde: Date; max: number }): Promise<{ ids: string[]; hayMas: boolean }>;
   obtener(id: string): Promise<MensajeGmail>;
   enviar(r: RespuestaSaliente): Promise<{ id: string }>;
 }
