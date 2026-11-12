@@ -64,4 +64,21 @@ describe("evaluarReglasPrevias", () => {
     );
     expect(r).toEqual({ ignorar: true, motivo: "auto_submitted" });
   });
+
+  it.each(["List-Unsubscribe", "List-Id", "list-unsubscribe"])("ignora mensajes con header %s (lista de distribución)", (nombre) => {
+    const r = evaluarReglasPrevias(h(["From", "ana@proveedor.com"], [nombre, "<mailto:x@lista.com>"]), PROPIA);
+    expect(r).toEqual({ ignorar: true, motivo: "lista_distribucion" });
+  });
+
+  it("ignora Return-Path nulo (<>), con o sin espacios, típico de bounces y auto-respuestas", () => {
+    for (const valor of ["<>", " <> "]) {
+      const r = evaluarReglasPrevias(h(["From", "ana@proveedor.com"], ["Return-Path", valor]), PROPIA);
+      expect(r).toEqual({ ignorar: true, motivo: "return_path_nulo" });
+    }
+  });
+
+  it("no ignora un Return-Path normal", () => {
+    const r = evaluarReglasPrevias(h(["From", "ana@proveedor.com"], ["Return-Path", "<ana@proveedor.com>"]), PROPIA);
+    expect(r).toEqual({ ignorar: false });
+  });
 });
