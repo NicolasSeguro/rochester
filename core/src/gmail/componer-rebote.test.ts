@@ -335,3 +335,53 @@ describe("componerRebote - asunto: folding y encoded-words entrantes", () => {
     expect(h(p, "Subject")[0]?.value).toBe("Re: =?UTF-8?X?zzz?=");
   });
 });
+
+describe("componerRebote - detección de automáticos y alias propios", () => {
+  it("rechaza variantes con separadores", () => {
+    for (const from of [
+      "no.reply@prov.com",
+      "no_reply@prov.com",
+      "do.not.reply@prov.com",
+      "mailer_daemon@prov.com",
+      "bounce@prov.com",
+      "bounces@prov.com",
+      "bounce+abc@prov.com",
+      "notifications@prov.com",
+      "notification-center@prov.com",
+      "facturas.noreply@prov.com",
+    ]) {
+      expect(() => componerRebote({ ...base, from }), from).toThrow(/autom/i);
+    }
+  });
+
+  it("no rechaza nombres que solo contienen la cadena sin separador", () => {
+    for (const from of ["bernoreply@prov.com", "abouncer@prov.com", "ana.postmasterio@prov.com", "bouncer@prov.com"]) {
+      expect(() => componerRebote({ ...base, from }), from).not.toThrow();
+    }
+  });
+
+  it("rechaza la propia casilla como alias +tag", () => {
+    expect(() => componerRebote({ ...base, from: "recepcion+x@rochester.example" })).toThrow(/propia/i);
+    expect(() => componerRebote({ ...base, casillaPropia: "recepcion+a@rochester.example", from: "recepcion@rochester.example" })).toThrow(/propia/i);
+  });
+
+  it("casilla @gmail.com: ignora puntos, +tag y googlemail.com", () => {
+    const own = "rochester.facturas@gmail.com";
+    for (const from of [
+      "rochesterfacturas@gmail.com",
+      "rochester.facturas+z@gmail.com",
+      "rochesterfacturas@googlemail.com",
+      "r.o.chester.facturas@GoogleMail.com",
+    ]) {
+      expect(() => componerRebote({ ...base, casillaPropia: own, from }), from).toThrow(/propia/i);
+    }
+  });
+
+  it("fuera de gmail los puntos SÍ distinguen cuentas", () => {
+    expect(() => componerRebote({ ...base, from: "re.cepcion@rochester.example" })).not.toThrow();
+  });
+
+  it("otro usuario de gmail no se confunde con la propia", () => {
+    expect(() => componerRebote({ ...base, casillaPropia: "rochester.facturas@gmail.com", from: "otra.persona@gmail.com" })).not.toThrow();
+  });
+});

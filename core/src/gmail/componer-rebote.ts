@@ -28,7 +28,9 @@ const MAX_BYTES_PALABRA = 45; // 45 bytes -> 60 chars base64 -> encoded-word de 
 const EMAIL_ESTRICTO = /^[^\s<>,"';()]+@[^\s<>,"';()]+\.[^\s<>,"';()]+$/;
 const ASCII_IMPRIMIBLE = /^[\x21-\x7e]+$/;
 const ID_MENSAJE = /^<[\x21-\x3b\x3d\x3f-\x7e]+>$/; // ASCII imprimible sin espacios ni < >
-const LOCAL_AUTOMATICO = /mailer-daemon|postmaster|no-?reply|do-?not-?reply/i;
+// Anclado en separadores: `no.reply`, `bounce+x` caen; `bernoreply` o `bouncer` no.
+const LOCAL_AUTOMATICO =
+  /(^|[._+-])(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer[-_.]?daemon|postmaster|bounces?|notifications?)([._+-]|$)/i;
 const MAX_LINEA = 78;
 const CONTROL = new RegExp("[\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]", "g");
 
@@ -115,6 +117,19 @@ function plegarAscii(valor: string): string {
   return lineas.join("\r\n").slice("Subject: ".length);
 }
 
+/** Forma canónica de un buzón para comparar: sin +tag; en gmail.com/googlemail.com además sin puntos. */
+function canonicoBuzon(email: string): string {
+  const e = email.trim().toLowerCase();
+  const at = e.lastIndexOf("@");
+  let local = e.slice(0, at).split("+")[0]!;
+  let dominio = e.slice(at + 1);
+  if (dominio === "gmail.com" || dominio === "googlemail.com") {
+    local = local.replace(/\./g, "");
+    dominio = "gmail.com";
+  }
+  return `${local}@${dominio}`;
+}
+
 function idValido(s: string): boolean {
   return s.length <= MAX_LARGO_ID && ID_MENSAJE.test(s);
 }
@@ -138,7 +153,9 @@ function base64En76(texto: string): string {
  *
  * Defensa en profundidad (además del Gate):
  *  - Destino y Message-ID/References deben ser ASCII imprimible (`[\x21-\x7e]`); NUL, controles, U+0085 y no-ASCII se rechazan (destino) u omiten (ids).
- *  - Se lanza si el destino es la propia casilla o una dirección automática (mailer-daemon, postmaster, no-reply, do-not-reply).
+ *  - Se lanza si el destino es la propia casilla (incluye alias +tag y, en gmail.com/googlemail.com, variantes con puntos)
+ *    o una dirección automática (no-reply, do-not-reply, mailer-daemon, postmaster, bounce(s), notification(s)), detectada
+ *    por tokens delimitados por . _ + - para no dar falsos positivos tipo `bernoreply`.
  *  - El asunto entrante se decodifica (RFC 2047), se sanea, se trunca y se re-codifica; los ASCII largos se pliegan a ~78 columnas.
  */
 export function componerRebote(e: EntradaRebote): RespuestaSaliente {
@@ -154,7 +171,7 @@ export function componerRebote(e: EntradaRebote): RespuestaSaliente {
   }
   const desde = e.casillaPropia.trim();
   if (!EMAIL_ESTRICTO.test(desde)) throw new Error("casillaPropia inválida");
-  if (para === desde.toLowerCase()) throw new Error("No se responde a la propia casilla (riesgo de loop)");
+  if (canonicoBuzon(para) === canonicoBuzon(desde)) throw new Error("No se responde a la propia casilla (riesgo de loop)");
   if (LOCAL_AUTOMATICO.test(para.slice(0, para.lastIndexOf("@")))) {
     throw new Error("No se responde a direcciones automáticas (mailer-daemon, postmaster, no-reply)");
   }
