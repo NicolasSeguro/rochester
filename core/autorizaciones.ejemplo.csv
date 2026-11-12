@@ -1,0 +1,4 @@
+nombre,email,whatsapp,rubro,cc,tope_por_factura,tope_mensual
+Ana Ejemplo,ana@example.com,+5491100000001,Limpieza,CC-10,150000.00,900000.00
+Beto Ejemplo,beto@example.com,,Mantenimiento,CC-20,300000,1500000
+"Ceci, Ejemplo",ceci@example.com,+5491100000003,Lavandería,CC-30,,
