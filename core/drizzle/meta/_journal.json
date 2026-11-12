@@ -15,6 +15,13 @@
       "when": 1794505032471,
       "tag": "0001_boring_vanisher",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794509586452,
+      "tag": "0002_gigantic_cannonball",
+      "breakpoints": true
     }
   ]
 }

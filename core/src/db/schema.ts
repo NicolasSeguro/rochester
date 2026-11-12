@@ -128,8 +128,14 @@ export const mensajesEntrantes = pgTable(
   },
   (t) => [
     uniqueIndex("mensajes_entrantes_gmail_message_id_uq").on(t.gmailMessageId),
-    // Cooldown de rebotes: "¿ya le rebotamos a este remitente hace poco?"
-    index("mensajes_entrantes_cooldown_idx").on(t.tenantId, t.remitente, t.reboteEnviadoEn),
+    // Cooldown de rebotes: "¿ya le rebotamos a este remitente hace poco?" La consulta (mensajes/sql.ts, sqlUltimoRebote)
+    // compara por clave normalizada (minúsculas, sin +tag), así que el índice es sobre ESA MISMA expresión: si el texto
+    // difiere, el planner no lo usa (lo verifica src/db/indice-cooldown.test.ts).
+    index("mensajes_entrantes_cooldown_expr_idx").on(
+      t.tenantId,
+      sql`regexp_replace(lower(${t.remitente}), '\\+[^@]*@', '@')`,
+      t.reboteEnviadoEn,
+    ),
   ],
 );
 

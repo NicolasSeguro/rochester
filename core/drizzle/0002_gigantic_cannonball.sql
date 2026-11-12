@@ -1,0 +1,2 @@
+DROP INDEX "mensajes_entrantes_cooldown_idx";--> statement-breakpoint
+CREATE INDEX "mensajes_entrantes_cooldown_expr_idx" ON "mensajes_entrantes" USING btree ("tenant_id",regexp_replace(lower("remitente"), '\+[^@]*@', '@'),"rebote_enviado_en");
