@@ -16,7 +16,7 @@ Todo se corre desde `core/`. Los comandos y las variables de este documento est�
 ## 2. Prerrequisitos
 
 1. **Postgres** accesible y su URL en `DATABASE_URL` (en `core/.env`).
-2. **Cargar el entorno.** El servidor (`npm run dev` / `npm start`) NO lee `.env` por sí solo; los scripts `seed`, `import:autorizaciones` y `gmail:auth` sí. Para el servidor y las migraciones:
+2. **Cargar el entorno.** El servidor (`npm run dev` / `npm start`) y los scripts (`seed`, `import:autorizaciones`, `gmail:auth`) leen `core/.env` solos (sin pisar variables ya definidas en el entorno; si no hay `.env` usan solo el entorno). Para `npm run db:migrate`, drizzle-kit también busca `.env` en el directorio actual (lo vemos en su código, no lo corrimos contra una DB); si no encuentra `DATABASE_URL`, cargalo a mano:
    ```bash
    set -a; source .env; set +a
    ```
@@ -117,9 +117,8 @@ Orden recomendado:
 
 1. Prerrequisitos de la sección 2 y credenciales de la sección 3 listos. Poné en `.env`: `GMAIL_POLLING_ENABLED=true`, `GMAIL_USER=<receptora>`, `BOUNCE_DRY_RUN=true`, `POLL_INTERVAL_MS=10000`.
 2. Importá un CSV con la cuenta emisora (o con otra cuenta tuya) como autorizada si querés probar el caso "aceptado".
-3. Levantá el servidor:
+3. Levantá el servidor (lee `core/.env` solo):
    ```bash
-   set -a; source .env; set +a
    npm run dev
    ```
    Tiene que loguear `BOUNCE_DRY_RUN=ON`.
@@ -178,13 +177,16 @@ select fuente, ultimo_poll_ok_en, actualizado_en from sync_state;
 | `obsoleto` | Sin ciclo OK hace más de `max(3 x POLL_INTERVAL_MS, 5 min)`. |
 
 **Logs a buscar** (JSON de Fastify/pino; filtrá por `requiere_atencion`):
-- `requiere_atencion: true` + `evento: "gmail_auth_invalida"`: credenciales vencidas o revocadas (sección 3).
+- `requiere_atencion: true` + `evento: "gmail_auth_invalida"` (msg igual): credenciales vencidas o revocadas, o 401/403 de Gmail (sección 3). Se loguea en cada ciclo fallido y por mensaje; nada se pierde mientras tanto.
+- `requiere_atencion: true` + `evento: "db_config_invalida"`: Postgres devolvió un error de schema/permisos/auth/config (SQLSTATE 28, 3D, 3F, 42, 0A, 55, 58, XX, F0: por ejemplo tabla inexistente porque falta migrar). Es transitorio: no cuenta intentos y se reintenta hasta que se arregle.
+- `requiere_atencion: true` + `evento: "tls_invalido"`: error de certificado/TLS (`CERT_*`, `SELF_SIGNED_CERT_IN_CHAIN`, `ERR_TLS_*`, `ERR_SSL_*`...). Transitorio con aviso fuerte (proxy corporativo, reloj o CA del contenedor).
+- `requiere_atencion: true`, `evento: "envio_ambiguo_reiterado"`: 5 o más rebotes con envío ambiguo en 15 min (se avisa una vez cada 15 min).
 - `requiere_atencion: true`, msg `mensaje veneno: se marca 'error' y se saltea`: un mail falló 10 veces con error permanente.
 - `requiere_atencion: true`, msg `ciclo de polling colgado (watchdog)`.
 - `requiere_atencion: true`, msg `envio_ambiguo_sin_causa_conocida`: el envío del rebote falló sin señal de red/HTTP (probable bug nuestro).
-- Warn `envio_ambiguo: true`: el envío falló de forma ambigua (timeout, 5xx); el mensaje queda `rebotado` y NO se reintenta.
+- Warn `envio_ambiguo: true`: el envío falló de forma ambigua (timeout, reset, 5xx); el mensaje queda `rebotado` y NO se reintenta. Queda rastro en la columna `error` (`envio_ambiguo: ...`): `select * from mensajes_entrantes where error like 'envio_ambiguo:%'`.
 - Info por mensaje: `{ gmailMessageId, dominio, accion, causal, motivoIgnorado }`; en dry-run msg `dry-run: rebote NO enviado`.
-- Warn `mensaje_no_disponible`: Gmail devolvió 404 al obtenerlo (borrado entre listar y leer).
+- Warn `mensaje_no_disponible`: Gmail devolvió 404 al obtenerlo. NO se descarta de entrada (la consistencia eventual de Gmail puede dar 404 sobre un mail legítimo): el lote se frena y se reintenta; recién al 3er 404 queda `ignorado / mensaje_no_disponible` y la cola sigue.
 
 ## 7. Guion sugerido para el video (5 a 6 pasos)
 
@@ -199,7 +201,7 @@ select fuente, ultimo_poll_ok_en, actualizado_en from sync_state;
 
 - **Mails indexados tarde:** la ventana de búsqueda arranca 300 s antes del cursor. Un mail cuyo `internalDate` sea más viejo que eso respecto del cursor (menos el desfase de reloj local vs Gmail) no se recupera.
 - **`internalDate` retroactivo** (importaciones IMAP, mails restaurados) anterior a `cursor - 300 s`: NO se procesa.
-- **Mensaje veneno:** si procesar un mail falla de forma permanente, se cuentan intentos; tras 10 queda en `error` (con el texto en la columna `error` y un log `requiere_atencion`) y el poller sigue con los demás. Los fallos transitorios (red, 5xx, 429, credenciales) NO cuentan intentos: se reintenta con backoff indefinidamente.
+- **Mensaje veneno:** si procesar un mail falla de forma permanente, se cuentan intentos; tras 10 queda en `error` (con el texto en la columna `error` y un log `requiere_atencion`) y el poller sigue con los demás. Los fallos transitorios NO cuentan intentos: se reintenta con backoff indefinidamente. Son transitorios: red y sockets (`E*`, `UND_ERR_*`, `ERR_SOCKET_*`, `ERR_HTTP2_*`, `ERR_STREAM_*`, en general cualquier código con forma de constante salvo `ERR_INVALID_ARG_*` y otros bugs de programación), 5xx/408/429, cuotas de Gmail, credenciales (401/403/OAuth), TLS y errores de configuración de la DB. Son permanentes (cuentan intentos): un 4xx explícito (400/404/410/422...), errores de datos de Postgres (clases 22 y 23) y errores sin ninguna señal de red/DB/HTTP.
 - **Mails con `List-Unsubscribe` o `List-Id` se ignoran** (`motivo_ignorado=lista_distribucion`), aunque el remitente esté autorizado. Una factura de un proveedor enviada desde una plataforma de facturación o mailing con esos headers cae acá. Es visible en la tabla; si pasa con un proveedor real, hay que verlo con el equipo antes de relajar la regla.
 - **Otras reglas que ignoran:** `Auto-Submitted` distinto de `no`, `Precedence: bulk/list/junk`, `Return-Path: <>`, remitentes `mailer-daemon/postmaster/no-reply/do-not-reply`, y nuestra propia casilla.
 - **Un único buzón por instalación** (`GMAIL_USER`). `gmail_message_id` es único global (no por tenant): hay que revisarlo antes de pasar a multi-casilla.
