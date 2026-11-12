@@ -56,17 +56,21 @@ export const tenants = pgTable("tenants", {
 
 // ─── Empresas (razones sociales) ─────────────────────────────────────────────
 
-export const empresas = pgTable("empresas", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  tenantId: uuid("tenant_id")
-    .notNull()
-    .references(() => tenants.id),
-  nombre: text("nombre").notNull(),
-  slug: text("slug").notNull(),       // classic | calafate | bariloche | lobos | concept
-  cuit: text("cuit"),                 // pendiente de Rochester
-  activo: boolean("activo").notNull().default(true),
-  creadoEn: timestamp("creado_en").notNull().defaultNow(),
-});
+export const empresas = pgTable(
+  "empresas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id),
+    nombre: text("nombre").notNull(),
+    slug: text("slug").notNull(),       // classic | calafate | bariloche | lobos | concept
+    cuit: text("cuit"),                 // pendiente de Rochester
+    activo: boolean("activo").notNull().default(true),
+    creadoEn: timestamp("creado_en").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("empresas_tenant_slug_uq").on(t.tenantId, t.slug)],
+);
 
 // ─── Autorizaciones (Gate 0) ──────────────────────────────────────────────────
 // Quién puede enviar facturas. Si no está acá → rebote automático.

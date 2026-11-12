@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "empresas_tenant_slug_uq" ON "empresas" USING btree ("tenant_id","slug");
