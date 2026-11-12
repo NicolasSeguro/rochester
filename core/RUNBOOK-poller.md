@@ -15,24 +15,50 @@ Todo se corre desde `core/`. Los comandos y las variables de este documento est�
 
 ## 2. Prerrequisitos
 
-1. **Postgres** accesible y su URL en `DATABASE_URL` (en `core/.env`).
-2. **Cargar el entorno.** El servidor (`npm run dev` / `npm start`) y los scripts (`seed`, `import:autorizaciones`, `gmail:auth`) leen `core/.env` solos (sin pisar variables ya definidas en el entorno; si no hay `.env` usan solo el entorno). Para `npm run db:migrate`, drizzle-kit también busca `.env` en el directorio actual (lo vemos en su código, no lo corrimos contra una DB); si no encuentra `DATABASE_URL`, cargalo a mano:
+**Máquina limpia (hacelo una vez):**
+
+1. **Node >= 20.12** (`node -v`). El servidor usa `process.loadEnvFile`, que no existe en versiones anteriores.
+2. Dependencias, desde `core/`:
    ```bash
-   set -a; source .env; set +a
+   npm install
    ```
-3. **Migraciones** (`drizzle-kit migrate`, aplica `core/drizzle/*.sql` sobre `DATABASE_URL`):
+3. **Postgres local.** Si no tenés uno, con Docker:
+   ```bash
+   docker run --name rochester-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=rochester -p 5432:5432 -d postgres:16
+   ```
+   Y en `core/.env`: `DATABASE_URL=postgres://postgres:postgres@localhost:5432/rochester`
+4. Creá tu `.env` a partir del ejemplo:
+   ```bash
+   cp .env.example .env
+   ```
+   Después completalo con el bloque de la sección 4.
+5. Para frenar el servidor: `Ctrl+C` en la terminal donde corre.
+
+> **Ojo con el entorno de la shell.** El servidor y los scripts leen `core/.env` solos, pero NUNCA pisan una variable que ya esté definida en la shell: el entorno le gana al `.env`. Si alguna vez hiciste `export BOUNCE_DRY_RUN=...` (o `source .env` / `set -a`) en esa terminal, los cambios que hagas después en el `.env` se van a ignorar sin avisar y el dry-run puede quedar prendido. Abrí una terminal nueva o hacé `unset` de esas variables.
+>
+> Además, `npm run dev` (`tsx watch`) NO reinicia cuando cambia el `.env`: después de editarlo, frená (`Ctrl+C`) y volvé a levantar.
+
+**Base de datos y maestro:**
+
+1. **Migraciones** (`drizzle-kit migrate`, aplica `core/drizzle/*.sql` sobre `DATABASE_URL`; drizzle-kit también lee `core/.env` desde el directorio actual):
    ```bash
    npm run db:migrate
    ```
-4. **Seed** (idempotente: crea el tenant `TENANT_SLUG` y las 5 empresas):
+2. **Seed** (idempotente: crea el tenant `TENANT_SLUG` y las 5 empresas):
    ```bash
    npm run seed
    ```
-5. **Importar el maestro de autorizaciones.** Sin filas acá, TODO remitente es "no autorizado".
+3. **Preparar el CSV con TUS cuentas.** `autorizaciones.ejemplo.csv` solo trae direcciones `example.com`: si lo importás tal cual, ninguna cuenta real va a estar autorizada y el caso "aceptado" nunca ocurre. Copialo y reemplazá los emails por tus cuentas emisoras:
    ```bash
-   npm run import:autorizaciones -- autorizaciones.ejemplo.csv
+   cp autorizaciones.ejemplo.csv mis-autorizaciones.csv
    ```
-   Formato del CSV (ver `core/autorizaciones.ejemplo.csv`):
+   - Dejá la cuenta emisora que va a figurar como autorizada. Si querés mostrar el caso "inactivo", agregá una segunda cuenta tuya (después se desactiva con SQL, ver abajo).
+   - La dirección tiene que coincidir **exactamente** con el From del mail. El maestro se compara solo en minúsculas (el import guarda el email en minúsculas y el Gate compara en minúsculas): los puntos del nombre en Gmail y los `+alias` NO se normalizan, así que `ana.perez@gmail.com`, `anaperez@gmail.com` y `anaperez+x@gmail.com` son tres remitentes distintos.
+4. **Importar el maestro.** Sin filas acá, TODO remitente es "no autorizado".
+   ```bash
+   npm run import:autorizaciones -- mis-autorizaciones.csv
+   ```
+   Formato del CSV:
    ```csv
    nombre,email,whatsapp,rubro,cc,tope_por_factura,tope_mensual
    Ana Ejemplo,ana@example.com,+5491100000001,Limpieza,CC-10,150000.00,900000.00
@@ -40,18 +66,19 @@ Todo se corre desde `core/`. Los comandos y las variables de este documento est�
    - Columnas obligatorias en el header: `nombre,email,whatsapp,rubro,cc,tope_por_factura,tope_mensual`. Solo `nombre` y `email` pueden no estar vacíos.
    - Delimitador `,` o `;` (se detecta por la primera línea). Con `;` se acepta coma decimal en los topes (`1500,50`). Nada de separador de miles.
    - Es upsert por email (minúsculas). **Celda vacía = conserva lo guardado**; `nombre` siempre se sobrescribe.
-   - **`activo` NUNCA lo toca el import**: las filas nuevas nacen `activo=true`. Para probar "inactivo" hay que hacerlo a mano en SQL:
+   - **El import nunca borra ni desactiva filas, y `activo` NUNCA lo toca**: las filas nuevas nacen `activo=true` y una fila existente conserva su `activo`. Para probar "inactivo" hay que hacerlo a mano en SQL:
      ```sql
-     update autorizaciones set activo = false where lower(email) = 'inactivo@example.com';
+     update autorizaciones set activo = false where lower(email) = '<tu-cuenta-inactiva@gmail.com>';
      ```
+     Para volver a activarla: la misma sentencia con `activo = true`.
    - Si hay UN error de validación no se escribe nada. El maestro se relee en cada mensaje: no hace falta reiniciar.
 
 ## 3. Credenciales de Google (cuenta Gmail personal, para pruebas)
 
 1. Entrá a <https://console.cloud.google.com> y creá un proyecto (ej. `rochester-poller-test`).
 2. **APIs y servicios > Biblioteca**: buscá **Gmail API** y habilitala.
-3. **Pantalla de consentimiento OAuth**: tipo de usuario **Externo**, estado **Testing**. En **Usuarios de prueba** agregá la casilla receptora (la que va a leer el poller). Scopes que usa el script: `gmail.readonly` y `gmail.send`.
-4. **Credenciales > Crear credenciales > ID de cliente de OAuth**. Tipo "Aplicación web" con URI de redireccionamiento autorizado **exactamente** `http://127.0.0.1:53682/callback` (el script también acepta tipo "Desktop"). Copiá `client_id` y `client_secret`.
+3. **Google Auth Platform**: **Branding** (nombre de la app y mail de contacto), **Público / Audience** con tipo de usuario **Externo** y estado **Testing**, y en **Usuarios de prueba** agregá la casilla receptora (la que va a leer el poller). En **Acceso a los datos / Data access** los scopes que usa el script son `gmail.readonly` y `gmail.send` (si no los agregás ahí, el flujo igual los pide al autorizar). Los menús de Google cambian seguido: si tu consola muestra "Pantalla de consentimiento de OAuth", es lo mismo.
+4. **Clientes / Clients > Crear cliente** (antes "Credenciales > ID de cliente de OAuth"). Tipo "Aplicación web" con URI de redireccionamiento autorizado **exactamente** `http://127.0.0.1:53682/callback` (el script también acepta tipo "Desktop"). Copiá `client_id` y `client_secret`.
 5. Poné en `core/.env`:
    ```env
    GMAIL_CLIENT_ID=...
@@ -77,7 +104,7 @@ Todo se corre desde `core/`. Los comandos y las variables de este documento est�
 | `DATABASE_URL` | Sí | n/a | URL de Postgres. |
 | `PORT` | No | `3001` | Puerto HTTP (`/health`). |
 | `TENANT_SLUG` | No | `rochester` | Tenant sobre el que opera el poller (lo crea `npm run seed`). |
-| `GMAIL_POLLING_ENABLED` | No | `false` | `true` activa el poller. Con `false` no se lee Gmail ni se envía nada y no se exigen credenciales. |
+| `GMAIL_POLLING_ENABLED` | No | `false` | `true` activa el poller. Con `false` no se lee Gmail ni se envía nada y no se exigen credenciales. Solo acepta el literal `true` o `false`: cualquier otro valor (`1`, `TRUE`, `yes`) hace que el servidor no arranque. |
 | `GMAIL_CLIENT_ID` | Solo si `GMAIL_POLLING_ENABLED=true` | n/a | Client id OAuth. |
 | `GMAIL_CLIENT_SECRET` | Solo si polling activo | n/a | Client secret OAuth. |
 | `GMAIL_REFRESH_TOKEN` | Solo si polling activo | n/a | Salida de `npm run gmail:auth`. |
@@ -86,12 +113,12 @@ Todo se corre desde `core/`. Los comandos y las variables de este documento est�
 | `POLL_INTERVAL_MS` | No | `60000` | Espera entre ciclos. Mínimo `10000`. |
 | `POLL_BATCH_SIZE` | No | `50` | Mensajes por ciclo (1 a 500). |
 | `BOUNCE_COOLDOWN_HOURS` | No | `24` | Horas mínimas entre dos rebotes al mismo remitente (número > 0). |
-| `BOUNCE_DRY_RUN` | No | `true` | `true` decide y registra pero NO envía. Solo `false` (exacto) envía de verdad. Otro valor hace fallar el arranque. |
+| `BOUNCE_DRY_RUN` | No | `true` | `true` decide y registra pero NO envía. Solo `false` (exacto) envía de verdad. Igual que `GMAIL_POLLING_ENABLED`, solo acepta `true` o `false`: otro valor hace fallar el arranque. |
 
-Bloque para `core/.env.example` (agregá las que falten; no pude leer ese archivo):
+`core/.env.example` hoy solo trae `DATABASE_URL` y `PORT`. Agregá estas líneas a `core/.env.example` (y a tu `.env`):
 
 ```env
-DATABASE_URL=postgres://usuario:clave@localhost:5432/rochester
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/rochester
 PORT=3001
 TENANT_SLUG=rochester
 
@@ -109,32 +136,42 @@ BOUNCE_COOLDOWN_HOURS=24
 BOUNCE_DRY_RUN=true
 ```
 
-## 5. Test local paso a paso (dos cuentas)
+## 5. Test local paso a paso (tres cuentas)
 
-Necesitás **dos cuentas Gmail**: la **receptora** (la del OAuth, `GMAIL_USER`) y una **emisora** desde la que mandás. No sirve mandarte un mail a vos mismo desde la receptora: es el mismo From que `GMAIL_USER`, y el Gate lo ignora como `propia_casilla` a propósito (si no, el sistema se contestaría a sí mismo en loop). Además el poller filtra `-from:me`.
+Para la demo completa (un remitente autorizado y uno no autorizado en la misma sesión) necesitás **tres cuentas Gmail**:
+
+1. La **receptora**: la del OAuth, `GMAIL_USER`.
+2. Una **emisora autorizada**: figura en el maestro y activa.
+3. Una **emisora NO autorizada**: no figura en el maestro.
+
+No sirve mandarte un mail a vos mismo desde la receptora: es el mismo From que `GMAIL_USER`, y el Gate lo ignora como `propia_casilla` a propósito (si no, el sistema se contestaría a sí mismo en loop). Además el poller filtra `-from:me`.
+
+**Alternativa con dos cuentas** (receptora + una emisora): alterná el maestro con SQL entre prueba y prueba. El maestro se relee en cada mensaje, no hace falta reiniciar.
+- Hacerla **no autorizada**: `delete from autorizaciones where lower(email) = '<emisora>';` (el Gate responde `remitente_no_autorizado` cuando el mail no está en el maestro).
+- Volver a **autorizarla**: re-ejecutá `npm run import:autorizaciones -- mis-autorizaciones.csv` (el import inserta la fila que falta con `activo=true`).
+- Caso **inactivo**: `update autorizaciones set activo = false where lower(email) = '<emisora>';` (el Gate responde `remitente_inactivo`). Reactivar: `update ... set activo = true`. Re-ejecutar el import NO reactiva una fila inactiva, porque el import no toca `activo`.
 
 Orden recomendado:
 
-1. Prerrequisitos de la sección 2 y credenciales de la sección 3 listos. Poné en `.env`: `GMAIL_POLLING_ENABLED=true`, `GMAIL_USER=<receptora>`, `BOUNCE_DRY_RUN=true`, `POLL_INTERVAL_MS=10000`.
-2. Importá un CSV con la cuenta emisora (o con otra cuenta tuya) como autorizada si querés probar el caso "aceptado".
-3. Levantá el servidor (lee `core/.env` solo):
+1. Prerrequisitos de la sección 2 y credenciales de la sección 3 listos, con el maestro importado con TUS cuentas. Poné en `.env`: `GMAIL_POLLING_ENABLED=true`, `GMAIL_USER=<receptora>`, `BOUNCE_DRY_RUN=true`, `POLL_INTERVAL_MS=10000`.
+2. Levantá el servidor (lee `core/.env` solo):
    ```bash
    npm run dev
    ```
    Tiene que loguear `BOUNCE_DRY_RUN=ON`.
-4. **La primera corrida solo siembra el cursor con el instante de arranque**: los mails que llegaron ANTES de levantar el servidor no se procesan. Mandá los mails de prueba DESPUÉS de arrancar.
-5. **Primero en dry-run.** Probá los casos y mirá las decisiones (sección 6):
+3. **Mandá los mails de prueba recién cuando el servidor ya está corriendo.** Cómo funciona el cursor: la primerísima vez que arranca (sin cursor guardado) lo siembra con el instante de arranque y no mira el historial. En los arranques siguientes el cursor persiste en la base (`sync_state`) y SÍ se procesan los mails recibidos mientras el servidor estaba apagado (con un margen de 300 s hacia atrás).
+4. **Primero en dry-run.** Probá los casos y mirá las decisiones (sección 6):
 
 | Qué mandás | Qué esperar |
 |---|---|
 | Desde la emisora, que ESTÁ en el maestro y activa | `aceptado`, sin respuesta. |
 | Desde una emisora que NO está en el maestro | Dry-run: `ignorado` + `motivo_ignorado=dry_run` + `causal=remitente_no_autorizado`, sin envío. En vivo: `rebotado`, la emisora recibe el aviso en el mismo hilo. |
 | Emisora puesta `activo=false` (SQL de la sección 2) | Igual que el anterior con `causal=remitente_inactivo`. |
-| From de una dirección autorizada pero que Gmail no certifica (`dmarc` sin pass: spoofing, reenvío, dominio sin DMARC) | `ignorado` + `causal=remitente_no_verificado`. NUNCA se rebota (sería backscatter a un tercero). |
+| From de una dirección autorizada pero que Gmail no certifica (`dmarc` sin pass: spoofing, reenvío, dominio sin DMARC) | `ignorado` + `causal=remitente_no_verificado`. NUNCA se rebota (sería backscatter a un tercero). **No se demuestra en vivo**: con cuentas Gmail personales no es fácil producir un `dmarc` distinto de pass. Está cubierto por los tests (escenario 5 del e2e en `src/e2e/flujo-gate0.e2e.test.ts`). |
 | Segundo mail de la misma emisora no autorizada dentro de `BOUNCE_COOLDOWN_HOURS` | `ignorado` + `motivo_ignorado=cooldown_rebote` (si el primero fue dry-run, no hay cooldown: cada uno se ve como `dry_run`). |
 
-6. **Recién después** poné `BOUNCE_DRY_RUN=false`, reiniciá, y probá SOLO con cuentas tuyas: un no autorizado debe responder una vez; el segundo dentro de 24 h queda en `cooldown_rebote`. Para repetir la prueba sin esperar, bajá el cooldown (ej. `BOUNCE_COOLDOWN_HOURS=0.01`) o usá otra emisora.
-7. **Ojo:** pasar `BOUNCE_DRY_RUN` a `false` NO rebota retroactivamente lo ya registrado como `ignorado/dry_run`. Esas filas son terminales y el poller no las vuelve a mirar. Solo afecta a los mails que lleguen después. Para repetir un caso hay que mandar un mail nuevo.
+5. **Recién después** poné `BOUNCE_DRY_RUN=false`, frená el servidor (`Ctrl+C`), levantalo de nuevo, y probá SOLO con cuentas tuyas: un no autorizado debe responder una vez; el segundo dentro de 24 h queda en `cooldown_rebote`. Para repetir la prueba sin esperar, bajá el cooldown (ej. `BOUNCE_COOLDOWN_HOURS=0.01`) o usá otra emisora.
+6. **Ojo:** pasar `BOUNCE_DRY_RUN` a `false` NO rebota retroactivamente lo ya registrado como `ignorado/dry_run`. Esas filas son terminales y el poller no las vuelve a mirar. Solo afecta a los mails que lleguen después. Para repetir un caso hay que mandar un mail nuevo.
 
 ## 6. Cómo ver resultados
 
@@ -190,23 +227,24 @@ select fuente, ultimo_poll_ok_en, actualizado_en from sync_state;
 
 ## 7. Guion sugerido para el video (5 a 6 pasos)
 
-1. **Contexto (30 s).** "Todos los proveedores mandan facturas a un solo mail. Antes de gastar IA en leer nada, el sistema pregunta: ¿este remitente está autorizado?". Mostrá el CSV del maestro y el `select ... from autorizaciones`.
+1. **Contexto (30 s).** "Todos los proveedores mandan facturas a un solo mail. Antes de gastar IA en leer nada, el sistema pregunta: ¿este remitente está autorizado?". Mostrá el CSV del maestro y el `select ... from autorizaciones`. Para el video necesitás tres cuentas (receptora, emisora autorizada, emisora NO autorizada) o dos con el truco de SQL de la sección 5.
 2. **Arranque.** Levantá el servidor con `BOUNCE_DRY_RUN=true` y mostrá el log del dry-run. Aclará que nada sale hacia afuera todavía.
 3. **Mail autorizado.** Mandá desde la cuenta emisora autorizada. En la tabla `mensajes_entrantes`: `aceptado`, sin respuesta.
-4. **Mail no autorizado, dry-run.** Mandá desde otra cuenta. Mostrá `ignorado / dry_run / remitente_no_autorizado`: "decidió rebotar pero no envió".
-5. **Modo vivo.** Cambiá a `BOUNCE_DRY_RUN=false`, reiniciá, mandá otro no autorizado: mostrá el rebote llegando en el mismo hilo y la fila `rebotado`. Mandá un segundo mail: `cooldown_rebote`, no se vuelve a contestar. Si podés, mostrá un spoofing: `remitente_no_verificado`, jamás se contesta.
-6. **Cierre y alcance.** Mostrá `GET /health`. Decí explícitamente: **no hay conexión a CQR** todavía. Es adrede: CQR no tiene API pública; el acceso (réplica MySQL de lectura + API de escritura, con IP fija) se habilita después de la migración del 06/10, y hasta tener entorno de prueba no se carga nada contra producción. Hoy se demuestra el control de identidad, que no depende de CQR. Lo próximo: extraer los PDF de los mails aceptados.
+4. **Mail no autorizado, dry-run.** Mandá desde la tercera cuenta (la emisora NO autorizada; con dos cuentas, sacala antes del maestro con el `delete` de la sección 5). Mostrá `ignorado / dry_run / remitente_no_autorizado`: "decidió rebotar pero no envió".
+5. **Modo vivo.** Cambiá a `BOUNCE_DRY_RUN=false`, reiniciá, mandá otro no autorizado: mostrá el rebote llegando en el mismo hilo y la fila `rebotado`. Mandá un segundo mail: `cooldown_rebote`, no se vuelve a contestar. El caso de spoofing (`remitente_no_verificado`, jamás se contesta) no se muestra en vivo: se menciona y se señalan los tests.
+6. **Cierre y alcance.** Mostrá `GET /health`. Decí explícitamente, y con honestidad: **no hay conexión a CQR**. CQR todavía no nos entregó las credenciales de la réplica: las IPs se enviaron el 28/9 y CQR se comprometió a activar la réplica entre el 27 y el 28/10; seguimos esperando. Mientras tanto el conector se desarrolla contra mocks y este flujo no depende de CQR, porque el control de identidad se resuelve antes de leer ninguna factura. Lo próximo: extraer los PDF de los mails aceptados.
 
 ## 8. Límites conocidos y troubleshooting
 
 - **Mails indexados tarde:** la ventana de búsqueda arranca 300 s antes del cursor. Un mail cuyo `internalDate` sea más viejo que eso respecto del cursor (menos el desfase de reloj local vs Gmail) no se recupera.
 - **`internalDate` retroactivo** (importaciones IMAP, mails restaurados) anterior a `cursor - 300 s`: NO se procesa.
-- **Mensaje veneno:** si procesar un mail falla de forma permanente, se cuentan intentos; tras 10 queda en `error` (con el texto en la columna `error` y un log `requiere_atencion`) y el poller sigue con los demás. Los fallos transitorios NO cuentan intentos: se reintenta con backoff indefinidamente. Son transitorios: red y sockets (`E*`, `UND_ERR_*`, `ERR_SOCKET_*`, `ERR_HTTP2_*`, `ERR_STREAM_*`, en general cualquier código con forma de constante salvo `ERR_INVALID_ARG_*` y otros bugs de programación), 5xx/408/429, cuotas de Gmail, credenciales (401/403/OAuth), TLS y errores de configuración de la DB. Son permanentes (cuentan intentos): un 4xx explícito (400/404/410/422...), errores de datos de Postgres (clases 22 y 23) y errores sin ninguna señal de red/DB/HTTP.
+- **Mensaje veneno:** si procesar un mail falla de forma permanente, se cuentan intentos; tras 10 queda en `error` (con el texto en la columna `error` y un log `requiere_atencion`) y el poller sigue con los demás. Los fallos transitorios NO cuentan intentos: se reintenta con backoff indefinidamente. Son transitorios: red y sockets (`E*`, `UND_ERR_*`, `ERR_SOCKET_*`, `ERR_HTTP2_*`, `ERR_STREAM_*`, en general cualquier código con forma de constante salvo los bugs de programación: `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE`, `ERR_STRING_TOO_LONG`, `ERR_OUT_OF_RANGE`, `ERR_BUFFER_OUT_OF_BOUNDS`, `ERR_INVALID_URL`, `ERR_UNHANDLED_ERROR`, `ERR_ASSERTION`, `MODULE_NOT_FOUND`, `ERR_MODULE_NOT_FOUND`, `ERR_REQUIRE_ESM`, `ERR_UNKNOWN_BUILTIN_MODULE`, `ERR_INVALID_RETURN_VALUE`, `ERR_MISSING_ARGS` y `ERR_UNKNOWN_ENCODING`), 5xx/408/429, cuotas de Gmail, credenciales (401/403/OAuth), TLS y errores de configuración de la DB. Son permanentes (cuentan intentos): un 4xx explícito (400/404/410/422...), errores de datos de Postgres (clases 22 y 23) y errores sin ninguna señal de red/DB/HTTP.
 - **Mails con `List-Unsubscribe` o `List-Id` se ignoran** (`motivo_ignorado=lista_distribucion`), aunque el remitente esté autorizado. Una factura de un proveedor enviada desde una plataforma de facturación o mailing con esos headers cae acá. Es visible en la tabla; si pasa con un proveedor real, hay que verlo con el equipo antes de relajar la regla.
 - **Otras reglas que ignoran:** `Auto-Submitted` distinto de `no`, `Precedence: bulk/list/junk`, `Return-Path: <>`, remitentes `mailer-daemon/postmaster/no-reply/do-not-reply`, y nuestra propia casilla.
 - **Un único buzón por instalación** (`GMAIL_USER`). `gmail_message_id` es único global (no por tenant): hay que revisarlo antes de pasar a multi-casilla.
-- **Solo INBOX** y solo mails recibidos después del primer arranque.
+- **Solo INBOX.** En el PRIMER arranque (sin cursor guardado) no se mira el historial: solo cuentan los mails que lleguen después. En los arranques siguientes el cursor persiste y se procesan también los mails recibidos mientras el servidor estuvo apagado (con el margen de 300 s). Si estuvo apagado muchísimo tiempo, la ventana a recorrer puede superar el tope de slices por llamada y el ciclo falla de forma ruidosa.
+- **El camino "aceptado" depende de que Gmail estampe `Authentication-Results: mx.google.com; ... dmarc=pass`** en los mails entre cuentas Gmail. El e2e usa mensajes simulados y no puede probarlo: el PRIMER mail autorizado real es la prueba. Si en vez de `aceptado` sale `ignorado` + `remitente_no_verificado`, verificalo así: (1) corré la query de "Últimos 20 mensajes" de la sección 6 y confirmá estado y causal; (2) en Gmail abrí ese mail en la casilla receptora, menú de los tres puntos > **Mostrar original**, y buscá el header `Authentication-Results`. Tiene que empezar con `mx.google.com` (si empieza con otro authserv-id, ajustá `GMAIL_AUTHSERV_ID`) y traer `dmarc=pass`. Si dice `dmarc=fail` o no hay `dmarc=`, el comportamiento del sistema es el correcto.
 - **Todo falla con `invalid_grant`:** sección 3, "Renovar".
 - **Arranca y dice que falta el tenant:** corré `npm run seed`.
-- **Todo sale como "no autorizado":** el maestro está vacío (`select count(*) from autorizaciones`) o el From no coincide exactamente (se compara en minúsculas).
+- **Todo sale como "no autorizado":** el maestro está vacío (`select count(*) from autorizaciones`) o el From no coincide exactamente (se compara en minúsculas; puntos y `+alias` de Gmail no se normalizan). Si importaste `autorizaciones.ejemplo.csv` tal cual, solo están las cuentas `example.com`.
 - **Un mail legítimo sale `remitente_no_verificado`:** Gmail no lo certificó con DMARC (reenvío, dominio sin DMARC). Ver el header `Authentication-Results` del original.
