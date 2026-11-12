@@ -3,3 +3,5 @@ dist/
 .env
 .salida-extraccion/
 muestras/
+.env.*
+!.env.example
