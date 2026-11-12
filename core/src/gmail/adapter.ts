@@ -144,9 +144,20 @@ export function crearGmailPort(client: GmailClientMinimo, ahora: () => Date = ()
   };
 }
 
+/**
+ * Timeout por request. `google.gmail({ version, auth, timeout })`: `timeout` es `GaxiosOptions.timeout` (ms,
+ * "No timeout by default"), heredado por GlobalOptions y mezclado en cada llamada (googleapis-common apirequest).
+ * Al vencer, gaxios lanza un error con `code = 'TimeoutError'`, que `clasificarError` trata como transitorio.
+ */
+export const TIMEOUT_REQUEST_MS = 30_000;
+
+export function opcionesGmail(auth: InstanceType<typeof google.auth.OAuth2>) {
+  return { version: "v1" as const, auth, timeout: TIMEOUT_REQUEST_MS };
+}
+
 /** Cliente real con OAuth2 + refresh token. Wrapper mínimo, sin lógica (no se testea unitariamente). */
 export function crearGmailClientDesdeConfig(gmail: NonNullable<Config["gmail"]>): GmailClientMinimo {
   const auth = new google.auth.OAuth2(gmail.clientId, gmail.clientSecret);
   auth.setCredentials({ refresh_token: gmail.refreshToken });
-  return google.gmail({ version: "v1", auth });
+  return google.gmail(opcionesGmail(auth));
 }

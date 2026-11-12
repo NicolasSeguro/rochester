@@ -47,7 +47,7 @@ export class ErrorTimeout extends Error {
 export type ClaseError = "transitorio" | "permanente";
 
 const CODIGOS_RED = new Set([
-  "ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "EPIPE",
+  "ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "EPIPE", "TimeoutError", "AbortError",
   // postgres-js y SQLSTATE de caída/saturación del servidor
   "CONNECTION_CLOSED", "CONNECTION_DESTROYED", "CONNECT_TIMEOUT", "57P01", "57P03", "53300", "08006", "08001",
 ]);

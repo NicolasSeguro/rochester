@@ -63,6 +63,8 @@ describe("clasificarError", () => {
     ["rateLimitExceeded (403)", gaxios(403, { errors: [{ reason: "rateLimitExceeded" }] })],
     ["userRateLimitExceeded en response.data", gaxios(403, { response: { status: 403, data: { error: { errors: [{ reason: "userRateLimitExceeded" }] } } } })],
     ["backendError", gaxios(400, { errors: [{ reason: "backendError" }] })],
+    ["timeout de gaxios (code TimeoutError)", red("TimeoutError")],
+    ["abort de gaxios", red("AbortError")],
     ["timeout propio", new ErrorTimeout("ciclo")],
     ["timeout de gaxios por mensaje", new Error("timeout of 30000ms exceeded")],
     ["401", gaxios(401)],

@@ -35,6 +35,8 @@ const estadoMalo: EstadoPoller = {
   ultimoError: "gmail caído",
   fallosConsecutivos: 7,
   cursor: new Date("2026-03-10T11:00:00.000Z"),
+  colgado: true,
+  obsoleto: true,
 };
 
 describe("evaluarHealth con poller", () => {
@@ -46,6 +48,8 @@ describe("evaluarHealth con poller", () => {
       ultimoCicloOkEn: estadoMalo.ultimoCicloOkEn,
       cursor: estadoMalo.cursor,
       hayError: true,
+      colgado: true,
+      obsoleto: true,
     });
   });
 

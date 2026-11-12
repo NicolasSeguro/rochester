@@ -713,3 +713,136 @@ describe("poller: planificación (setTimeout encadenado)", () => {
     await poller.detener();
   });
 });
+
+// ─── Watchdog, obsolescencia y detener acotado ─────────────────────────────────────────────────────
+
+function montarWd(opts: { intervaloMs?: number } = {}) {
+  let reloj = T0;
+  const repo = crearMensajesRepoMemoria({ tenants: { r: TENANT } });
+  void repo.guardarCursor(TENANT, new Date(T0));
+  const ag = crearAgenda();
+  const { log, errores } = crearLog();
+  let liberar!: () => void;
+  let traba = new Promise<void>((r) => (liberar = r));
+  let colgar = false;
+  let ids: string[] = [];
+  const msgs: Record<string, MensajeGmail> = {};
+  const gmail = puertoFalso(
+    async () => ({ ids, cotaSuperior: new Date(reloj), ventanaCompleta: true, hayMas: false }),
+    msgs,
+  );
+  const poller = crearPoller({
+    gmail, repo, tenantId: TENANT, intervaloMs: opts.intervaloMs ?? 1000, ahora: () => new Date(reloj), log,
+    procesar: async () => { if (colgar) await traba; },
+    agenda: ag.agenda, azar: () => 1, cicloTimeoutMs: 5000, detenerTimeoutMs: 700,
+  });
+  return {
+    poller, ag, gmail, errores,
+    avanzar: (ms: number) => (reloj += ms),
+    colgarUnMensaje() { colgar = true; ids = ["h"]; msgs.h = mensajeSimple("h", T0 + SEG); },
+    liberar: () => liberar(),
+    rearmar: () => { traba = new Promise<void>((r) => (liberar = r)); },
+    disparar: async (ms: number) => {
+      const t = ag.pendientes().find((x) => x.ms === ms)!;
+      t.disparado = true;
+      t.fn();
+      await asentar();
+      await asentar();
+    },
+  };
+}
+
+describe("poller: watchdog de ciclo", () => {
+  it("un ciclo colgado se marca colgado + falla + log requiere_atencion, SIN lanzar otro ciclo; al terminar se limpia", async () => {
+    const w = montarWd();
+    w.colgarUnMensaje();
+    w.poller.iniciar();
+    await w.disparar(0);
+    expect(w.ag.pendientes().map((t) => t.ms)).toEqual([5000]); // solo el watchdog
+    await w.disparar(5000);
+    const est = w.poller.estado();
+    expect(est.colgado).toBe(true);
+    expect(est.fallosConsecutivos).toBe(1);
+    expect(w.errores.some((o) => (o as { requiere_atencion?: boolean }).requiere_atencion === true)).toBe(true);
+
+    const otra = w.poller.cicloUnico(); // no arranca un segundo ciclo
+    await asentar();
+    expect(w.gmail.llamadas).toBe(1);
+    expect(w.ag.pendientes()).toHaveLength(0);
+
+    w.liberar();
+    await otra;
+    await asentar();
+    expect(w.poller.estado().colgado).toBe(false);
+    expect(w.poller.estado().fallosConsecutivos).toBe(0);
+    expect(w.ag.pendientes().map((t) => t.ms)).toEqual([1000]); // el lazo reanuda
+    await w.poller.detener();
+  });
+
+  it("si el ciclo termina a tiempo el watchdog se cancela", async () => {
+    const w = montarWd();
+    w.poller.iniciar();
+    await w.disparar(0);
+    expect(w.ag.pendientes().map((t) => t.ms)).toEqual([1000]);
+    expect(w.poller.estado().colgado).toBe(false);
+    await w.poller.detener();
+  });
+});
+
+describe("poller: obsoleto", () => {
+  it("obsoleto = último ciclo OK más viejo que max(3*intervalo, 5 min), según el reloj inyectado", async () => {
+    const w = montarWd({ intervaloMs: 1000 });
+    await w.poller.cicloUnico();
+    expect(w.poller.estado().obsoleto).toBe(false);
+    w.avanzar(299_000);
+    expect(w.poller.estado().obsoleto).toBe(false);
+    w.avanzar(2000);
+    expect(w.poller.estado().obsoleto).toBe(true);
+    await w.poller.cicloUnico();
+    expect(w.poller.estado().obsoleto).toBe(false);
+  });
+
+  it("con intervalo grande el umbral es 3*intervalo", async () => {
+    const w = montarWd({ intervaloMs: 120_000 });
+    await w.poller.cicloUnico();
+    w.avanzar(359_000);
+    expect(w.poller.estado().obsoleto).toBe(false);
+    w.avanzar(2000);
+    expect(w.poller.estado().obsoleto).toBe(true);
+  });
+
+  it("si nunca hubo un ciclo OK, cuenta desde el arranque del poller", async () => {
+    const w = montarWd();
+    expect(w.poller.estado().obsoleto).toBe(false);
+    w.avanzar(301_000);
+    expect(w.poller.estado().obsoleto).toBe(true);
+  });
+});
+
+describe("poller: detener acotado", () => {
+  it("con un ciclo colgado, detener() no espera para siempre: sigue tras detenerTimeoutMs", async () => {
+    const w = montarWd();
+    w.colgarUnMensaje();
+    w.poller.iniciar();
+    await w.disparar(0);
+    let listo = false;
+    const d = w.poller.detener().then(() => (listo = true));
+    await asentar();
+    expect(listo).toBe(false);
+    await w.disparar(700);
+    await d;
+    expect(listo).toBe(true);
+    w.liberar();
+  });
+
+  it("si el ciclo termina antes del tope, detener() vuelve enseguida y cancela su timer", async () => {
+    const w = montarWd();
+    w.colgarUnMensaje();
+    w.poller.iniciar();
+    await w.disparar(0);
+    const d = w.poller.detener();
+    w.liberar();
+    await d;
+    expect(w.ag.pendientes()).toHaveLength(0);
+  });
+});

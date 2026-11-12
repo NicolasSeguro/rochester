@@ -8,6 +8,8 @@ export type VistaPoller = {
   ultimoCicloOkEn: Date | null;
   cursor: Date | null;
   hayError: boolean;
+  colgado: boolean;
+  obsoleto: boolean;
 };
 
 export const vistaPoller = (e: EstadoPoller): VistaPoller => ({
@@ -16,6 +18,8 @@ export const vistaPoller = (e: EstadoPoller): VistaPoller => ({
   ultimoCicloOkEn: e.ultimoCicloOkEn,
   cursor: e.cursor,
   hayError: e.ultimoError !== null,
+  colgado: e.colgado,
+  obsoleto: e.obsoleto,
 });
 
 export type HealthResultado = {

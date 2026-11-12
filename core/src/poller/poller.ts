@@ -51,6 +51,10 @@ export type EstadoPoller = {
   ultimoError: string | null;
   fallosConsecutivos: number;
   cursor: Date | null;
+  /** Hay un ciclo pendiente más allá de `cicloTimeoutMs`. Se limpia solo cuando ese ciclo termina. */
+  colgado: boolean;
+  /** Último ciclo OK (o el arranque, si nunca hubo uno) más viejo que max(3*intervaloMs, 5 min). */
+  obsoleto: boolean;
 };
 
 export type RepoPoller = Pick<
@@ -72,6 +76,10 @@ export type OpcionesPoller = {
   agenda?: Agenda;
   azar?: () => number;
   backoffMaxMs?: number;
+  /** Un ciclo que supera esto se marca `colgado` (default 5 min). No se lanza otro mientras siga pendiente. */
+  cicloTimeoutMs?: number;
+  /** Tope de espera de `detener()` por el ciclo en vuelo (default 10 s). */
+  detenerTimeoutMs?: number;
 };
 
 const textoError = sanitizarError;
@@ -83,6 +91,10 @@ export function crearPoller(o: OpcionesPoller) {
   const agenda = o.agenda ?? agendaReal;
   const azar = o.azar ?? Math.random;
   const backoffMax = o.backoffMaxMs ?? 300_000;
+  const cicloTimeoutMs = o.cicloTimeoutMs ?? 300_000;
+  const detenerTimeoutMs = o.detenerTimeoutMs ?? 10_000;
+  const creadoEn = ahora();
+  const umbralObsoletoMs = Math.max(3 * intervaloMs, 300_000);
 
   let corriendo = false;
   let ultimoCicloOkEn: Date | null = null;
@@ -91,6 +103,8 @@ export function crearPoller(o: OpcionesPoller) {
   let cursorVisto: Date | null = null;
   let enCurso: Promise<ResultadoCiclo> | null = null;
   let cancelarTimer: (() => void) | null = null;
+  let colgado = false;
+  let watchdogDisparado = false;
 
   /** Cuenta un fallo del mensaje `id`. Devuelve true si es veneno (se saltea) y false si hay que frenar el lote. */
   async function contarFallo(id: string, msg: MensajeGmail | null, texto: string): Promise<boolean> {
@@ -191,12 +205,15 @@ export function crearPoller(o: OpcionesPoller) {
     } catch (e) {
       res = { ok: false, procesados: 0, hayMas: false, error: textoError(e) };
     }
+    const yaContado = watchdogDisparado; // el watchdog ya sumó este ciclo como fallido
+    watchdogDisparado = false;
+    colgado = false;
     if (res.ok) {
       ultimoCicloOkEn = ahora();
       ultimoError = null;
       fallos = 0;
     } else {
-      fallos++;
+      if (!yaContado) fallos++;
       ultimoError = res.error ?? "error desconocido";
       log.error({ fallosConsecutivos: fallos, err: ultimoError }, "ciclo de polling fallido");
     }
@@ -205,7 +222,17 @@ export function crearPoller(o: OpcionesPoller) {
 
   /** Un solo ciclo a la vez: llamadas concurrentes comparten el que está en vuelo. */
   function cicloUnico(): Promise<ResultadoCiclo> {
-    enCurso ??= ejecutar().finally(() => {
+    if (enCurso) return enCurso;
+    // Watchdog: NO cancela ni solapa nada; solo hace visible el cuelgue. El ciclo sigue siendo `enCurso`.
+    const cancelarWd = agenda.programar(() => {
+      colgado = true;
+      watchdogDisparado = true;
+      fallos++;
+      ultimoError = `ciclo colgado: supera ${cicloTimeoutMs} ms`;
+      log.error({ fallosConsecutivos: fallos, requiere_atencion: true }, "ciclo de polling colgado (watchdog)");
+    }, cicloTimeoutMs);
+    enCurso = ejecutar().finally(() => {
+      cancelarWd();
       enCurso = null;
     });
     return enCurso;
@@ -243,10 +270,31 @@ export function crearPoller(o: OpcionesPoller) {
       corriendo = false;
       cancelarTimer?.();
       cancelarTimer = null;
-      await enCurso;
+      const pendiente = enCurso;
+      if (!pendiente) return;
+      // Espera acotada: un ciclo colgado no puede bloquear el apagado.
+      await new Promise<void>((resolver) => {
+        const cancelar = agenda.programar(() => {
+          log.warn({ detenerTimeoutMs }, "detener: el ciclo en vuelo no terminó a tiempo; se continúa con el apagado");
+          resolver();
+        }, detenerTimeoutMs);
+        void pendiente.then(() => {
+          cancelar();
+          resolver();
+        });
+      });
     },
     estado(): EstadoPoller {
-      return { corriendo, ultimoCicloOkEn, ultimoError, fallosConsecutivos: fallos, cursor: cursorVisto };
+      const ref = ultimoCicloOkEn ?? creadoEn;
+      return {
+        corriendo,
+        ultimoCicloOkEn,
+        ultimoError,
+        fallosConsecutivos: fallos,
+        cursor: cursorVisto,
+        colgado,
+        obsoleto: ahora().getTime() - ref.getTime() > umbralObsoletoMs,
+      };
     },
   };
 }

@@ -5,6 +5,8 @@ import {
   MAX_SLICES_POR_LLAMADA,
   construirQuerySlice,
   crearGmailPort,
+  opcionesGmail,
+  TIMEOUT_REQUEST_MS,
   type GmailClientMinimo,
 } from "./adapter.js";
 import type { MensajeApi } from "./mapear-mensaje.js";
@@ -611,5 +613,13 @@ describe("crearGmailPort.enviar", () => {
       },
     };
     await expect(crearGmailPort(client).enviar({ threadId: "t", raw: "x" })).rejects.toThrow(/id/);
+  });
+});
+
+describe("opcionesGmail", () => {
+  it("fija un timeout por request (googleapis/gaxios: GlobalOptions.timeout, en ms) para que ninguna llamada cuelgue el ciclo", () => {
+    const o = opcionesGmail("auth-falso" as never);
+    expect(o).toMatchObject({ version: "v1", timeout: TIMEOUT_REQUEST_MS });
+    expect(TIMEOUT_REQUEST_MS).toBe(30_000);
   });
 });
