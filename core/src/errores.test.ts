@@ -134,7 +134,6 @@ describe("clasificación ampliada (invertida: casi todo con señal de red/db/htt
     ["SQLSTATE 22P05", pg("22P05")],
     ["SQLSTATE 23505 (unique)", pg("23505")],
     ["SQLSTATE 23502 (not null)", pg("23502")],
-    ["SQLSTATE 42P01", pg("42P01")],
     ["HTTP 404", gaxios(404)],
     ["HTTP 400", gaxios(400)],
     ["HTTP 410", gaxios(410)],
@@ -191,5 +190,25 @@ describe("sanitizarError conserva el diagnóstico de postgres sin PII", () => {
   it("sin code queda como antes; un code raro (no alfanumérico) se descarta", () => {
     expect(sanitizarError(Object.assign(new Error("x"), { name: "PostgresError", query: "q" }))).toBe("PostgresError: consulta fallida");
     expect(sanitizarError(Object.assign(new Error("x"), { name: "PostgresError", query: "q", code: "a@b.com" }))).toBe("PostgresError: consulta fallida");
+  });
+});
+
+describe("errores de configuración de la base (schema/permisos/auth): nunca son culpa del mensaje", () => {
+  const pg = (code: string) => Object.assign(new Error("pg"), { name: "PostgresError", code, query: "select 1", parameters: [] });
+  const codigos = ["42P01", "42703", "42501", "42601", "28P01", "28000", "3D000", "3F000", "0A000", "55000", "55P03", "58030", "XX000", "XX001", "F0000"];
+
+  it.each(codigos)("SQLSTATE %s -> transitorio + atención + db_config_invalida", (c) => {
+    expect(detalleError(pg(c))).toEqual({ clase: "transitorio", requiereAtencion: true, motivo: "db_config_invalida" });
+  });
+
+  it.each(codigos)("SQLSTATE %s dentro de la cadena cause de un DrizzleQueryError (con PII en el message)", (c) => {
+    const e = new FalsoDrizzleQueryError("insert ...", ["Re: request timed out", "victima@ejemplo.com"], pg(c));
+    expect(detalleError(e)).toEqual({ clase: "transitorio", requiereAtencion: true, motivo: "db_config_invalida" });
+  });
+
+  it("22xxx y 23xxx siguen PERMANENTES (son del dato del mensaje)", () => {
+    for (const c of ["22021", "22P05", "23505", "23502"]) {
+      expect(detalleError(pg(c)), c).toEqual({ clase: "permanente", requiereAtencion: false });
+    }
   });
 });

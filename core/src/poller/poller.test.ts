@@ -1002,3 +1002,39 @@ describe("poller: tope de espera de detener por defecto", () => {
     await d;
   });
 });
+
+describe("poller + procesarMensaje: error de configuración de la base (42P01 y compañía)", () => {
+  const pg = (code: string) => Object.assign(new Error("pg"), { name: "PostgresError", code, query: "q", parameters: [] });
+
+  it.each(["42P01", "42703", "42501", "28P01", "3D000"])("SQLSTATE %s: ningún mensaje pasa a 'error', se loguea db_config_invalida y se recupera con exactly-once", async (code) => {
+    const e = montar({ dryRun: false, maxIntentos: 3 });
+    await e.poller.cicloUnico();
+    e.buzon.agregar("a", T0 + SEG, "x@ext.com");
+    e.avanzar(100 * SEG);
+    let rota = true;
+    const repoRoto = {
+      ...e.repo,
+      ultimoReboteA: async (t: string, r: string) => {
+        if (rota) throw new FalsoDrizzleQueryError("select max(...) where remitente = $1", [r], pg(code));
+        return e.repo.ultimoReboteA(t, r);
+      },
+    };
+    const gmail = crearGmailPort(e.buzon.client, () => new Date(e.reloj()));
+    const errores: object[] = [];
+    const log = { info() {}, warn() {}, error: (o: object, msg?: string) => errores.push({ ...o, msg }) };
+    const procesar = (m: MensajeGmail) =>
+      procesarMensaje(m, { tenantId: TENANT, maestro: [{ email: "ana@prov.com", activo: true }], casillaPropia: "facturas@rochester.example", authservId: "mx.google.com", cooldownHoras: 24, ahora: () => new Date(e.reloj()), dryRun: false, repo: repoRoto, enviar: (r) => gmail.enviar(r), log });
+    const p = crearPoller({ gmail, repo: repoRoto, tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(e.reloj()), log, maxIntentos: 3, procesar });
+    for (let i = 0; i < 12; i++) expect((await p.cicloUnico()).ok).toBe(false);
+    expect(e.repo.filas().filter((f) => f.estado === "error")).toHaveLength(0);
+    const claves = errores.filter((o) => (o as { requiere_atencion?: boolean }).requiere_atencion === true && (o as { msg?: string }).msg === "db_config_invalida");
+    expect(claves.length).toBeGreaterThanOrEqual(12);
+    expect(JSON.stringify(errores)).not.toContain("x@ext.com");
+    rota = false;
+    expect((await p.cicloUnico()).ok).toBe(true);
+    expect(e.buzon.enviados).toHaveLength(1);
+    expect(e.repo.fila("a")!.estado).toBe("rebotado");
+    await p.cicloUnico();
+    expect(e.buzon.enviados).toHaveLength(1);
+  });
+});

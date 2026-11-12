@@ -55,6 +55,8 @@ export type ClaseError = "transitorio" | "permanente";
  * 57 (operador: cancelación, shutdown) y 25P03. Las clases 22 (datos) y 23 (integridad) NO: son del mensaje.
  */
 const CODIGO_TRANSITORIO = /^(E[A-Z0-9]+|EAI_AGAIN|UND_ERR(_[A-Z_]+)?|CONNECTION_[A-Z_]+|CONNECT_TIMEOUT|TimeoutError|AbortError|(08|40|53|57)[0-9A-Z]{3}|25P03)$/;
+/** SQLSTATE de configuración/permisos/schema: 28 auth, 3D/3F catálogo/schema, 42 (tabla/columna/sintaxis/privilegio), 0A, 55, 58, XX, F0. */
+const SQLSTATE_CONFIG = /^(28|3D|3F|42|0A|55|58|XX|F0)[0-9A-Z]{3}$/;
 const RAZONES_CUOTA = new Set(["ratelimitexceeded", "userratelimitexceeded", "backenderror"]);
 
 type Pista = { codigos: string[]; status: number[]; razones: string[]; timeout: boolean; oauth: boolean };
@@ -90,7 +92,7 @@ function pistas(e: unknown, p: Pista = { codigos: [], status: [], razones: [], t
   return pistas(o.cause, p, prof + 1);
 }
 
-export type MotivoAtencion = "gmail_auth_invalida";
+export type MotivoAtencion = "gmail_auth_invalida" | "db_config_invalida";
 export type DetalleError = { clase: ClaseError; requiereAtencion: boolean; motivo?: MotivoAtencion };
 
 /**
@@ -104,6 +106,8 @@ export function detalleError(e: unknown): DetalleError {
   if (p.oauth) return { clase: "transitorio", requiereAtencion: true, motivo: "gmail_auth_invalida" };
   if (p.razones.some((r) => RAZONES_CUOTA.has(r))) return { clase: "transitorio", requiereAtencion: false };
   if (p.status.some((s) => s === 401 || s === 403)) return { clase: "transitorio", requiereAtencion: true, motivo: "gmail_auth_invalida" };
+  // "El schema/permisos/config de la DB está mal" jamás es culpa del mensaje: se reintenta y se avisa fuerte.
+  if (p.codigos.some((c) => SQLSTATE_CONFIG.test(c))) return { clase: "transitorio", requiereAtencion: true, motivo: "db_config_invalida" };
   if (
     p.timeout ||
     p.codigos.some((c) => CODIGO_TRANSITORIO.test(c)) ||
