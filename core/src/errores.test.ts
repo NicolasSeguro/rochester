@@ -224,7 +224,7 @@ describe("códigos de node: ERR_* de red/stream y TLS", () => {
     expect(detalleError(red(c))).toEqual({ clase: "transitorio", requiereAtencion: true, motivo: "tls_invalido" });
   });
 
-  const perm = ["ERR_INVALID_ARG_TYPE", "ERR_INVALID_ARG_VALUE", "ERR_STRING_TOO_LONG", "ERR_OUT_OF_RANGE", "ERR_BUFFER_OUT_OF_BOUNDS", "ERR_INVALID_URL", "ERR_UNHANDLED_ERROR"];
+  const perm = ["ERR_INVALID_ARG_TYPE", "ERR_INVALID_ARG_VALUE", "ERR_STRING_TOO_LONG", "ERR_OUT_OF_RANGE", "ERR_BUFFER_OUT_OF_BOUNDS", "ERR_INVALID_URL", "ERR_UNHANDLED_ERROR", "ERR_ASSERTION", "MODULE_NOT_FOUND", "ERR_MODULE_NOT_FOUND", "ERR_REQUIRE_ESM", "ERR_UNKNOWN_BUILTIN_MODULE", "ERR_INVALID_RETURN_VALUE", "ERR_MISSING_ARGS", "ERR_UNKNOWN_ENCODING"];
   it.each(perm)("%s -> permanente (bug de programación)", (c) => {
     expect(clasificarError(red(c))).toBe("permanente");
   });
