@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { contratoMensajesRepo } from "./repo-contrato.js";
+import { crearMensajesRepoMemoria } from "./repo-memoria.js";
+
+contratoMensajesRepo("memoria", () => {
+  const repo = crearMensajesRepoMemoria({
+    tenants: { rochester: "tenant-a", otro: "tenant-b" },
+    maestro: {
+      "tenant-a": [
+        { email: "ana@prov.com", activo: true },
+        { email: "bob@prov.com", activo: false },
+        { email: null, activo: true },
+      ],
+    },
+  });
+  return { repo, tenantA: "tenant-a", tenantB: "tenant-b", slugA: "rochester" };
+});
+
+describe("crearMensajesRepoMemoria (extras de test)", () => {
+  it("expone la fila para inspección", async () => {
+    const repo = crearMensajesRepoMemoria({ tenants: { r: "t" } });
+    const { id } = await repo.registrarSiNuevo({
+      tenantId: "t",
+      gmailMessageId: "m1",
+      threadId: "th",
+      remitente: null,
+      asunto: null,
+    });
+    await repo.marcar(id, { estado: "ignorado", motivoIgnorado: "dry_run" });
+    expect(repo.fila("m1")).toMatchObject({ id, estado: "ignorado", motivoIgnorado: "dry_run", remitente: null });
+  });
+});

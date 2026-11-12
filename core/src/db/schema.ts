@@ -117,7 +117,9 @@ export const mensajesEntrantes = pgTable(
     asunto: text("asunto"),
     estado: estadoMensajeEnum("estado").notNull().default("pendiente"),
     causal: causalGateEnum("causal"),
-    motivoIgnorado: text("motivo_ignorado"), // auto_submitted, precedence, propia_casilla, ...
+    // Motivos en uso: propia_casilla, auto_submitted, precedence, remitente_sistema, lista_distribucion,
+    // return_path_nulo, destinatario_automatico, cooldown_rebote, dry_run. (Texto libre: sin migración.)
+    motivoIgnorado: text("motivo_ignorado"),
     reboteEnviadoEn: timestamp("rebote_enviado_en"),
     intentos: integer("intentos").notNull().default(0),
     error: text("error"),
