@@ -120,6 +120,8 @@ Todo se corre desde `core/`. Los comandos y las variables de este documento est�
 | `EXTRACCION_MAX_ADJUNTOS` | No | `10` | Máximo de adjuntos que se extraen por mail (1 a 20). Los que sobran se registran como omitidos, no se descartan en silencio. |
 | `EXTRACCION_MAX_BYTES` | No | `10485760` | Tamaño máximo por adjunto, en bytes (10240 a 33554432). Uno más grande se omite. |
 
+Una variable en blanco (`KEY=` sin valor, o solo espacios) se trata como no definida: aplica el default o queda sin setear. Por eso podés dejar `GMAIL_*=` vacías hasta hacer el paso de OAuth y correr `npm run seed` sin problema.
+
 `core/.env.example` hoy solo trae `DATABASE_URL` y `PORT`. Agregá estas líneas a `core/.env.example` (y a tu `.env`):
 
 ```env

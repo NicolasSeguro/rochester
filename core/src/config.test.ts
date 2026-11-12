@@ -65,7 +65,7 @@ describe("cargarConfig", () => {
 
   it("BOUNCE_DRY_RUN=false desactiva el dry-run; cualquier otro valor falla fuerte, no activa el envío real por accidente", () => {
     expect(cargarConfig({ ...base, BOUNCE_DRY_RUN: "false" }).bounceDryRun).toBe(false);
-    for (const v of ["FALSE", "0", "no", ""]) {
+    for (const v of ["FALSE", "0", "no"]) {
       expect(() => cargarConfig({ ...base, BOUNCE_DRY_RUN: v }), v).toThrow(/BOUNCE_DRY_RUN/);
     }
   });
@@ -76,6 +76,75 @@ describe("cargarConfig", () => {
     for (const v of ["0", "501", "1.5", "abc"]) {
       expect(() => cargarConfig({ ...base, POLL_BATCH_SIZE: v }), v).toThrow(/POLL_BATCH_SIZE/);
     }
+  });
+
+  describe("valores en blanco = no definidos", () => {
+    it("BOUNCE_DRY_RUN= en blanco => default true (el dry-run NUNCA se apaga por un blanco)", () => {
+      expect(cargarConfig({ ...base, BOUNCE_DRY_RUN: "" }).bounceDryRun).toBe(true);
+    });
+
+    it("GMAIL_POLLING_ENABLED= y EXTRACCION_ENABLED= en blanco => apagados", () => {
+      const c = cargarConfig({ ...base, GMAIL_POLLING_ENABLED: "", EXTRACCION_ENABLED: "" });
+      expect(c.gmail).toBeNull();
+      expect(c.extraccion).toBeNull();
+    });
+
+    it("DATABASE_URL= en blanco sigue fallando, con mensaje claro", () => {
+      expect(() => cargarConfig({ DATABASE_URL: "" })).toThrow(/DATABASE_URL/);
+      expect(() => cargarConfig({ DATABASE_URL: "   " })).toThrow(/DATABASE_URL/);
+    });
+
+    it("GMAIL_USER= en blanco con el polling apagado => ok", () => {
+      expect(() => cargarConfig({ ...base, GMAIL_USER: "" })).not.toThrow();
+    });
+
+    it("GMAIL_USER= en blanco con el polling encendido => falla listando GMAIL_USER", () => {
+      expect(() => cargarConfig({ ...base, ...gmail, GMAIL_USER: "", GMAIL_POLLING_ENABLED: "true" })).toThrow(
+        /faltan: GMAIL_USER/,
+      );
+    });
+
+    it("GMAIL_REFRESH_TOKEN= en blanco con el polling encendido => falla nombrándolo", () => {
+      expect(() => cargarConfig({ ...base, ...gmail, GMAIL_REFRESH_TOKEN: "", GMAIL_POLLING_ENABLED: "true" })).toThrow(
+        /GMAIL_REFRESH_TOKEN/,
+      );
+    });
+
+    it("PORT= en blanco => default", () => {
+      expect(cargarConfig({ ...base, PORT: "" }).port).toBe(3001);
+    });
+
+    it("solo espacios se comporta como blanco; un valor real no se recorta", () => {
+      expect(cargarConfig({ ...base, PORT: "   ", BOUNCE_DRY_RUN: " \t" }).port).toBe(3001);
+      expect(cargarConfig({ ...base, TENANT_SLUG: " x " }).tenantSlug).toBe(" x ");
+    });
+
+    it("el bloque de pegado de la sección 4 del RUNBOOK (todo en blanco, polling apagado) es válido", () => {
+      const env = {
+        DATABASE_URL: "postgres://postgres:postgres@localhost:5432/rochester",
+        PORT: "3001",
+        TENANT_SLUG: "rochester",
+        GMAIL_POLLING_ENABLED: "false",
+        GMAIL_CLIENT_ID: "",
+        GMAIL_CLIENT_SECRET: "",
+        GMAIL_REFRESH_TOKEN: "",
+        GMAIL_USER: "",
+        GMAIL_AUTHSERV_ID: "mx.google.com",
+        POLL_INTERVAL_MS: "60000",
+        POLL_BATCH_SIZE: "50",
+        BOUNCE_COOLDOWN_HOURS: "24",
+        BOUNCE_DRY_RUN: "true",
+        EXTRACCION_ENABLED: "false",
+        ANTHROPIC_API_KEY: "",
+        ANTHROPIC_MODEL: "claude-sonnet-5-5",
+        EXTRACCION_MAX_ADJUNTOS: "10",
+        EXTRACCION_MAX_BYTES: "10485760",
+      };
+      const c = cargarConfig(env);
+      expect(c.gmail).toBeNull();
+      expect(c.extraccion).toBeNull();
+      expect(c.bounceDryRun).toBe(true);
+    });
   });
 
   describe("extracción con IA", () => {
@@ -111,7 +180,7 @@ describe("cargarConfig", () => {
     });
 
     it("EXTRACCION_ENABLED solo acepta el literal true o false", () => {
-      for (const v of ["TRUE", "1", "yes", ""]) {
+      for (const v of ["TRUE", "1", "yes"]) {
         expect(() => cargarConfig({ ...base, EXTRACCION_ENABLED: v }), v).toThrow(/EXTRACCION_ENABLED/);
       }
     });

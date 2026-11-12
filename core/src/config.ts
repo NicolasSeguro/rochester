@@ -20,8 +20,7 @@ const esquema = z.object({
 
   /** Default "false": el mail aceptado no se extrae y la demo corre sin clave de Anthropic. */
   EXTRACCION_ENABLED: z.enum(["true", "false"]).default("false"),
-  /** Vacía equivale a ausente (así puede quedar `ANTHROPIC_API_KEY=` en el .env con la extracción apagada). */
-  ANTHROPIC_API_KEY: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
   ANTHROPIC_MODEL: z.string().min(1).default("claude-sonnet-5-5"),
   EXTRACCION_MAX_ADJUNTOS: z.coerce.number().int().min(1).max(20).default(10),
   EXTRACCION_MAX_BYTES: z.coerce.number().int().min(10_240).max(33_554_432).default(10_485_760),
@@ -61,7 +60,11 @@ const CAMPOS_GMAIL = ["GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_T
  * Pura: recibe el env como parámetro para poder testearla.
  */
 export function cargarConfig(env: Record<string, string | undefined>): Config {
-  const parsed = esquema.safeParse(env);
+  // Un valor en blanco (`KEY=` en el .env llega como "") equivale a no definido: aplican los defaults y los
+  // opcionales quedan undefined. Los valores reales no se recortan.
+  const limpio: Record<string, string> = {};
+  for (const [k, v] of Object.entries(env)) if (v !== undefined && v.trim() !== "") limpio[k] = v;
+  const parsed = esquema.safeParse(limpio);
   if (!parsed.success) {
     const detalle = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
     throw new Error(`Configuración inválida -> ${detalle}`);
