@@ -402,23 +402,58 @@ describe("poller: errores transitorios vs permanentes", () => {
   });
 });
 
-describe("poller: mensaje borrado entre listar y obtener (404)", () => {
+describe("poller: 404 al obtener (borrado, o consistencia eventual de Gmail)", () => {
   const http404 = () => Object.assign(new Error("Requested entity was not found."), { code: "404", response: { status: 404 } });
 
-  it("obtener 404: se saltea de inmediato como ignorado/mensaje_no_disponible, sin bloquear la cola ni contar intentos", async () => {
+  it("404 una sola vez y luego el mensaje aparece (consistencia eventual): se procesa normal, NADA se ignora", async () => {
     const e = montar();
     await e.poller.cicloUnico();
     for (let i = 1; i <= 4; i++) e.buzon.agregar(`m${i}`, T0 + i * SEG);
     e.avanzar(100 * SEG);
     e.buzon.errorPorId.set("m2", http404());
-    const r = await e.poller.cicloUnico();
-    expect(r.ok).toBe(true);
-    expect(e.repo.fila("m2")).toMatchObject({ estado: "ignorado", motivoIgnorado: "mensaje_no_disponible", intentos: 0 });
-    for (const id of ["m1", "m3", "m4"]) expect(e.repo.fila(id)!.estado, id).toBe("aceptado");
-    expect(e.advertencias.length).toBeGreaterThan(0);
-    expect(await cursor(e)).toEqual(new Date(T0 + 100 * SEG));
+    const r1 = await e.poller.cicloUnico();
+    expect(r1.ok).toBe(false); // frena el lote en m2
+    expect(e.repo.fila("m1")!.estado).toBe("aceptado");
+    expect(e.repo.fila("m2")).toMatchObject({ estado: "pendiente", intentos: 1, error: "mensaje_no_disponible" });
+    expect(e.repo.fila("m3")).toBeUndefined();
+    e.buzon.errorPorId.delete("m2");
+    const r2 = await e.poller.cicloUnico();
+    expect(r2.ok).toBe(true);
+    for (const id of ["m1", "m2", "m3", "m4"]) expect(e.repo.fila(id)!.estado, id).toBe("aceptado");
+    expect(e.repo.filas().some((f) => f.estado === "ignorado")).toBe(false);
+    for (const [id, n] of e.completados) expect(n, id).toBe(1);
+    expect(e.completados.size).toBe(4);
+  });
+
+  it("404 persistente: 2 ciclos frenan la cola; al 3er intento se ignora (terminal) y los de atrás se procesan; exactly-once y cursor monótono", async () => {
+    const e = montar();
+    await e.poller.cicloUnico();
+    for (let i = 1; i <= 5; i++) e.buzon.agregar(`m${i}`, T0 + i * SEG);
+    e.avanzar(100 * SEG);
+    e.buzon.errorPorId.set("m2", http404());
+    let previo = (await cursor(e))!.getTime();
+    const mono = async () => {
+      const c = (await cursor(e))!.getTime();
+      expect(c).toBeGreaterThanOrEqual(previo);
+      previo = c;
+    };
+    for (const n of [1, 2]) {
+      expect((await e.poller.cicloUnico()).ok).toBe(false);
+      expect(e.repo.fila("m2")).toMatchObject({ estado: "pendiente", intentos: n });
+      expect(e.repo.fila("m3")).toBeUndefined();
+      await mono();
+    }
+    const r3 = await e.poller.cicloUnico();
+    expect(r3.ok).toBe(true);
+    expect(e.repo.fila("m2")).toMatchObject({ estado: "ignorado", motivoIgnorado: "mensaje_no_disponible", intentos: 3 });
+    for (const id of ["m1", "m3", "m4", "m5"]) expect(e.repo.fila(id)!.estado, id).toBe("aceptado");
+    expect(e.advertencias.some((w) => (w as { intentos?: number }).intentos === 3)).toBe(true);
+    await mono();
+    for (const [id, n] of e.completados) expect(n, id).toBe(1);
+    expect(e.completados.size).toBe(4);
     await e.poller.cicloUnico();
     expect(e.repo.fila("m2")!.estado).toBe("ignorado"); // terminal: no se relista
+    expect(await cursor(e)).toEqual(new Date(T0 + 100 * SEG));
   });
 
   it("un 404 que viene de procesar (no de obtener) NO se saltea: sigue siendo permanente y cuenta intentos", async () => {

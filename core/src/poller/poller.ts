@@ -87,6 +87,9 @@ export type OpcionesPoller = {
 
 const textoError = sanitizarError;
 
+/** Intentos de 404 consecutivos antes de dar por no disponible un mensaje. */
+export const INTENTOS_404 = 3;
+
 export function crearPoller(o: OpcionesPoller) {
   const { gmail, repo, procesar, tenantId, intervaloMs, ahora } = o;
   // Un logger que lanza jamás debe tumbar un ciclo ni el lazo.
@@ -142,12 +145,23 @@ export function crearPoller(o: OpcionesPoller) {
     return false;
   }
 
-  async function omitirNoDisponible(id: string) {
+  /**
+   * 404 al obtener: casi siempre es un mail borrado, pero la consistencia eventual de Gmail (o un proxy mal
+   * configurado) también puede dar 404 transitorios sobre una factura legítima. Por eso NO se descarta de entrada:
+   * cuenta intentos (la fila queda `pendiente`) y recién al `INTENTOS_404`-ésimo se ignora (terminal).
+   * Devuelve true si ya se ignoró (se puede seguir con el lote) y false si hay que frenar el lote.
+   */
+  async function noDisponible(id: string): Promise<boolean> {
     const fila = await repo.registrarSiNuevo({ tenantId, gmailMessageId: id, threadId: "", remitente: null, asunto: null });
-    if (!esTerminal(fila.estado)) {
+    if (esTerminal(fila.estado)) return true;
+    const intentos = await repo.incrementarIntentos(tenantId, fila.id, "mensaje_no_disponible");
+    if (intentos >= INTENTOS_404) {
       await repo.marcar(tenantId, fila.id, { estado: "ignorado", motivoIgnorado: "mensaje_no_disponible" });
+      log.warn({ gmailMessageId: id, intentos }, "mensaje_no_disponible: Gmail devolvió 404 repetidamente; se ignora");
+      return true;
     }
-    log.warn({ gmailMessageId: id }, "mensaje_no_disponible: Gmail devolvió 404 al obtenerlo; se ignora");
+    log.warn({ gmailMessageId: id, intentos, maximo: INTENTOS_404 }, "mensaje_no_disponible: 404 al obtener; se reintenta en el próximo ciclo");
+    return false;
   }
 
   async function ciclo(): Promise<ResultadoCiclo> {
@@ -184,11 +198,12 @@ export function crearPoller(o: OpcionesPoller) {
           procesados++;
         } catch (e) {
           if (enObtener && esHttp404(e)) {
-            // Borrado/enviado a la papelera entre listar y obtener: no hay nada que procesar. Se saltea YA
-            // (si no, bloquearía la cola durante los reintentos).
-            await omitirNoDisponible(id);
-            procesados++;
-            continue;
+            if (await noDisponible(id)) {
+              procesados++;
+              continue;
+            }
+            fallo = e; // head-of-line: el lote se frena unos ciclos hasta confirmar si el mail existe
+            break;
           }
           const texto = textoError(e);
           const { clase, requiereAtencion } = detalleError(e);
