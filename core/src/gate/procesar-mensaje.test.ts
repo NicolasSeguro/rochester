@@ -193,6 +193,14 @@ describe("procesarMensaje: cooldown", () => {
     expect(e.enviados).toHaveLength(2);
   });
 
+  it("x+1@ext.com y x+2@ext.com comparten cooldown", async () => {
+    const e = montar();
+    await correr(e, msg("m1", "x+1@otro.com"));
+    const r = await correr(e, msg("m2", "X+2@otro.com"));
+    expect(r.motivoIgnorado).toBe("cooldown_rebote");
+    expect(e.enviados).toHaveLength(1);
+  });
+
   it("el cooldown es por remitente", async () => {
     const e = montar();
     await correr(e, msg("m1", "eve@otro.com"));

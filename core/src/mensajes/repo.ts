@@ -49,3 +49,11 @@ export const errorTenantInexistente = (slug: string) =>
   new Error(`Tenant '${slug}' no existe: ¿corriste el seed (npm run seed)?`);
 export const errorOtroTenant = (gmailMessageId: string) =>
   new Error(`gmailMessageId '${gmailMessageId}' ya está registrado en otro tenant`);
+
+/** Clave de cooldown: minúsculas y sin `+tag` en la parte local. Lo guardado en `remitente` no se toca. */
+export function claveCooldown(email: string): string {
+  const e = email.trim().toLowerCase();
+  const at = e.lastIndexOf("@");
+  if (at < 0) return e;
+  return `${e.slice(0, at).split("+")[0]}${e.slice(at)}`;
+}

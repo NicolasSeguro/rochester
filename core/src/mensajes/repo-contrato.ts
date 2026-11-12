@@ -55,6 +55,26 @@ export function contratoMensajesRepo(nombre: string, crear: () => EscenarioRepo)
       expect(b).toEqual({ id: a.id, estado: "aceptado", intentos: 1 });
     });
 
+    it("registrarSiNuevo rellena datos faltantes (remitente/asunto/hilo) sin pisar los existentes", async () => {
+      const { repo, tenantA } = crear();
+      await repo.registrarSiNuevo({ tenantId: tenantA, gmailMessageId: "g", threadId: "", remitente: null, asunto: null });
+      const r = await repo.registrarSiNuevo(base(tenantA, "g", "ana@prov.com"));
+      await repo.marcar(r.id, { estado: "rebotado", reboteEnviadoEn: T0 });
+      expect(await repo.ultimoReboteA(tenantA, "ana@prov.com")).toEqual(T0);
+      await repo.registrarSiNuevo(base(tenantA, "g", "otro@prov.com"));
+      expect(await repo.ultimoReboteA(tenantA, "otro@prov.com")).toBeNull();
+      expect(await repo.ultimoReboteA(tenantA, "ana@prov.com")).toEqual(T0);
+    });
+
+    it("ultimoReboteA normaliza la clave: mayúsculas y +tag comparten cooldown", async () => {
+      const { repo, tenantA } = crear();
+      const a = await repo.registrarSiNuevo(base(tenantA, "m1", "x+1@ext.com"));
+      await repo.marcar(a.id, { estado: "rebotado", reboteEnviadoEn: T0 });
+      expect(await repo.ultimoReboteA(tenantA, "x+2@ext.com")).toEqual(T0);
+      expect(await repo.ultimoReboteA(tenantA, "X@ext.com")).toEqual(T0);
+      expect(await repo.ultimoReboteA(tenantA, "y@ext.com")).toBeNull();
+    });
+
     it("registrarSiNuevo rechaza un gmailMessageId que pertenece a otro tenant (nunca lo expone)", async () => {
       const { repo, tenantA, tenantB } = crear();
       await repo.registrarSiNuevo(base(tenantA, "m1"));

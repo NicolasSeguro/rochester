@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import { CHUNK_CONOCIDOS_REPO, MAX_LARGO_ERROR, type CambiosMensaje, type NuevoMensaje } from "./repo.js";
+import { CHUNK_CONOCIDOS_REPO, MAX_LARGO_ERROR, claveCooldown, type CambiosMensaje, type NuevoMensaje } from "./repo.js";
 
 /**
  * SQL crudo construido en funciones puras (se compilan con PgDialect en los tests).
@@ -18,11 +18,12 @@ export const sqlResolverTenant = (slug: string): SQL => sql`select id from tenan
 export const sqlRegistrarSiNuevo = (m: NuevoMensaje): SQL => sql`
   insert into mensajes_entrantes (tenant_id, gmail_message_id, gmail_thread_id, remitente, asunto)
   values (${m.tenantId}, ${m.gmailMessageId}, ${m.threadId}, ${m.remitente}, ${m.asunto})
-  on conflict (gmail_message_id) do nothing
+  on conflict (gmail_message_id) do update set
+    remitente = coalesce(mensajes_entrantes.remitente, excluded.remitente),
+    asunto = coalesce(mensajes_entrantes.asunto, excluded.asunto),
+    gmail_thread_id = coalesce(nullif(mensajes_entrantes.gmail_thread_id, ''), excluded.gmail_thread_id)
+  where mensajes_entrantes.tenant_id = excluded.tenant_id
   returning id, estado, intentos`;
-
-export const sqlBuscarPorGmailId = (tenantId: string, gmailMessageId: string): SQL =>
-  sql`select id, estado, intentos from mensajes_entrantes where tenant_id = ${tenantId} and gmail_message_id = ${gmailMessageId}`;
 
 /** El llamador garantiza <= CHUNK_CONOCIDOS_REPO ids y > 0. */
 export function sqlConocidos(tenantId: string, ids: string[]): SQL {
@@ -38,7 +39,9 @@ export function sqlConocidos(tenantId: string, ids: string[]): SQL {
 
 export const sqlUltimoRebote = (tenantId: string, remitente: string): SQL =>
   sql`select max(rebote_enviado_en) as ultimo from mensajes_entrantes
-    where tenant_id = ${tenantId} and remitente = ${remitente} and rebote_enviado_en is not null`;
+    where tenant_id = ${tenantId}
+      and regexp_replace(lower(remitente), '\\+[^@]*@', '@') = ${claveCooldown(remitente)}
+      and rebote_enviado_en is not null`;
 
 export function sqlMarcar(id: string, c: CambiosMensaje): SQL {
   const sets: SQL[] = [];

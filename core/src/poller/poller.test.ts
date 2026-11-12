@@ -16,6 +16,8 @@ const SEG = 1000;
 function crearBuzon() {
   const mensajes: { id: string; ms: number; from: string }[] = [];
   const rompeGet = new Set<string>();
+  const rompeGetUnaVez = new Set<string>();
+  const enviados: string[] = [];
   let listCalls = 0;
   const client: GmailClientMinimo = {
     users: {
@@ -38,6 +40,7 @@ function crearBuzon() {
           };
         },
         async get(p) {
+          if (rompeGetUnaVez.delete(p.id)) throw new Error(`fetch roto una vez ${p.id}`);
           if (rompeGet.has(p.id)) throw new Error(`fetch roto ${p.id}`);
           const m = mensajes.find((x) => x.id === p.id)!;
           const api: MensajeApi = {
@@ -55,7 +58,8 @@ function crearBuzon() {
           };
           return { data: api };
         },
-        async send() {
+        async send(p) {
+          enviados.push(p.requestBody.raw);
           return { data: { id: "sent" } };
         },
       },
@@ -64,6 +68,8 @@ function crearBuzon() {
   return {
     client,
     rompeGet,
+    rompeGetUnaVez,
+    enviados,
     listCalls: () => listCalls,
     agregar: (id: string, ms: number, from = "ana@prov.com") => mensajes.push({ id, ms, from }),
   };
@@ -77,7 +83,7 @@ function crearLog() {
   };
 }
 
-type Opciones = { maxIntentos?: number; tamanoLote?: number; fallaCada?: number };
+type Opciones = { maxIntentos?: number; tamanoLote?: number; fallaCada?: number; dryRun?: boolean };
 
 function montar(opciones: Opciones = {}) {
   let reloj = T0;
@@ -113,9 +119,9 @@ function montar(opciones: Opciones = {}) {
         authservId: "mx.google.com",
         cooldownHoras: 24,
         ahora,
-        dryRun: true,
+        dryRun: opciones.dryRun ?? true,
         repo,
-        enviar: async () => ({ id: "x" }),
+        enviar: (r) => gmail.enviar(r),
         log,
       });
       if (r.accion !== "ya_procesado") completados.set(msg.id, (completados.get(msg.id) ?? 0) + 1);
@@ -305,6 +311,23 @@ describe("poller: ciclos con el adapter real", () => {
     expect(e.completados.size).toBe(n);
     for (const [id, c] of e.completados) expect(c, id).toBe(1);
     expect(e.repo.filas().every((f) => f.estado === "aceptado")).toBe(true);
+  });
+});
+
+describe("poller + procesarMensaje: regresión de cooldown tras fallo de fetch", () => {
+  it("si obtener falla una vez y luego se procesa, el rebote del mismo remitente se envía UNA sola vez", async () => {
+    const e = montar({ dryRun: false });
+    await e.poller.cicloUnico();
+    e.buzon.agregar("a", T0 + 1 * SEG, "x@ext.com");
+    e.buzon.agregar("b", T0 + 2 * SEG, "x@ext.com");
+    e.avanzar(100 * SEG);
+    e.buzon.rompeGetUnaVez.add("a");
+
+    expect((await e.poller.cicloUnico()).ok).toBe(false);
+    expect((await e.poller.cicloUnico()).ok).toBe(true);
+    expect(e.buzon.enviados).toHaveLength(1);
+    expect(e.repo.fila("a")).toMatchObject({ estado: "rebotado", remitente: "x@ext.com" });
+    expect(e.repo.fila("b")).toMatchObject({ estado: "ignorado", motivoIgnorado: "cooldown_rebote" });
   });
 });
 

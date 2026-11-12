@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { EntradaMaestro } from "../gate/evaluar-remitente.js";
 import {
   MAX_LARGO_ERROR,
+  claveCooldown,
   errorOtroTenant,
   errorTenantInexistente,
   esTerminal,
@@ -56,6 +57,10 @@ export function crearMensajesRepoMemoria(
       const existente = porGmailId.get(m.gmailMessageId);
       if (existente) {
         if (existente.tenantId !== m.tenantId) throw errorOtroTenant(m.gmailMessageId);
+        // Mismo upsert que en SQL: solo rellena huecos.
+        existente.remitente ??= m.remitente;
+        existente.asunto ??= m.asunto;
+        if (!existente.threadId) existente.threadId = m.threadId;
         return { id: existente.id, estado: existente.estado, intentos: existente.intentos };
       }
       const fila: FilaMensaje = {
@@ -89,7 +94,7 @@ export function crearMensajesRepoMemoria(
     async ultimoReboteA(tenantId, remitente) {
       let max: Date | null = null;
       for (const f of porId.values()) {
-        if (f.tenantId !== tenantId || f.remitente !== remitente || !f.reboteEnviadoEn) continue;
+        if (f.tenantId !== tenantId || f.remitente === null || claveCooldown(f.remitente) !== claveCooldown(remitente) || !f.reboteEnviadoEn) continue;
         if (!max || f.reboteEnviadoEn > max) max = f.reboteEnviadoEn;
       }
       return max;

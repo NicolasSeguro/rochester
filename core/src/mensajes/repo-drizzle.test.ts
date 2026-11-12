@@ -22,24 +22,17 @@ function crearEjecutor(respuestas: Fila[][]) {
 const reg = { tenantId: "t1", gmailMessageId: "g1", threadId: "th", remitente: "a@b.com", asunto: "x" };
 
 describe("crearMensajesRepoDrizzle (con ejecutor falso)", () => {
-  it("registrarSiNuevo: si el insert devuelve fila, no hace el select", async () => {
+  it("registrarSiNuevo: devuelve la fila del upsert en una sola query", async () => {
     const { ejecutor, llamadas } = crearEjecutor([[{ id: "i1", estado: "pendiente", intentos: 0 }]]);
     const r = await crearMensajesRepoDrizzle(ejecutor).registrarSiNuevo(reg);
     expect(r).toEqual({ id: "i1", estado: "pendiente", intentos: 0 });
     expect(llamadas).toHaveLength(1);
   });
 
-  it("registrarSiNuevo: si hubo conflicto (insert vacío) lee la fila existente del tenant", async () => {
-    const { ejecutor, llamadas } = crearEjecutor([[], [{ id: "i9", estado: "aceptado", intentos: "2" }]]);
-    const r = await crearMensajesRepoDrizzle(ejecutor).registrarSiNuevo(reg);
-    expect(r).toEqual({ id: "i9", estado: "aceptado", intentos: 2 });
-    expect(llamadas).toHaveLength(2);
-    expect(llamadas[1]!.sql).toContain("tenant_id = $1");
-  });
-
-  it("registrarSiNuevo: conflicto con fila de otro tenant -> error claro", async () => {
-    const { ejecutor } = crearEjecutor([[], []]);
+  it("registrarSiNuevo: si el upsert no devuelve fila (conflicto con otro tenant) -> error claro", async () => {
+    const { ejecutor, llamadas } = crearEjecutor([[]]);
     await expect(crearMensajesRepoDrizzle(ejecutor).registrarSiNuevo(reg)).rejects.toThrow(/otro tenant/);
+    expect(llamadas).toHaveLength(1);
   });
 
   it("conocidos: parte en chunks de <=1000 ids, une resultados y no consulta con lista vacía", async () => {

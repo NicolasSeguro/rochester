@@ -2,7 +2,6 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
-  sqlBuscarPorGmailId,
   sqlCargarMaestro,
   sqlConocidos,
   sqlGuardarCursor,
@@ -18,22 +17,20 @@ const compilar = (q: SQL) => new PgDialect().sqlToQuery(q);
 const T = new Date("2026-03-10T12:00:00.000Z");
 
 describe("sql de mensajes", () => {
-  it("registrarSiNuevo: on conflict con columna simple, do nothing, returning", () => {
+  it("registrarSiNuevo: upsert que rellena huecos, solo del mismo tenant", () => {
     const { sql, params } = compilar(
       sqlRegistrarSiNuevo({ tenantId: "t1", gmailMessageId: "g1", threadId: "th", remitente: "a@b.com", asunto: "x" }),
     );
     expect(sql).toContain("insert into mensajes_entrantes");
-    expect(sql).toContain("on conflict (gmail_message_id) do nothing");
+    expect(sql).toContain("on conflict (gmail_message_id) do update set");
+    expect(sql).toContain("remitente = coalesce(mensajes_entrantes.remitente, excluded.remitente)");
+    expect(sql).toContain("asunto = coalesce(mensajes_entrantes.asunto, excluded.asunto)");
+    expect(sql).toContain("gmail_thread_id = coalesce(nullif(mensajes_entrantes.gmail_thread_id, ''), excluded.gmail_thread_id)");
+    expect(sql).toContain("where mensajes_entrantes.tenant_id = excluded.tenant_id");
+    expect(sql).not.toContain("do nothing");
     expect(sql).toContain("returning id, estado, intentos");
     expect(sql).not.toContain("undefined");
     expect(params).toEqual(["t1", "g1", "th", "a@b.com", "x"]);
-  });
-
-  it("buscarPorGmailId filtra por tenant", () => {
-    const { sql, params } = compilar(sqlBuscarPorGmailId("t1", "g1"));
-    expect(sql).toContain("tenant_id = $1");
-    expect(sql).toContain("gmail_message_id = $2");
-    expect(params).toEqual(["t1", "g1"]);
   });
 
   it("conocidos: solo terminales (no pendiente), con tenant y un parámetro por id", () => {
@@ -45,11 +42,11 @@ describe("sql de mensajes", () => {
     expect(params).toEqual(["t1", "a", "b", "c"]);
   });
 
-  it("ultimoRebote: max(rebote_enviado_en) por tenant+remitente, ignorando nulls", () => {
-    const { sql, params } = compilar(sqlUltimoRebote("t1", "a@b.com"));
+  it("ultimoRebote: max(rebote_enviado_en) por tenant+clave normalizada, ignorando nulls", () => {
+    const { sql, params } = compilar(sqlUltimoRebote("t1", "A+tag@b.com"));
     expect(sql).toContain("max(rebote_enviado_en)");
     expect(sql).toContain("tenant_id = $1");
-    expect(sql).toContain("remitente = $2");
+    expect(sql).toContain("regexp_replace(lower(remitente), '\\+[^@]*@', '@') = $2");
     expect(sql).toContain("rebote_enviado_en is not null");
     expect(params).toEqual(["t1", "a@b.com"]);
   });

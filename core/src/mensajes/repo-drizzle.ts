@@ -7,7 +7,6 @@ import {
   type MensajesRepo,
 } from "./repo.js";
 import {
-  sqlBuscarPorGmailId,
   sqlCargarMaestro,
   sqlConocidos,
   sqlGuardarCursor,
@@ -54,12 +53,10 @@ export function crearMensajesRepoDrizzle(db: Ejecutor): MensajesRepo {
     },
 
     async registrarSiNuevo(m) {
-      const insertadas = await filas(db, sqlRegistrarSiNuevo(m));
-      if (insertadas[0]) return aFila(insertadas[0]);
-      // Conflicto: la fila ya existía. Se lee acotada al tenant (nunca exponer la de otro).
-      const existentes = await filas(db, sqlBuscarPorGmailId(m.tenantId, m.gmailMessageId));
-      if (!existentes[0]) throw errorOtroTenant(m.gmailMessageId);
-      return aFila(existentes[0]);
+      // Upsert que rellena huecos; si el conflicto es con otro tenant el WHERE no actualiza y no vuelve fila.
+      const [fila] = await filas(db, sqlRegistrarSiNuevo(m));
+      if (!fila) throw errorOtroTenant(m.gmailMessageId);
+      return aFila(fila);
     },
 
     async conocidos(tenantId, ids) {
