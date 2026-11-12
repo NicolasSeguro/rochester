@@ -1,3 +1,4 @@
+import { sanitizarError } from "../errores.js";
 import type { LogMinimo } from "../gate/procesar-mensaje.js";
 import type { GmailPort, MensajeGmail } from "../gmail/port.js";
 import { esTerminal, type MensajesRepo } from "../mensajes/repo.js";
@@ -71,7 +72,7 @@ export type OpcionesPoller = {
   backoffMaxMs?: number;
 };
 
-const textoError = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const textoError = sanitizarError;
 
 export function crearPoller(o: OpcionesPoller) {
   const { gmail, repo, procesar, tenantId, intervaloMs, ahora, log } = o;

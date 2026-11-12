@@ -1,6 +1,23 @@
 import type { FastifyInstance } from "fastify";
 import type { EstadoPoller } from "../poller/poller.js";
 
+/** Lo único del poller que sale por HTTP: sin texto de error (puede contener PII), solo un booleano. */
+export type VistaPoller = {
+  corriendo: boolean;
+  fallosConsecutivos: number;
+  ultimoCicloOkEn: Date | null;
+  cursor: Date | null;
+  hayError: boolean;
+};
+
+export const vistaPoller = (e: EstadoPoller): VistaPoller => ({
+  corriendo: e.corriendo,
+  fallosConsecutivos: e.fallosConsecutivos,
+  ultimoCicloOkEn: e.ultimoCicloOkEn,
+  cursor: e.cursor,
+  hayError: e.ultimoError !== null,
+});
+
 export type HealthResultado = {
   status: 200 | 503;
   body: {
@@ -8,7 +25,7 @@ export type HealthResultado = {
     service: "rochester-core";
     db: "connected" | "unreachable";
     /** Informativo: un poller con fallos NO cambia el status (solo la DB decide 200/503). */
-    poller?: EstadoPoller;
+    poller?: VistaPoller;
   };
 };
 
@@ -18,9 +35,10 @@ export async function evaluarHealth(
   timeoutMs = 2000,
   estadoPoller?: () => EstadoPoller | null,
 ): Promise<HealthResultado> {
-  let poller: EstadoPoller | undefined;
+  let poller: VistaPoller | undefined;
   try {
-    poller = estadoPoller?.() ?? undefined;
+    const e = estadoPoller?.();
+    poller = e ? vistaPoller(e) : undefined;
   } catch {
     poller = undefined; // leer el estado jamás debe romper el health
   }

@@ -40,7 +40,19 @@ const estadoMalo: EstadoPoller = {
 describe("evaluarHealth con poller", () => {
   it("incluye el estado del poller", async () => {
     const r = await evaluarHealth(async () => {}, 2000, () => estadoMalo);
-    expect(r.body.poller).toEqual(estadoMalo);
+    expect(r.body.poller).toEqual({
+      corriendo: true,
+      fallosConsecutivos: 7,
+      ultimoCicloOkEn: estadoMalo.ultimoCicloOkEn,
+      cursor: estadoMalo.cursor,
+      hayError: true,
+    });
+  });
+
+  it("NUNCA expone el texto del error (puede contener PII)", async () => {
+    const r = await evaluarHealth(async () => {}, 2000, () => ({ ...estadoMalo, ultimoError: "ana@secreto.com" }));
+    expect(JSON.stringify(r.body)).not.toContain("ana@secreto.com");
+    expect(r.body.poller).not.toHaveProperty("ultimoError");
   });
 
   it("un poller con fallos NO vuelve el health 503 (solo la DB decide), pero queda visible", async () => {
@@ -53,7 +65,7 @@ describe("evaluarHealth con poller", () => {
   it("si la DB cae sigue siendo 503 y el poller igual se informa", async () => {
     const r = await evaluarHealth(async () => { throw new Error("x"); }, 2000, () => estadoMalo);
     expect(r.status).toBe(503);
-    expect(r.body.poller).toEqual(estadoMalo);
+    expect(r.body.poller?.fallosConsecutivos).toBe(7);
   });
 
   it("si leer el estado del poller lanza, el health no se rompe", async () => {
@@ -70,7 +82,8 @@ describe("GET /health (fastify inject)", () => {
     const res = await app.inject({ method: "GET", url: "/health" });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.poller).toMatchObject({ fallosConsecutivos: 7, ultimoError: "gmail caído", cursor: "2026-03-10T11:00:00.000Z" });
+    expect(body.poller).toMatchObject({ fallosConsecutivos: 7, hayError: true, cursor: "2026-03-10T11:00:00.000Z" });
+    expect(res.body).not.toContain("gmail caído");
     await app.close();
   });
 

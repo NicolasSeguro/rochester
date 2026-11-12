@@ -4,6 +4,8 @@ import type { MensajeApi } from "../gmail/mapear-mensaje.js";
 import type { GmailPort, MensajeGmail, ResultadoListado } from "../gmail/port.js";
 import { procesarMensaje } from "../gate/procesar-mensaje.js";
 import { crearMensajesRepoMemoria } from "../mensajes/repo-memoria.js";
+import { FalsoDrizzleQueryError } from "../errores-falsos.js";
+import { evaluarHealth } from "../routes/health.js";
 import { crearPoller, type Agenda } from "./poller.js";
 
 const TENANT = "tenant-1";
@@ -328,6 +330,33 @@ describe("poller + procesarMensaje: regresión de cooldown tras fallo de fetch",
     expect(e.buzon.enviados).toHaveLength(1);
     expect(e.repo.fila("a")).toMatchObject({ estado: "rebotado", remitente: "x@ext.com" });
     expect(e.repo.fila("b")).toMatchObject({ estado: "ignorado", motivoIgnorado: "cooldown_rebote" });
+  });
+});
+
+describe("poller: sin PII en errores", () => {
+  it("un error de drizzle con un mail en los params no aparece en logs, fila 'error', estado() ni /health", async () => {
+    const e = montar({ maxIntentos: 1 });
+    await e.poller.cicloUnico();
+    e.buzon.agregar("m1", T0 + SEG);
+    e.avanzar(100 * SEG);
+    const logs: string[] = [];
+    e.siempreFalla.clear();
+    // el procesamiento falla con un error que arrastra SQL + params con PII
+    const gmail = crearGmailPort(e.buzon.client, () => new Date(e.reloj()));
+    const poller = crearPoller({
+      gmail, repo: e.repo, tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(e.reloj()), maxIntentos: 1,
+      log: { info: (o) => logs.push(JSON.stringify(o)), warn: (o) => logs.push(JSON.stringify(o)), error: (o) => logs.push(JSON.stringify(o)) },
+      procesar: async () => {
+        throw new FalsoDrizzleQueryError("insert into mensajes_entrantes values ($1)", ["ana@secreto.com"], new Error("connection terminated"));
+      },
+    });
+    await poller.cicloUnico();
+    const todo = JSON.stringify([logs, e.repo.fila("m1"), poller.estado()]);
+    expect(todo).not.toContain("ana@secreto.com");
+    expect(e.repo.fila("m1")).toMatchObject({ estado: "error", error: "connection terminated" });
+    const h = await evaluarHealth(async () => {}, 2000, () => poller.estado());
+    expect(JSON.stringify(h)).not.toContain("secreto");
+    expect(h.body.poller?.hayError).toBe(false); // el veneno se saltó: el ciclo terminó OK
   });
 });
 

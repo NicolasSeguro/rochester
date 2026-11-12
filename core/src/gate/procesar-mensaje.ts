@@ -1,3 +1,4 @@
+import { sanitizarError } from "../errores.js";
 import { DestinatarioNoRespondibleError, componerRebote } from "../gmail/componer-rebote.js";
 import type { MensajeGmail, RespuestaSaliente } from "../gmail/port.js";
 import { esTerminal, type MensajesRepo } from "../mensajes/repo.js";
@@ -126,7 +127,7 @@ export async function procesarMensaje(msg: MensajeGmail, deps: DepsProcesar): Pr
     } catch (revertir) {
       // Queda 'rebotado' sin envío: se pierde este aviso (nunca un duplicado). Debe ser ruidoso.
       log.error(
-        { gmailMessageId: msg.id, dominio, accion: "revert_fallido", err: String(revertir) },
+        { gmailMessageId: msg.id, dominio, accion: "revert_fallido", err: sanitizarError(revertir) },
         "no se pudo revertir a pendiente tras fallar el envío",
       );
     }
