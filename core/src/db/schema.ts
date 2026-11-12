@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  index,
   integer,
   numeric,
   pgEnum,
@@ -119,7 +120,11 @@ export const mensajesEntrantes = pgTable(
     creadoEn: timestamp("creado_en").notNull().defaultNow(),
     actualizadoEn: timestamp("actualizado_en").notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("mensajes_entrantes_gmail_message_id_uq").on(t.gmailMessageId)],
+  (t) => [
+    uniqueIndex("mensajes_entrantes_gmail_message_id_uq").on(t.gmailMessageId),
+    // Cooldown de rebotes: "¿ya le rebotamos a este remitente hace poco?"
+    index("mensajes_entrantes_cooldown_idx").on(t.tenantId, t.remitente, t.reboteEnviadoEn),
+  ],
 );
 
 // ─── Sync state ───────────────────────────────────────────────────────────────
