@@ -53,14 +53,21 @@ const CODIGOS_RED = new Set([
 ]);
 const RAZONES_CUOTA = new Set(["ratelimitexceeded", "userratelimitexceeded", "backenderror"]);
 
-type Pista = { codigos: string[]; status: number[]; razones: string[]; timeout: boolean };
+type Pista = { codigos: string[]; status: number[]; razones: string[]; timeout: boolean; oauth: boolean };
+
+const RE_OAUTH = /\b(invalid_grant|unauthorized_client|invalid_client)\b/;
 
 /** Junta pistas de la forma de error de gaxios/googleapis/node/postgres, siguiendo `cause`. */
-function pistas(e: unknown, p: Pista = { codigos: [], status: [], razones: [], timeout: false }, prof = 0): Pista {
+function pistas(e: unknown, p: Pista = { codigos: [], status: [], razones: [], timeout: false, oauth: false }, prof = 0): Pista {
   if (typeof e !== "object" || e === null || prof > 4) return p;
   const o = e as Record<string, any>;
   if (e instanceof ErrorTimeout || o.name === "ErrorTimeout") p.timeout = true;
   if (typeof o.message === "string" && /timeout of \d+ms exceeded|\btimed? ?out\b/i.test(o.message)) p.timeout = true;
+  if (typeof o.message === "string" && RE_OAUTH.test(o.message)) p.oauth = true;
+  const dato = o.response?.data;
+  for (const campo of [dato?.error, dato?.error_description]) {
+    if (typeof campo === "string" && RE_OAUTH.test(campo)) p.oauth = true;
+  }
   if (typeof o.code === "string") {
     p.codigos.push(o.code);
     if (/^\d{3}$/.test(o.code)) p.status.push(Number(o.code));
@@ -75,7 +82,8 @@ function pistas(e: unknown, p: Pista = { codigos: [], status: [], razones: [], t
   return pistas(o.cause, p, prof + 1);
 }
 
-export type DetalleError = { clase: ClaseError; requiereAtencion: boolean };
+export type MotivoAtencion = "gmail_auth_invalida";
+export type DetalleError = { clase: ClaseError; requiereAtencion: boolean; motivo?: MotivoAtencion };
 
 /**
  * Transitorio = no es culpa del mensaje (red, 5xx, 408, 429, cuota, timeouts, caída de DB) -> se reintenta siempre.
@@ -84,8 +92,10 @@ export type DetalleError = { clase: ClaseError; requiereAtencion: boolean };
  */
 export function detalleError(e: unknown): DetalleError {
   const p = pistas(e);
+  // Refresh token revocado/vencido (modo "Testing" de OAuth: 7 días) o cliente mal configurado: no es culpa del mensaje.
+  if (p.oauth) return { clase: "transitorio", requiereAtencion: true, motivo: "gmail_auth_invalida" };
   if (p.razones.some((r) => RAZONES_CUOTA.has(r))) return { clase: "transitorio", requiereAtencion: false };
-  if (p.status.some((s) => s === 401 || s === 403)) return { clase: "transitorio", requiereAtencion: true };
+  if (p.status.some((s) => s === 401 || s === 403)) return { clase: "transitorio", requiereAtencion: true, motivo: "gmail_auth_invalida" };
   if (
     p.timeout ||
     p.codigos.some((c) => CODIGOS_RED.has(c)) ||

@@ -43,6 +43,9 @@ export type ResultadoCiclo = {
   procesados: number;
   hayMas: boolean;
   error?: string;
+  /** El error requiere intervención humana (credenciales, etc.): se loguea con `requiere_atencion: true`. */
+  requiereAtencion?: boolean;
+  motivo?: string;
 };
 
 export type EstadoPoller = {
@@ -176,7 +179,8 @@ export function crearPoller(o: OpcionesPoller) {
             // Infraestructura (red, 5xx, cuota, credenciales): NO es culpa del mensaje. No cuenta intentos;
             // se frena el lote y se reintenta (con backoff) mientras haga falta.
             if (requiereAtencion) {
-              log.error({ gmailMessageId: id, err: texto, requiere_atencion: true }, "Gmail rechazó las credenciales/permisos (401/403): revisar la configuración");
+              const motivo = detalleError(e).motivo ?? "requiere_atencion";
+              log.error({ gmailMessageId: id, err: texto, requiere_atencion: true, evento: motivo }, motivo);
             } else {
               log.warn({ gmailMessageId: id, err: texto }, "error transitorio de infraestructura; se reintenta sin contar intentos");
             }
@@ -203,7 +207,10 @@ export function crearPoller(o: OpcionesPoller) {
       cursorVisto = objetivo;
     }
 
-    if (fallo !== null) return { ok: false, procesados, hayMas: false, error: textoError(fallo) };
+    if (fallo !== null) {
+      const d = detalleError(fallo);
+      return { ok: false, procesados, hayMas: false, error: textoError(fallo), requiereAtencion: d.requiereAtencion, motivo: d.motivo };
+    }
     return { ok: true, procesados, hayMas: r.hayMas && procesados > 0 };
   }
 
@@ -212,7 +219,8 @@ export function crearPoller(o: OpcionesPoller) {
     try {
       res = await ciclo();
     } catch (e) {
-      res = { ok: false, procesados: 0, hayMas: false, error: textoError(e) };
+      const d = detalleError(e);
+      res = { ok: false, procesados: 0, hayMas: false, error: textoError(e), requiereAtencion: d.requiereAtencion, motivo: d.motivo };
     }
     const yaContado = watchdogDisparado; // el watchdog ya sumó este ciclo como fallido
     watchdogDisparado = false;
@@ -224,7 +232,12 @@ export function crearPoller(o: OpcionesPoller) {
     } else {
       if (!yaContado) fallos++;
       ultimoError = res.error ?? "error desconocido";
-      log.error({ fallosConsecutivos: fallos, err: ultimoError }, "ciclo de polling fallido");
+      if (res.requiereAtencion) {
+        const motivo = res.motivo ?? "requiere_atencion";
+        log.error({ fallosConsecutivos: fallos, err: ultimoError, requiere_atencion: true, evento: motivo }, motivo);
+      } else {
+        log.error({ fallosConsecutivos: fallos, err: ultimoError }, "ciclo de polling fallido");
+      }
     }
     return res;
   }

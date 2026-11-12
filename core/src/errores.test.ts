@@ -89,10 +89,30 @@ describe("clasificarError", () => {
   });
 
   it("401/403 de auth son transitorios pero requieren atención; un 503 o una cuota no", () => {
-    expect(detalleError(gaxios(401))).toEqual({ clase: "transitorio", requiereAtencion: true });
-    expect(detalleError(gaxios(403))).toEqual({ clase: "transitorio", requiereAtencion: true });
-    expect(detalleError(gaxios(403, { errors: [{ reason: "rateLimitExceeded" }] }))).toEqual({ clase: "transitorio", requiereAtencion: false });
-    expect(detalleError(gaxios(503))).toEqual({ clase: "transitorio", requiereAtencion: false });
-    expect(detalleError(gaxios(404))).toEqual({ clase: "permanente", requiereAtencion: false });
+    expect(detalleError(gaxios(401))).toMatchObject({ clase: "transitorio", requiereAtencion: true });
+    expect(detalleError(gaxios(403))).toMatchObject({ clase: "transitorio", requiereAtencion: true });
+    expect(detalleError(gaxios(403, { errors: [{ reason: "rateLimitExceeded" }] }))).toMatchObject({ clase: "transitorio", requiereAtencion: false });
+    expect(detalleError(gaxios(503))).toMatchObject({ clase: "transitorio", requiereAtencion: false });
+    expect(detalleError(gaxios(404))).toMatchObject({ clase: "permanente", requiereAtencion: false });
+  });
+});
+
+describe("errores de OAuth (token revocado/vencido)", () => {
+  const oauth = (error: string, status = 400) =>
+    Object.assign(new Error(`${error}`), { code: String(status), response: { status, data: { error, error_description: "Token has been expired or revoked." } } });
+  const casos: [string, unknown][] = [
+    ["invalid_grant en response.data.error (HTTP 400)", oauth("invalid_grant")],
+    ["unauthorized_client (HTTP 400)", oauth("unauthorized_client")],
+    ["invalid_client (HTTP 401)", oauth("invalid_client", 401)],
+    ["invalid_grant solo en el mensaje", new Error("invalid_grant: Token has been expired or revoked.")],
+    ["en error_description", Object.assign(new Error("x"), { response: { status: 400, data: { error: "x", error_description: "invalid_grant" } } })],
+    ["anidado en cause", Object.assign(new Error("fallo al refrescar"), { cause: oauth("invalid_grant") })],
+  ];
+  it.each(casos)("transitorio + requiere atención + motivo gmail_auth_invalida: %s", (_n, e) => {
+    expect(detalleError(e)).toEqual({ clase: "transitorio", requiereAtencion: true, motivo: "gmail_auth_invalida" });
+  });
+
+  it("un 400 cualquiera sigue siendo permanente", () => {
+    expect(detalleError(gaxios(400))).toMatchObject({ clase: "permanente", requiereAtencion: false });
   });
 });

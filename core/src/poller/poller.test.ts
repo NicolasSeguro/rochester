@@ -84,7 +84,7 @@ function crearLog() {
   const errores: object[] = [];
   return {
     errores,
-    log: { info: () => {}, warn: () => {}, error: (o: object) => errores.push(o) },
+    log: { info: () => {}, warn: () => {}, error: (o: object, msg?: string) => errores.push({ ...o, msg }) },
   };
 }
 
@@ -393,6 +393,40 @@ describe("poller: errores transitorios vs permanentes", () => {
     expect(e.repo.fila("m2")).toMatchObject({ estado: "error", intentos: 10 });
     expect(e.repo.fila("m3")!.estado).toBe("aceptado");
     expect(e.errores.some((o) => (o as { requiere_atencion?: boolean }).requiere_atencion === true)).toBe(true);
+  });
+});
+
+describe("poller: token OAuth revocado/vencido", () => {
+  const invalidGrant = () =>
+    Object.assign(new Error("invalid_grant"), { code: "400", response: { status: 400, data: { error: "invalid_grant", error_description: "Token has been expired or revoked." } } });
+  const claves = (e: ReturnType<typeof montar>) =>
+    e.errores.filter((o) => (o as { requiere_atencion?: boolean }).requiere_atencion === true && (o as { msg?: string }).msg === "gmail_auth_invalida");
+
+  it("si falla listarNuevos con invalid_grant, TODOS los ciclos loguean error con requiere_atencion y la clave gmail_auth_invalida", async () => {
+    const e = montar();
+    await e.poller.cicloUnico();
+    // el cliente de Gmail falla al listar (refresh token muerto)
+    const roto = crearGmailPort({ users: { messages: { list: async () => { throw invalidGrant(); }, get: async () => { throw invalidGrant(); }, send: async () => { throw invalidGrant(); } } } }, () => new Date(e.reloj()));
+    const p = crearPoller({ gmail: roto, repo: e.repo, tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(e.reloj()), procesar: async () => {}, log: { info: () => {}, warn: () => {}, error: (o, msg) => e.errores.push({ ...o, msg }) } });
+    for (let i = 0; i < 5; i++) {
+      e.avanzar(10 * SEG);
+      expect((await p.cicloUnico()).ok).toBe(false);
+    }
+    expect(claves(e).length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("si el token muere después de listar y antes de obtener: nada pasa a 'error', se loguea la clave y se recupera", async () => {
+    const e = montar({ maxIntentos: 2 });
+    await e.poller.cicloUnico();
+    for (let i = 1; i <= 6; i++) e.buzon.agregar(`m${i}`, T0 + i * SEG);
+    e.avanzar(100 * SEG);
+    e.buzon.falla.get = invalidGrant();
+    for (let i = 0; i < 12; i++) expect((await e.poller.cicloUnico()).ok).toBe(false);
+    expect(e.repo.filas().filter((f) => f.estado === "error")).toHaveLength(0);
+    expect(claves(e).length).toBeGreaterThanOrEqual(12);
+    e.buzon.falla.get = null;
+    expect((await e.poller.cicloUnico()).ok).toBe(true);
+    expect(e.completados.size).toBe(6);
   });
 });
 
