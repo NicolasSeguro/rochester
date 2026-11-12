@@ -31,7 +31,8 @@ export type ResultadoCallback =
   | { tipo: "error_google"; error: string }
   | { tipo: "state_invalido" }
   | { tipo: "sin_code" }
-  | { tipo: "ruta_desconocida" };
+  | { tipo: "ruta_desconocida" }
+  | { tipo: "request_invalida" };
 
 function igualesEnTiempoConstante(a: string, b: string): boolean {
   const ba = Buffer.from(a);
@@ -45,7 +46,12 @@ function igualesEnTiempoConstante(a: string, b: string): boolean {
  * ajeno no es de nuestro flujo y no se confía en él.
  */
 export function interpretarCallback(reqUrl: string, stateEsperado: string): ResultadoCallback {
-  const url = new URL(reqUrl, "http://127.0.0.1");
+  let url: URL;
+  try {
+    url = new URL(reqUrl, "http://127.0.0.1");
+  } catch {
+    return { tipo: "request_invalida" };
+  }
   if (url.pathname !== "/callback") return { tipo: "ruta_desconocida" };
 
   const state = url.searchParams.get("state");
@@ -57,4 +63,15 @@ export function interpretarCallback(reqUrl: string, stateEsperado: string): Resu
   const code = url.searchParams.get("code");
   if (!code) return { tipo: "sin_code" };
   return { tipo: "ok", code };
+}
+
+/** Si el usuario no completa el consentimiento en este tiempo, el script cierra el server y sale con 1. */
+export const TIMEOUT_FLUJO_MS = 5 * 60 * 1000;
+
+/** Mensaje claro para errores del server loopback (nunca incluye secretos). */
+export function mensajeErrorServidor(err: unknown, puerto: number): string {
+  const code = (err as { code?: string } | null)?.code;
+  if (code === "EADDRINUSE") return `El puerto ${puerto} ya está en uso. Probá con otro: npm run gmail:auth -- --port <otro>`;
+  if (code === "EACCES") return `Sin permiso para usar el puerto ${puerto}. Probá con uno >= 1024: npm run gmail:auth -- --port <otro>`;
+  return `No se pudo iniciar el servidor local: ${err instanceof Error ? err.message : "error desconocido"}`;
 }

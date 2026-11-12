@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   SCOPES_GMAIL,
+  TIMEOUT_FLUJO_MS,
+  mensajeErrorServidor,
   construirUrlConsentimiento,
   generarState,
   interpretarCallback,
@@ -12,6 +14,27 @@ describe("SCOPES_GMAIL", () => {
       "https://www.googleapis.com/auth/gmail.readonly",
       "https://www.googleapis.com/auth/gmail.send",
     ]);
+  });
+});
+
+describe("mensajeErrorServidor", () => {
+  it("EADDRINUSE sugiere --port", () => {
+    const m = mensajeErrorServidor(Object.assign(new Error("listen"), { code: "EADDRINUSE" }), 53682);
+    expect(m).toContain("53682");
+    expect(m).toContain("--port");
+  });
+
+  it("EACCES sugiere un puerto >= 1024", () => {
+    const m = mensajeErrorServidor(Object.assign(new Error("x"), { code: "EACCES" }), 80);
+    expect(m).toContain("--port");
+  });
+
+  it("otros errores incluyen el mensaje", () => {
+    expect(mensajeErrorServidor(new Error("boom"), 1)).toContain("boom");
+  });
+
+  it("el timeout global es de 5 minutos", () => {
+    expect(TIMEOUT_FLUJO_MS).toBe(300_000);
   });
 });
 
@@ -85,6 +108,10 @@ describe("interpretarCallback", () => {
 
   it("state válido pero sin code ni error -> sin_code", () => {
     expect(interpretarCallback("/callback?state=S1", "S1")).toEqual({ tipo: "sin_code" });
+  });
+
+  it("URL malformada -> request_invalida sin lanzar", () => {
+    expect(interpretarCallback("http://[::1", "S1")).toEqual({ tipo: "request_invalida" });
   });
 
   it("otra ruta (favicon) -> ruta_desconocida", () => {
