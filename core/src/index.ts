@@ -4,12 +4,16 @@ import { sql } from "drizzle-orm";
 import { crearApagado } from "./apagado.js";
 import { cargarConfig } from "./config.js";
 import { crearDb } from "./db/index.js";
+import { cargarEnvOpcional } from "./env.js";
 import { crearContadorAmbiguos } from "./gate/ambiguos.js";
 import { procesarMensaje } from "./gate/procesar-mensaje.js";
 import { crearGmailClientDesdeConfig, crearGmailPort } from "./gmail/adapter.js";
 import { crearMensajesRepoDrizzle } from "./mensajes/repo-drizzle.js";
 import { crearPoller, type Poller } from "./poller/poller.js";
 import { healthRoutes } from "./routes/health.js";
+
+// Antes de leer la config: `npm run dev/start` no carga .env por sí solo (los imports no leen env al evaluarse).
+cargarEnvOpcional((ruta) => process.loadEnvFile(ruta));
 
 const config = cargarConfig(process.env);
 const { db, cerrar } = crearDb(config.databaseUrl);
