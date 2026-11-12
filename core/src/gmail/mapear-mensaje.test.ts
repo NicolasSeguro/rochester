@@ -308,6 +308,70 @@ describe("mapearMensaje", () => {
     ]);
   });
 
+  it("parsea RFC 2231 filename*=UTF-8''... con percent-decoding (y tiene prioridad sobre filename=)", () => {
+    const m = mapearMensaje({
+      id: "m14",
+      threadId: "t14",
+      internalDate: "1",
+      payload: {
+        parts: [
+          {
+            mimeType: "application/pdf",
+            filename: "",
+            headers: [
+              { name: "Content-Disposition", value: "attachment; filename=\"basura.pdf\"; filename*=UTF-8''Factura%20N%C2%BA%205.pdf" },
+            ],
+            body: { attachmentId: "att-2231", size: 1 },
+          },
+          {
+            mimeType: "application/pdf",
+            filename: "",
+            headers: [{ name: "Content-Type", value: "application/pdf; name*=iso-8859-1'es'Informaci%F3n.pdf" }],
+            body: { attachmentId: "att-2231b", size: 1 },
+          },
+        ],
+      },
+    });
+    expect(m.adjuntos.map((a) => a.nombre)).toEqual(["Factura Nº 5.pdf", "Información.pdf"]);
+  });
+
+  it("percent-encoding inválido en filename* no rompe: cae a filename= o sin-nombre", () => {
+    const m = mapearMensaje({
+      id: "m15",
+      threadId: "t15",
+      internalDate: "1",
+      payload: {
+        parts: [
+          {
+            mimeType: "application/pdf",
+            headers: [{ name: "Content-Disposition", value: "attachment; filename*=UTF-8''%FF%FE.pdf" }],
+            body: { attachmentId: "att-bad", size: 1 },
+          },
+        ],
+      },
+    });
+    expect(m.adjuntos[0]?.nombre).toBe("sin-nombre");
+  });
+
+  it("parte binaria sin nombre con body.data inline (sin attachmentId) cuenta en omitidas; text/plain y text/html no", () => {
+    const m = mapearMensaje({
+      id: "m16",
+      threadId: "t16",
+      internalDate: "1",
+      payload: {
+        mimeType: "multipart/mixed",
+        parts: [
+          { mimeType: "text/plain", body: { data: "YQ", size: 1 } },
+          { mimeType: "text/html", body: { data: "YQ", size: 1 } },
+          { mimeType: "application/octet-stream", body: { data: "YQ", size: 1 } },
+          { mimeType: "application/zip", body: { attachmentId: "z", size: 1 } },
+        ],
+      },
+    });
+    expect(m.adjuntos).toEqual([]);
+    expect(m.omitidas).toBe(2);
+  });
+
   it("falla con claridad si faltan id/threadId o internalDate es inválida", () => {
     expect(() => mapearMensaje({ threadId: "t", internalDate: "1", payload: {} })).toThrow(/id/);
     expect(() => mapearMensaje({ id: "i", internalDate: "1", payload: {} })).toThrow(/threadId/);

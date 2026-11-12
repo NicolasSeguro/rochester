@@ -18,8 +18,37 @@ export type MensajeApi = {
   payload?: PartePayloadApi | null;
 };
 
+/** RFC 2231: charset'lang'valor-con-%XX. Null si es inválido. */
+function decodificarRfc2231(v: string): string | null {
+  const m = /^([^']*)'[^']*'(.*)$/.exec(v);
+  if (!m) return null;
+  const bytes: number[] = [];
+  const texto = m[2]!;
+  for (let i = 0; i < texto.length; i++) {
+    const hex = texto[i] === "%" ? /^[0-9A-Fa-f]{2}/.exec(texto.slice(i + 1, i + 3))?.[0] : undefined;
+    if (texto[i] === "%" && !hex) return null;
+    if (hex) {
+      bytes.push(parseInt(hex, 16));
+      i += 2;
+    } else {
+      bytes.push(texto.charCodeAt(i) & 0xff);
+    }
+  }
+  try {
+    const r = new TextDecoder(m[1] || "utf-8", { fatal: true }).decode(Uint8Array.from(bytes)).trim();
+    return r || null;
+  } catch {
+    return null;
+  }
+}
+
 function paramDe(valor: string | undefined, nombre: string): string | null {
   if (!valor) return null;
+  const ext = new RegExp(`(?:^|;)\\s*${nombre}\\*\\s*=\\s*([^;\\s]+)`, "i").exec(valor)?.[1];
+  if (ext) {
+    const d = decodificarRfc2231(ext);
+    if (d) return d;
+  }
   const m = new RegExp(`(?:^|;)\\s*${nombre}\\s*=\\s*(?:"([^"]*)"|([^;\\s]+))`, "i").exec(valor);
   const v = (m?.[1] ?? m?.[2])?.trim();
   return v ? v : null;
@@ -62,7 +91,7 @@ function juntarAdjuntos(parte: PartePayloadApi, acc: Acumulador): void {
         inline: /^\s*inline/i.test(disposicion ?? "") || contentId !== null,
         tamano: parte.body?.size ?? 0,
       });
-    } else if (attachmentId) {
+    } else if (attachmentId || (data && !/^text\/(plain|html)$/.test(tipo))) {
       acc.omitidas += 1;
     }
   }
