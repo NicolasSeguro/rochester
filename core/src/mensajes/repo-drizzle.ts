@@ -30,9 +30,17 @@ export interface Ejecutor {
 function aFecha(v: unknown): Date | null {
   if (v === null || v === undefined) return null;
   if (v instanceof Date) return v;
-  const s = String(v);
-  const d = new Date(/[zZ]|[+-]\d{2}(:?\d{2})?$/.test(s) ? s.replace(" ", "T") : `${s.replace(" ", "T")}Z`);
-  if (Number.isNaN(d.getTime())) throw new Error(`Timestamp ilegible desde la DB: ${s}`);
+  const crudo = String(v).trim();
+  let iso = crudo.replace(" ", "T");
+  if (/[zZ]$/.test(iso) || /[+-]\d{2}:\d{2}$/.test(iso)) {
+    // ya trae zona completa
+  } else if (/[+-]\d{2}$/.test(iso.slice(10))) {
+    iso += ":00"; // "+00" / "+02" -> "+00:00" / "+02:00"
+  } else {
+    iso += "Z"; // timestamp sin zona = UTC
+  }
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) throw new Error(`Timestamp ilegible desde la DB: ${crudo}`);
   return d;
 }
 
@@ -73,13 +81,14 @@ export function crearMensajesRepoDrizzle(db: Ejecutor): MensajesRepo {
       return aFecha(r?.ultimo);
     },
 
-    async marcar(id, cambios) {
-      await db.execute(sqlMarcar(id, cambios));
+    async marcar(tenantId, id, cambios) {
+      const rs = await filas(db, sqlMarcar(tenantId, id, cambios));
+      if (rs.length === 0) throw new Error(`marcar: no actualizó ninguna fila (el mensaje ${id} no existe en ese tenant)`);
     },
 
-    async incrementarIntentos(id, error) {
-      const [r] = await filas(db, sqlIncrementarIntentos(id, error));
-      if (!r) throw new Error(`incrementarIntentos: no existe el mensaje ${id}`);
+    async incrementarIntentos(tenantId, id, error) {
+      const [r] = await filas(db, sqlIncrementarIntentos(tenantId, id, error));
+      if (!r) throw new Error(`incrementarIntentos: no existe el mensaje ${id} en ese tenant`);
       return Number(r.intentos);
     },
 

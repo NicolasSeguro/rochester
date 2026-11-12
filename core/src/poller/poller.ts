@@ -85,7 +85,16 @@ export type OpcionesPoller = {
 const textoError = sanitizarError;
 
 export function crearPoller(o: OpcionesPoller) {
-  const { gmail, repo, procesar, tenantId, intervaloMs, ahora, log } = o;
+  const { gmail, repo, procesar, tenantId, intervaloMs, ahora } = o;
+  // Un logger que lanza jamás debe tumbar un ciclo ni el lazo.
+  const seguro = (f: (obj: object, msg?: string) => void) => (obj: object, msg?: string) => {
+    try {
+      f.call(o.log, obj, msg);
+    } catch {
+      /* sin nada más que hacer */
+    }
+  };
+  const log: LogMinimo = { info: seguro(o.log.info), warn: seguro(o.log.warn), error: seguro(o.log.error) };
   const maxIntentos = o.maxIntentos ?? 10;
   const tamanoLote = o.tamanoLote ?? 50;
   const agenda = o.agenda ?? agendaReal;
@@ -120,9 +129,9 @@ export function crearPoller(o: OpcionesPoller) {
       log.warn({ gmailMessageId: id, estado: fila.estado }, "falló pero el mensaje ya estaba en estado terminal; se da por procesado");
       return true;
     }
-    const intentos = await repo.incrementarIntentos(fila.id, texto);
+    const intentos = await repo.incrementarIntentos(tenantId, fila.id, texto);
     if (intentos >= maxIntentos) {
-      await repo.marcar(fila.id, { estado: "error", error: texto });
+      await repo.marcar(tenantId, fila.id, { estado: "error", error: texto });
       log.error({ gmailMessageId: id, intentos, err: texto, requiere_atencion: true }, "mensaje veneno: se marca 'error' y se saltea");
       return true;
     }
@@ -241,22 +250,32 @@ export function crearPoller(o: OpcionesPoller) {
   function espera(res: ResultadoCiclo): number {
     if (!res.ok) {
       const exp = Math.min(backoffMax, intervaloMs * 2 ** Math.min(fallos - 1, 30));
-      return Math.round(exp * (0.5 + 0.5 * azar()));
+      return Math.max(intervaloMs, Math.round(exp * (0.5 + 0.5 * azar())));
     }
     return res.hayMas ? 0 : intervaloMs;
   }
 
-  function programar(ms: number) {
-    if (!corriendo) return;
-    cancelarTimer = agenda.programar(() => {
+  /** Cada iniciar()/detener() abre una generación nueva: un `correr` viejo (p. ej. un ciclo colgado que por fin termina) no reprograma. */
+  let generacion = 0;
+
+  function programar(ms: number, gen: number) {
+    if (!corriendo || gen !== generacion) return;
+    const disparo = () => {
       cancelarTimer = null;
-      void correr();
-    }, ms);
+      void correr(gen).catch((e) => log.error({ err: textoError(e) }, "error inesperado en el lazo del poller"));
+    };
+    try {
+      cancelarTimer = agenda.programar(disparo, ms);
+    } catch (e) {
+      // La agenda inyectada falló: se cae al timer real para no dejar el lazo muerto.
+      log.error({ err: textoError(e) }, "no se pudo programar el próximo ciclo; se usa el timer por defecto");
+      cancelarTimer = agendaReal.programar(disparo, ms);
+    }
   }
 
-  async function correr() {
+  async function correr(gen: number) {
     const res = await cicloUnico();
-    programar(espera(res));
+    programar(espera(res), gen);
   }
 
   return {
@@ -264,10 +283,11 @@ export function crearPoller(o: OpcionesPoller) {
     iniciar() {
       if (corriendo) return;
       corriendo = true;
-      programar(0);
+      programar(0, ++generacion);
     },
     async detener() {
       corriendo = false;
+      generacion++;
       cancelarTimer?.();
       cancelarTimer = null;
       const pendiente = enCurso;

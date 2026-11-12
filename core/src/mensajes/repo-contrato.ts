@@ -49,8 +49,8 @@ export function contratoMensajesRepo(nombre: string, crear: () => EscenarioRepo)
     it("registrarSiNuevo es idempotente: devuelve la fila existente con su estado e intentos actuales", async () => {
       const { repo, tenantA } = crear();
       const a = await repo.registrarSiNuevo(base(tenantA, "m1"));
-      await repo.incrementarIntentos(a.id, "boom");
-      await repo.marcar(a.id, { estado: "aceptado" });
+      await repo.incrementarIntentos(tenantA, a.id, "boom");
+      await repo.marcar(tenantA, a.id, { estado: "aceptado" });
       const b = await repo.registrarSiNuevo(base(tenantA, "m1"));
       expect(b).toEqual({ id: a.id, estado: "aceptado", intentos: 1 });
     });
@@ -59,7 +59,7 @@ export function contratoMensajesRepo(nombre: string, crear: () => EscenarioRepo)
       const { repo, tenantA } = crear();
       await repo.registrarSiNuevo({ tenantId: tenantA, gmailMessageId: "g", threadId: "", remitente: null, asunto: null });
       const r = await repo.registrarSiNuevo(base(tenantA, "g", "ana@prov.com"));
-      await repo.marcar(r.id, { estado: "rebotado", reboteEnviadoEn: T0 });
+      await repo.marcar(tenantA, r.id, { estado: "rebotado", reboteEnviadoEn: T0 });
       expect(await repo.ultimoReboteA(tenantA, "ana@prov.com")).toEqual(T0);
       await repo.registrarSiNuevo(base(tenantA, "g", "otro@prov.com"));
       expect(await repo.ultimoReboteA(tenantA, "otro@prov.com")).toBeNull();
@@ -69,7 +69,7 @@ export function contratoMensajesRepo(nombre: string, crear: () => EscenarioRepo)
     it("ultimoReboteA normaliza la clave: mayúsculas y +tag comparten cooldown", async () => {
       const { repo, tenantA } = crear();
       const a = await repo.registrarSiNuevo(base(tenantA, "m1", "x+1@ext.com"));
-      await repo.marcar(a.id, { estado: "rebotado", reboteEnviadoEn: T0 });
+      await repo.marcar(tenantA, a.id, { estado: "rebotado", reboteEnviadoEn: T0 });
       expect(await repo.ultimoReboteA(tenantA, "x+2@ext.com")).toEqual(T0);
       expect(await repo.ultimoReboteA(tenantA, "X@ext.com")).toEqual(T0);
       expect(await repo.ultimoReboteA(tenantA, "y@ext.com")).toBeNull();
@@ -87,10 +87,10 @@ export function contratoMensajesRepo(nombre: string, crear: () => EscenarioRepo)
       for (const k of ["pend", "acep", "reb", "ign", "err", "nuevo"]) {
         if (k !== "nuevo") ids[k] = (await repo.registrarSiNuevo(base(tenantA, k))).id;
       }
-      await repo.marcar(ids.acep!, { estado: "aceptado" });
-      await repo.marcar(ids.reb!, { estado: "rebotado", causal: "remitente_no_autorizado" });
-      await repo.marcar(ids.ign!, { estado: "ignorado", motivoIgnorado: "dry_run" });
-      await repo.marcar(ids.err!, { estado: "error", error: "x" });
+      await repo.marcar(tenantA, ids.acep!, { estado: "aceptado" });
+      await repo.marcar(tenantA, ids.reb!, { estado: "rebotado", causal: "remitente_no_autorizado" });
+      await repo.marcar(tenantA, ids.ign!, { estado: "ignorado", motivoIgnorado: "dry_run" });
+      await repo.marcar(tenantA, ids.err!, { estado: "error", error: "x" });
       const r = await repo.conocidos(tenantA, ["pend", "acep", "reb", "ign", "err", "nuevo"]);
       expect([...r].sort()).toEqual(["acep", "err", "ign", "reb"]);
     });
@@ -98,7 +98,7 @@ export function contratoMensajesRepo(nombre: string, crear: () => EscenarioRepo)
     it("conocidos no ve mensajes de otro tenant y tolera lista vacía y más de 1000 ids", async () => {
       const { repo, tenantA, tenantB } = crear();
       const { id } = await repo.registrarSiNuevo(base(tenantA, "m1"));
-      await repo.marcar(id, { estado: "aceptado" });
+      await repo.marcar(tenantA, id, { estado: "aceptado" });
       expect((await repo.conocidos(tenantB, ["m1"])).size).toBe(0);
       expect((await repo.conocidos(tenantA, [])).size).toBe(0);
       const muchos = Array.from({ length: 2500 }, (_, i) => `x${i}`);
@@ -113,10 +113,10 @@ export function contratoMensajesRepo(nombre: string, crear: () => EscenarioRepo)
       const b = await repo.registrarSiNuevo(base(tenantA, "m2"));
       const c = await repo.registrarSiNuevo(base(tenantA, "m3")); // sin rebote enviado
       const d = await repo.registrarSiNuevo(base(tenantA, "m4", "otro@prov.com"));
-      await repo.marcar(a.id, { estado: "rebotado", reboteEnviadoEn: T0 });
-      await repo.marcar(b.id, { estado: "rebotado", reboteEnviadoEn: mas(T0, 5000) });
-      await repo.marcar(c.id, { estado: "ignorado" });
-      await repo.marcar(d.id, { estado: "rebotado", reboteEnviadoEn: mas(T0, 99_000) });
+      await repo.marcar(tenantA, a.id, { estado: "rebotado", reboteEnviadoEn: T0 });
+      await repo.marcar(tenantA, b.id, { estado: "rebotado", reboteEnviadoEn: mas(T0, 5000) });
+      await repo.marcar(tenantA, c.id, { estado: "ignorado" });
+      await repo.marcar(tenantA, d.id, { estado: "rebotado", reboteEnviadoEn: mas(T0, 99_000) });
       expect(await repo.ultimoReboteA(tenantA, "ana@prov.com")).toEqual(mas(T0, 5000));
       expect(await repo.ultimoReboteA(tenantB, "ana@prov.com")).toBeNull();
     });
@@ -124,19 +124,29 @@ export function contratoMensajesRepo(nombre: string, crear: () => EscenarioRepo)
     it("marcar actualiza solo los campos dados y reboteEnviadoEn: null lo limpia", async () => {
       const { repo, tenantA } = crear();
       const { id } = await repo.registrarSiNuevo(base(tenantA, "m1"));
-      await repo.marcar(id, { estado: "rebotado", causal: "remitente_inactivo", reboteEnviadoEn: T0 });
+      await repo.marcar(tenantA, id, { estado: "rebotado", causal: "remitente_inactivo", reboteEnviadoEn: T0 });
       expect(await repo.ultimoReboteA(tenantA, "ana@prov.com")).toEqual(T0);
-      await repo.marcar(id, { estado: "pendiente", reboteEnviadoEn: null });
+      await repo.marcar(tenantA, id, { estado: "pendiente", reboteEnviadoEn: null });
       expect(await repo.ultimoReboteA(tenantA, "ana@prov.com")).toBeNull();
+      expect((await repo.registrarSiNuevo(base(tenantA, "m1"))).estado).toBe("pendiente");
+    });
+
+    it("marcar e incrementarIntentos exigen el tenant correcto y que la fila exista (fallan fuerte, no en silencio)", async () => {
+      const { repo, tenantA, tenantB } = crear();
+      const { id } = await repo.registrarSiNuevo(base(tenantA, "m1"));
+      await expect(repo.marcar(tenantB, id, { estado: "aceptado" })).rejects.toThrow();
+      await expect(repo.incrementarIntentos(tenantB, id, "e")).rejects.toThrow();
+      await expect(repo.marcar(tenantA, "00000000-0000-0000-0000-000000000000", { estado: "aceptado" })).rejects.toThrow();
+      await expect(repo.incrementarIntentos(tenantA, "00000000-0000-0000-0000-000000000000", "e")).rejects.toThrow();
       expect((await repo.registrarSiNuevo(base(tenantA, "m1"))).estado).toBe("pendiente");
     });
 
     it("incrementarIntentos devuelve el conteo nuevo, atómico y creciente", async () => {
       const { repo, tenantA } = crear();
       const { id } = await repo.registrarSiNuevo(base(tenantA, "m1"));
-      expect(await repo.incrementarIntentos(id, "e1")).toBe(1);
-      expect(await repo.incrementarIntentos(id, "e2")).toBe(2);
-      const [x, y, z] = await Promise.all([1, 2, 3].map(() => repo.incrementarIntentos(id, "e")));
+      expect(await repo.incrementarIntentos(tenantA, id, "e1")).toBe(1);
+      expect(await repo.incrementarIntentos(tenantA, id, "e2")).toBe(2);
+      const [x, y, z] = await Promise.all([1, 2, 3].map(() => repo.incrementarIntentos(tenantA, id, "e")));
       expect([x, y, z].sort()).toEqual([3, 4, 5]);
       expect((await repo.registrarSiNuevo(base(tenantA, "m1"))).intentos).toBe(5);
     });

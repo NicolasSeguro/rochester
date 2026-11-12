@@ -34,10 +34,10 @@ export interface MensajesRepo {
   /** ids con estado TERMINAL. Es el callback `conocidos` de GmailPort.listarNuevos. */
   conocidos(tenantId: string, ids: string[]): Promise<Set<string>>;
   ultimoReboteA(tenantId: string, remitente: string): Promise<Date | null>;
-  /** `id` es el uuid devuelto por registrarSiNuevo (ya acotado al tenant); también setea actualizado_en. */
-  marcar(id: string, cambios: CambiosMensaje): Promise<void>;
-  /** Atómico: devuelve el conteo nuevo y guarda el error (truncado). */
-  incrementarIntentos(id: string, error: string): Promise<number>;
+  /** También setea actualizado_en. Lanza si no actualizó ninguna fila (id inexistente o de otro tenant). */
+  marcar(tenantId: string, id: string, cambios: CambiosMensaje): Promise<void>;
+  /** Atómico: devuelve el conteo nuevo y guarda el error (truncado). Lanza si la fila no existe en ese tenant. */
+  incrementarIntentos(tenantId: string, id: string, error: string): Promise<number>;
   leerCursor(tenantId: string): Promise<Date | null>;
   /** Monótono: nunca mueve el cursor hacia atrás. */
   guardarCursor(tenantId: string, fecha: Date): Promise<void>;

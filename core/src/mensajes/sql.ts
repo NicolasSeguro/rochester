@@ -43,7 +43,7 @@ export const sqlUltimoRebote = (tenantId: string, remitente: string): SQL =>
       and regexp_replace(lower(remitente), '\\+[^@]*@', '@') = ${claveCooldown(remitente)}
       and rebote_enviado_en is not null`;
 
-export function sqlMarcar(id: string, c: CambiosMensaje): SQL {
+export function sqlMarcar(tenantId: string, id: string, c: CambiosMensaje): SQL {
   const sets: SQL[] = [];
   if (c.estado !== undefined) sets.push(sql`estado = ${c.estado}`);
   if (c.causal !== undefined) sets.push(c.causal === null ? sql`causal = null` : sql`causal = ${c.causal}`);
@@ -61,13 +61,13 @@ export function sqlMarcar(id: string, c: CambiosMensaje): SQL {
     sets.push(c.error === null ? sql`error = null` : sql`error = ${c.error.slice(0, MAX_LARGO_ERROR)}`);
   }
   sets.push(sql`actualizado_en = ${AHORA_UTC}`);
-  return sql`update mensajes_entrantes set ${sql.join(sets, sql`, `)} where id = ${id}`;
+  return sql`update mensajes_entrantes set ${sql.join(sets, sql`, `)} where id = ${id} and tenant_id = ${tenantId} returning id`;
 }
 
-export const sqlIncrementarIntentos = (id: string, error: string): SQL =>
+export const sqlIncrementarIntentos = (tenantId: string, id: string, error: string): SQL =>
   sql`update mensajes_entrantes
     set intentos = intentos + 1, error = ${error.slice(0, MAX_LARGO_ERROR)}, actualizado_en = ${AHORA_UTC}
-    where id = ${id}
+    where id = ${id} and tenant_id = ${tenantId}
     returning intentos`;
 
 export const sqlLeerCursor = (tenantId: string): SQL =>

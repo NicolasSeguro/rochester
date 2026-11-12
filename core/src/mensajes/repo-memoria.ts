@@ -42,9 +42,9 @@ export function crearMensajesRepoMemoria(
   const tenants = semilla.tenants ?? {};
   const maestro = semilla.maestro ?? {};
 
-  const porIdOError = (id: string) => {
+  const porIdOError = (tenantId: string, id: string) => {
     const f = porId.get(id);
-    if (!f) throw new Error(`no existe el mensaje ${id}`);
+    if (!f || f.tenantId !== tenantId) throw new Error(`no existe el mensaje ${id} en ese tenant`);
     return f;
   };
 
@@ -100,8 +100,8 @@ export function crearMensajesRepoMemoria(
       return max;
     },
 
-    async marcar(id, c: CambiosMensaje) {
-      const f = porIdOError(id);
+    async marcar(tenantId, id, c: CambiosMensaje) {
+      const f = porIdOError(tenantId, id);
       if (c.estado !== undefined) f.estado = c.estado;
       if (c.causal !== undefined) f.causal = c.causal;
       if (c.motivoIgnorado !== undefined) f.motivoIgnorado = c.motivoIgnorado;
@@ -109,8 +109,8 @@ export function crearMensajesRepoMemoria(
       if (c.error !== undefined) f.error = c.error === null ? null : c.error.slice(0, MAX_LARGO_ERROR);
     },
 
-    async incrementarIntentos(id, error) {
-      const f = porIdOError(id);
+    async incrementarIntentos(tenantId, id, error) {
+      const f = porIdOError(tenantId, id);
       f.intentos += 1;
       f.error = error.slice(0, MAX_LARGO_ERROR);
       return f.intentos;

@@ -515,7 +515,7 @@ describe("poller: contrato con puerto falso", () => {
     const repo = crearMensajesRepoMemoria({ tenants: { r: TENANT } });
     await repo.guardarCursor(TENANT, new Date(T0));
     const { id } = await repo.registrarSiNuevo({ tenantId: TENANT, gmailMessageId: "k", threadId: "t", remitente: null, asunto: null });
-    await repo.marcar(id, { estado: "aceptado" });
+    await repo.marcar(TENANT, id, { estado: "aceptado" });
     let visto: Set<string> | null = null;
     let maxVisto = 0;
     const gmail: GmailPort = {
@@ -660,7 +660,7 @@ describe("poller: planificación (setTimeout encadenado)", () => {
     await poller.detener();
   });
 
-  it("el jitter reduce la espera pero nunca por debajo de la mitad", async () => {
+  it("el jitter reduce el backoff pero la espera nunca baja de intervaloMs", async () => {
     const repo = crearMensajesRepoMemoria({ tenants: { r: TENANT } });
     await repo.guardarCursor(TENANT, new Date(T0));
     const ag = crearAgenda();
@@ -671,7 +671,10 @@ describe("poller: planificación (setTimeout encadenado)", () => {
     });
     poller.iniciar();
     await ag.disparar();
-    expect(ag.pendientes()[0]!.ms).toBe(500);
+    expect(ag.pendientes().map((t) => t.ms)).toEqual([1000]); // 1000*0.5 = 500 < intervalo -> 1000
+    await ag.disparar();
+    await ag.disparar();
+    expect(ag.pendientes().map((t) => t.ms)).toEqual([2000]); // 4000*0.5
     await poller.detener();
   });
 
@@ -844,5 +847,63 @@ describe("poller: detener acotado", () => {
     w.liberar();
     await d;
     expect(w.ag.pendientes()).toHaveLength(0);
+  });
+});
+
+describe("poller: robustez del lazo", () => {
+  it("un logger que lanza no mata el ciclo ni el lazo", async () => {
+    const repo = crearMensajesRepoMemoria({ tenants: { r: TENANT } });
+    await repo.guardarCursor(TENANT, new Date(T0));
+    const ag = crearAgenda();
+    const roto = () => { throw new Error("logger roto"); };
+    const poller = crearPoller({
+      gmail: puertoFalso(async () => { throw new Error("gmail caído"); }), repo, tenantId: TENANT, intervaloMs: 1000,
+      ahora: () => new Date(T0), log: { info: roto, warn: roto, error: roto }, procesar: async () => {}, agenda: ag.agenda, azar: () => 1,
+    });
+    await expect(poller.cicloUnico()).resolves.toMatchObject({ ok: false });
+    poller.iniciar();
+    await ag.disparar();
+    expect(ag.pendientes()).toHaveLength(1); // sigue reprogramando
+    await poller.detener();
+  });
+
+  it("si la agenda falla al reprogramar no hay unhandled rejection", async () => {
+    const repo = crearMensajesRepoMemoria({ tenants: { r: TENANT } });
+    await repo.guardarCursor(TENANT, new Date(T0));
+    const base = crearAgenda();
+    let n = 0;
+    const agenda: Agenda = {
+      programar(fn, ms) {
+        if (++n === 3) throw new Error("agenda rota"); // 1 = inicio, 2 = watchdog, 3 = reprogramación
+        return base.agenda.programar(fn, ms);
+      },
+    };
+    const { log } = crearLog();
+    const rechazos: unknown[] = [];
+    const h = (r: unknown) => rechazos.push(r);
+    process.on("unhandledRejection", h);
+    const poller = crearPoller({ gmail: puertoFalso(vacio), repo, tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(T0), log, procesar: async () => {}, agenda });
+    poller.iniciar();
+    await base.disparar();
+    await asentar();
+    await asentar();
+    process.off("unhandledRejection", h);
+    expect(rechazos).toHaveLength(0);
+    await poller.detener();
+  });
+
+  it("iniciar() con un detener() todavía pendiente no deja dos cadenas de timers", async () => {
+    const w = montarWd();
+    w.colgarUnMensaje();
+    w.poller.iniciar();
+    await w.disparar(0);
+    const d = w.poller.detener(); // espera al ciclo colgado (hasta 700 ms)
+    w.poller.iniciar();
+    w.liberar();
+    await d;
+    await asentar();
+    await asentar();
+    expect(w.ag.pendientes().map((t) => t.ms)).toEqual([0]); // una sola cadena
+    await w.poller.detener();
   });
 });

@@ -44,9 +44,9 @@ function montar(opts: { dryRun?: boolean; falloEnvio?: Error; ahora?: () => Date
 
   const repoEspia: MensajesRepo = {
     ...repo,
-    marcar: async (id, c) => {
+    marcar: async (t, id, c) => {
       eventos.push(`marcar:${c.estado ?? "-"}`);
-      return repo.marcar(id, c);
+      return repo.marcar(t, id, c);
     },
   };
   const deps: DepsProcesar = {
@@ -264,9 +264,9 @@ describe("procesarMensaje: envío en vivo", () => {
     const base = e.deps.repo.marcar;
     e.deps.repo = {
       ...e.deps.repo,
-      marcar: async (id, c) => {
+      marcar: async (t, id, c) => {
         if (++n === 2) throw new Error("db caída");
-        return base(id, c);
+        return base(t, id, c);
       },
     };
     await expect(correr(e, msg("m1", "eve@otro.com"))).rejects.toThrow("HTTP 400");

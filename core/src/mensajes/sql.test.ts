@@ -52,31 +52,33 @@ describe("sql de mensajes", () => {
   });
 
   it("marcar: siempre setea actualizado_en en UTC y solo los campos dados", () => {
-    const { sql, params } = compilar(sqlMarcar("id-1", { estado: "ignorado", motivoIgnorado: "dry_run" }));
+    const { sql, params } = compilar(sqlMarcar("t1", "id-1", { estado: "ignorado", motivoIgnorado: "dry_run" }));
     expect(sql).toContain("update mensajes_entrantes set");
     expect(sql).toContain("actualizado_en = (now() at time zone 'utc')");
     expect(sql).toContain("estado = $1");
     expect(sql).toContain("motivo_ignorado = $2");
     expect(sql).not.toContain("causal");
     expect(sql).not.toContain("rebote_enviado_en");
-    expect(sql).toContain("where id = $3");
-    expect(params).toEqual(["ignorado", "dry_run", "id-1"]);
+    expect(sql).toContain("where id = $3 and tenant_id = $4");
+    expect(sql).toContain("returning id");
+    expect(params).toEqual(["ignorado", "dry_run", "id-1", "t1"]);
   });
 
   it("marcar: fechas como ISO UTC con cast a timestamp; null limpia la columna", () => {
-    const a = compilar(sqlMarcar("id-1", { estado: "rebotado", causal: "remitente_inactivo", reboteEnviadoEn: T }));
+    const a = compilar(sqlMarcar("t1", "id-1", { estado: "rebotado", causal: "remitente_inactivo", reboteEnviadoEn: T }));
     expect(a.sql).toContain("rebote_enviado_en = $3::timestamp");
-    expect(a.params).toEqual(["rebotado", "remitente_inactivo", T.toISOString(), "id-1"]);
-    const b = compilar(sqlMarcar("id-1", { estado: "pendiente", reboteEnviadoEn: null }));
+    expect(a.params).toEqual(["rebotado", "remitente_inactivo", T.toISOString(), "id-1", "t1"]);
+    const b = compilar(sqlMarcar("t1", "id-1", { estado: "pendiente", reboteEnviadoEn: null }));
     expect(b.sql).toContain("rebote_enviado_en = null");
-    expect(b.params).toEqual(["pendiente", "id-1"]);
+    expect(b.params).toEqual(["pendiente", "id-1", "t1"]);
   });
 
   it("incrementarIntentos: un solo UPDATE ... RETURNING atómico, error truncado a 500", () => {
-    const { sql, params } = compilar(sqlIncrementarIntentos("id-1", "e".repeat(900)));
+    const { sql, params } = compilar(sqlIncrementarIntentos("t1", "id-1", "e".repeat(900)));
     expect(sql).toContain("intentos = intentos + 1");
     expect(sql).toContain("returning intentos");
-    expect(sql).toContain("where id = $2");
+    expect(sql).toContain("where id = $2 and tenant_id = $3");
+    expect(params[2]).toBe("t1");
     expect((params[0] as string).length).toBe(500);
   });
 

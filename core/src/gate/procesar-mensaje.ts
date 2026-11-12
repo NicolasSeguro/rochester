@@ -66,7 +66,7 @@ export async function procesarMensaje(msg: MensajeGmail, deps: DepsProcesar): Pr
   if (esTerminal(fila.estado)) return { accion: "ya_procesado" };
 
   const ignorar = async (r: { causal?: Causal; motivoIgnorado?: string }): Promise<ResultadoProcesar> => {
-    await repo.marcar(fila.id, { estado: "ignorado", causal: r.causal, motivoIgnorado: r.motivoIgnorado });
+    await repo.marcar(deps.tenantId, fila.id, { estado: "ignorado", causal: r.causal, motivoIgnorado: r.motivoIgnorado });
     log.info({ gmailMessageId: msg.id, dominio, accion: "ignorado", causal: r.causal, motivoIgnorado: r.motivoIgnorado });
     return { accion: "ignorado", causal: r.causal, motivoIgnorado: r.motivoIgnorado };
   };
@@ -81,7 +81,7 @@ export async function procesarMensaje(msg: MensajeGmail, deps: DepsProcesar): Pr
 
   if (decision.decision === "aceptar") {
     // EXTENSION POINT (Bloque E): acá se descargan adjuntos, se extraen facturas y se persisten.
-    await repo.marcar(fila.id, { estado: "aceptado" });
+    await repo.marcar(deps.tenantId, fila.id, { estado: "aceptado" });
     log.info({ gmailMessageId: msg.id, dominio, accion: "aceptado" });
     return { accion: "aceptado" };
   }
@@ -121,7 +121,7 @@ export async function procesarMensaje(msg: MensajeGmail, deps: DepsProcesar): Pr
   }
 
   // AT-MOST-ONCE: marcar primero, enviar después (ver cabecera).
-  await repo.marcar(fila.id, { estado: "rebotado", causal, reboteEnviadoEn: deps.ahora() });
+  await repo.marcar(deps.tenantId, fila.id, { estado: "rebotado", causal, reboteEnviadoEn: deps.ahora() });
   try {
     await deps.enviar(aviso);
   } catch (e) {
@@ -135,7 +135,7 @@ export async function procesarMensaje(msg: MensajeGmail, deps: DepsProcesar): Pr
       return { accion: "rebotado", causal };
     }
     try {
-      await repo.marcar(fila.id, { estado: "pendiente", reboteEnviadoEn: null });
+      await repo.marcar(deps.tenantId, fila.id, { estado: "pendiente", reboteEnviadoEn: null });
     } catch (revertir) {
       // Queda 'rebotado' sin envío: se pierde este aviso (nunca un duplicado). Debe ser ruidoso.
       log.error(

@@ -69,9 +69,29 @@ describe("crearMensajesRepoDrizzle (con ejecutor falso)", () => {
 
   it("incrementarIntentos: devuelve número; falla fuerte si la fila no existe", async () => {
     const ok = crearEjecutor([[{ intentos: "3" }]]);
-    expect(await crearMensajesRepoDrizzle(ok.ejecutor).incrementarIntentos("i", "e")).toBe(3);
+    expect(await crearMensajesRepoDrizzle(ok.ejecutor).incrementarIntentos("t1", "i", "e")).toBe(3);
     const mal = crearEjecutor([[]]);
-    await expect(crearMensajesRepoDrizzle(mal.ejecutor).incrementarIntentos("i", "e")).rejects.toThrow(/i/);
+    await expect(crearMensajesRepoDrizzle(mal.ejecutor).incrementarIntentos("t1", "i", "e")).rejects.toThrow(/i/);
+  });
+
+  it("marcar: falla fuerte si no actualizó ninguna fila (id inexistente o de otro tenant)", async () => {
+    const ok = crearEjecutor([[{ id: "i" }]]);
+    await crearMensajesRepoDrizzle(ok.ejecutor).marcar("t1", "i", { estado: "aceptado" });
+    expect(ok.llamadas[0]!.sql).toContain("tenant_id");
+    const mal = crearEjecutor([[]]);
+    await expect(crearMensajesRepoDrizzle(mal.ejecutor).marcar("t1", "i", { estado: "aceptado" })).rejects.toThrow(/no actualizó|no existe/);
+  });
+
+  it("aFecha: entiende +00, +00:00, Z y sin zona; falla claro con basura", async () => {
+    const casos = ["2026-03-10 12:00:00.123+00", "2026-03-10 12:00:00.123+00:00", "2026-03-10T12:00:00.123Z", "2026-03-10 12:00:00.123"];
+    for (const c of casos) {
+      const { ejecutor } = crearEjecutor([[{ ultimo_poll_ok_en: c }]]);
+      expect(await crearMensajesRepoDrizzle(ejecutor).leerCursor("t1"), c).toEqual(new Date("2026-03-10T12:00:00.123Z"));
+    }
+    const { ejecutor } = crearEjecutor([[{ ultimo_poll_ok_en: "basura" }]]);
+    await expect(crearMensajesRepoDrizzle(ejecutor).leerCursor("t1")).rejects.toThrow(/Timestamp ilegible/);
+    const otro = crearEjecutor([[{ ultimo_poll_ok_en: "2026-03-10 14:00:00+02" }]]);
+    expect(await crearMensajesRepoDrizzle(otro.ejecutor).leerCursor("t1")).toEqual(new Date("2026-03-10T12:00:00.000Z"));
   });
 
   it("resolverTenantId: error claro si falta el tenant", async () => {

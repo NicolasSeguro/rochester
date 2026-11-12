@@ -26,7 +26,7 @@ describe("crearMensajesRepoMemoria (extras de test)", () => {
       remitente: null,
       asunto: null,
     });
-    await repo.marcar(id, { estado: "ignorado", motivoIgnorado: "dry_run" });
+    await repo.marcar("t", id, { estado: "ignorado", motivoIgnorado: "dry_run" });
     expect(repo.fila("m1")).toMatchObject({ id, estado: "ignorado", motivoIgnorado: "dry_run", remitente: null });
   });
 });
