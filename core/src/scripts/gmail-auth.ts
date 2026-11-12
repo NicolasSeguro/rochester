@@ -54,6 +54,9 @@ const redirectUri = `http://127.0.0.1:${puerto}/callback`;
 const state = generarState();
 const oauth = new google.auth.OAuth2(clientId, clientSecret, redirectUri);
 
+// Solo el PRIMER callback válido se procesa: uno concurrente no puede cerrar el proceso antes de imprimir el token.
+let manejado = false;
+
 const server = createServer((req, res) => {
   const r = interpretarCallback(req.url ?? "/", state);
 
@@ -61,6 +64,10 @@ const server = createServer((req, res) => {
   if (r.tipo === "request_invalida") return responder(res, 400, "Request inválida");
   if (r.tipo === "state_invalido") return responder(res, 400, "State inválido. Esta request no pertenece al flujo en curso.");
   if (r.tipo === "sin_code") return responder(res, 400, "Falta el parámetro code.");
+  if (r.tipo === "error_google" || r.tipo === "ok") {
+    if (manejado) return responder(res, 409, "Este flujo ya fue procesado.");
+    manejado = true;
+  }
   if (r.tipo === "error_google") {
     console.error(`Autorización rechazada por Google: ${r.error}`);
     return responder(res, 400, `Google devolvió un error: ${r.error}. Podés cerrar esta pestaña.`, 1);
