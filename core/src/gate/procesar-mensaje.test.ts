@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MensajeGmail, RespuestaSaliente } from "../gmail/port.js";
 import { crearMensajesRepoMemoria } from "../mensajes/repo-memoria.js";
 import type { MensajesRepo } from "../mensajes/repo.js";
+import { crearContadorAmbiguos } from "./ambiguos.js";
 import { procesarMensaje, type DepsProcesar } from "./procesar-mensaje.js";
 
 const rechazo = (status: number) => Object.assign(new Error(`HTTP ${status}`), { response: { status } });
@@ -36,7 +37,7 @@ function msg(id: string, from: string | null, extra: { name: string; value: stri
 
 type Entorno = ReturnType<typeof montar>;
 
-function montar(opts: { dryRun?: boolean; falloEnvio?: Error; ahora?: () => Date; cooldownHoras?: number } = {}) {
+function montar(opts: { conAmbiguos?: boolean; dryRun?: boolean; falloEnvio?: Error; ahora?: () => Date; cooldownHoras?: number } = {}) {
   const repo = crearMensajesRepoMemoria({ tenants: { rochester: T }, maestro: { [T]: maestro } });
   const eventos: string[] = [];
   const enviados: RespuestaSaliente[] = [];
@@ -64,6 +65,7 @@ function montar(opts: { dryRun?: boolean; falloEnvio?: Error; ahora?: () => Date
       enviados.push(r);
       return { id: `sent-${enviados.length}` };
     },
+    ...(opts.conAmbiguos ? { ambiguos: crearContadorAmbiguos() } : {}),
     log: {
       info: (obj) => logs.push({ nivel: "info", obj: obj as Record<string, unknown> }),
       warn: (obj) => logs.push({ nivel: "warn", obj: obj as Record<string, unknown> }),
@@ -285,7 +287,9 @@ describe("procesarMensaje: fallos de envío ambiguos", () => {
     const r = await correr(e, msg("m1", "eve@otro.com"));
     expect(r).toEqual({ accion: "rebotado", causal: "remitente_no_autorizado" });
     expect(e.repo.fila("m1")).toMatchObject({ estado: "rebotado", reboteEnviadoEn: AHORA });
-    expect(e.eventos).toEqual(["marcar:rebotado", "enviar"]); // sin revert
+    expect(e.repo.fila("m1")!.error).toMatch(/^envio_ambiguo: /);
+    expect(e.repo.fila("m1")!.error!.length).toBeLessThanOrEqual(200);
+    expect(e.eventos).toEqual(["marcar:rebotado", "enviar", "marcar:-"]); // 2º marcar = solo deja el rastro (error), sin cambiar estado ni revertir
     expect(e.logs.some((l) => l.nivel === "warn" && l.obj.envio_ambiguo === true)).toBe(true);
     expect(await correr(e, msg("m1", "eve@otro.com"))).toEqual({ accion: "ya_procesado" });
     expect(e.eventos.filter((x) => x === "enviar")).toHaveLength(1);
@@ -300,6 +304,15 @@ describe("procesarMensaje: fallos de envío ambiguos", () => {
     expect(r.accion).toBe("rebotado");
     expect(e.repo.fila("m1")).toMatchObject({ estado: "rebotado", reboteEnviadoEn: AHORA });
     expect(e.logs.some((l) => l.nivel === "error" && l.obj.requiere_atencion === true && l.obj.envio_ambiguo === true)).toBe(true);
+    expect(e.repo.fila("m1")!.error).toMatch(/^envio_ambiguo: /);
+  });
+
+  it("5 envíos ambiguos en la ventana -> UN log error envio_ambiguo_reiterado con requiere_atencion (y no se repite dentro del silencio)", async () => {
+    const e = montar({ falloEnvio: Object.assign(new Error("socket hang up"), { code: "ECONNRESET" }), conAmbiguos: true });
+    for (let i = 1; i <= 8; i++) await correr(e, msg(`m${i}`, `eve${i}@otro.com`));
+    const reiterados = e.logs.filter((l) => l.nivel === "error" && (l.obj as { evento?: string }).evento === "envio_ambiguo_reiterado");
+    expect(reiterados).toHaveLength(1);
+    expect(reiterados[0]!.obj).toMatchObject({ requiere_atencion: true });
   });
 
   it.each(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH"])(

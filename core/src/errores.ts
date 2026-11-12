@@ -21,14 +21,22 @@ function limpiar(texto: string): string {
   return sinParams.trim().slice(0, MAX_LARGO_ERROR_SEGURO);
 }
 
-export function sanitizarError(e: unknown, profundidad = 0): string {
+export function sanitizarError(e: unknown): string {
+  try {
+    return sanitizar(e, 0);
+  } catch {
+    return "Error ilegible"; // objeto hostil (getters que lanzan, proxy revocado)
+  }
+}
+
+function sanitizar(e: unknown, profundidad: number): string {
   if (typeof e === "string") return limpiar(e) || GENERICO;
   if (!(e instanceof Error)) return GENERICO;
 
   if (esErrorDeConsulta(e)) {
     const causa = (e as { cause?: unknown }).cause;
-    if (causa !== undefined && profundidad < 5) {
-      const s = sanitizarError(causa, profundidad + 1);
+    if (causa !== undefined && profundidad < 10) {
+      const s = sanitizar(causa, profundidad + 1);
       if (s !== GENERICO) return s;
     }
     // Diagnóstico seguro: nombre de clase + SQLSTATE/código. NUNCA `detail`, `message` ni params (llevan PII).
@@ -70,13 +78,32 @@ const CODIGOS_PERMANENTES = new Set([
 const esCodigoTransitorio = (c: string) =>
   CODIGO_TRANSITORIO.test(c) || (FORMA_CONSTANTE.test(c) && !CODIGOS_PERMANENTES.has(c));
 
-type Pista = { codigos: string[]; status: number[]; razones: string[]; timeout: boolean; oauth: boolean };
+type Pista = { codigos: string[]; status: number[]; razones: string[]; timeout: boolean; oauth: boolean; ilegible: boolean };
 
 const RE_OAUTH = /\b(invalid_grant|unauthorized_client|invalid_client)\b/;
+const PROFUNDIDAD_MAX = 10;
+const vacia = (): Pista => ({ codigos: [], status: [], razones: [], timeout: false, oauth: false, ilegible: false });
 
-/** Junta pistas de la forma de error de gaxios/googleapis/node/postgres, siguiendo `cause`. */
-function pistas(e: unknown, p: Pista = { codigos: [], status: [], razones: [], timeout: false, oauth: false }, prof = 0): Pista {
-  if (typeof e !== "object" || e === null || prof > 4) return p;
+/** "503" -> 503 (algunas capas serializan el status como string). */
+const aStatus = (v: unknown): number | null => (typeof v === "number" ? v : typeof v === "string" && /^\d{3}$/.test(v) ? Number(v) : null);
+
+/**
+ * Junta pistas de la forma de error de gaxios/googleapis/node/postgres siguiendo `cause` y `AggregateError.errors`.
+ * Nunca lanza: un objeto hostil (getters que lanzan, proxy revocado) devuelve pistas vacías con `ilegible`.
+ */
+function pistas(e: unknown): Pista {
+  try {
+    const p = vacia();
+    visitar(e, p, new WeakSet<object>(), 0);
+    return p;
+  } catch {
+    return { ...vacia(), ilegible: true };
+  }
+}
+
+function visitar(e: unknown, p: Pista, vistos: WeakSet<object>, prof: number): void {
+  if (typeof e !== "object" || e === null || prof > PROFUNDIDAD_MAX || vistos.has(e)) return;
+  vistos.add(e);
   const o = e as Record<string, any>;
   if (e instanceof ErrorTimeout || ["ErrorTimeout", "AbortError", "TimeoutError"].includes(o.name)) p.timeout = true;
   // Un error de consulta embebe params (remitente/asunto = texto controlado por el atacante): su `message` NO se lee.
@@ -91,16 +118,20 @@ function pistas(e: unknown, p: Pista = { codigos: [], status: [], razones: [], t
   }
   if (typeof o.code === "string") {
     p.codigos.push(o.code);
-    if (/^\d{3}$/.test(o.code)) p.status.push(Number(o.code));
+    const s = aStatus(o.code);
+    if (s !== null) p.status.push(s);
   }
   if (typeof o.code === "number") p.status.push(o.code);
-  if (typeof o.status === "number") p.status.push(o.status);
-  if (typeof o.response?.status === "number") p.status.push(o.response.status);
+  for (const v of [o.status, o.response?.status]) {
+    const s = aStatus(v);
+    if (s !== null) p.status.push(s);
+  }
   const listas = [o.errors, o.response?.data?.error?.errors, o.response?.data?.errors];
   for (const l of listas) {
     if (Array.isArray(l)) for (const x of l) if (typeof x?.reason === "string") p.razones.push(x.reason.toLowerCase());
   }
-  return pistas(o.cause, p, prof + 1);
+  if (Array.isArray(o.errors)) for (const x of o.errors.slice(0, PROFUNDIDAD_MAX)) visitar(x, p, vistos, prof + 1);
+  visitar(o.cause, p, vistos, prof + 1);
 }
 
 export type MotivoAtencion = "gmail_auth_invalida" | "db_config_invalida" | "tls_invalido";
@@ -113,6 +144,7 @@ export type DetalleError = { clase: ClaseError; requiereAtencion: boolean; motiv
  */
 export function detalleError(e: unknown): DetalleError {
   const p = pistas(e);
+  if (p.ilegible) return { clase: "permanente", requiereAtencion: false };
   // Refresh token revocado/vencido (modo "Testing" de OAuth: 7 días) o cliente mal configurado: no es culpa del mensaje.
   if (p.oauth) return { clase: "transitorio", requiereAtencion: true, motivo: "gmail_auth_invalida" };
   if (p.razones.some((r) => RAZONES_CUOTA.has(r))) return { clase: "transitorio", requiereAtencion: false };
@@ -159,5 +191,5 @@ export function esHttp404(e: unknown): boolean {
 /** Error sin ninguna señal de red/db/http/oauth: típicamente un bug de programación. */
 export function sinSenales(e: unknown): boolean {
   const p = pistas(e);
-  return p.codigos.length === 0 && p.status.length === 0 && p.razones.length === 0 && !p.timeout && !p.oauth;
+  return p.ilegible || (p.codigos.length === 0 && p.status.length === 0 && p.razones.length === 0 && !p.timeout && !p.oauth);
 }

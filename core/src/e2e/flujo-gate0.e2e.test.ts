@@ -285,6 +285,7 @@ describe("e2e Gate 0: Gmail falso -> adapter -> poller -> gate -> repo en memori
       expect(r1.ok).toBe(true);
       expect(f.repo.fila("m1")).toMatchObject({ estado: "rebotado", causal: "remitente_no_autorizado" });
       expect(f.repo.fila("m1")!.reboteEnviadoEn).not.toBeNull();
+      expect(f.repo.fila("m1")!.error).toMatch(/^envio_ambiguo: /); // queda rastro en la DB
       expect(f.logs.warn).toContainEqual(expect.objectContaining({ envio_ambiguo: true, accion: "rebotado" }));
 
       f.avanzar(60 * SEG);

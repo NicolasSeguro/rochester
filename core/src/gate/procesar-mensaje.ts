@@ -44,6 +44,8 @@ export type DepsProcesar = {
   dryRun: boolean;
   repo: Pick<MensajesRepo, "registrarSiNuevo" | "marcar" | "ultimoReboteA">;
   enviar(r: RespuestaSaliente): Promise<{ id: string }>;
+  /** Opcional: detector de envíos ambiguos repetidos (ver ambiguos.ts). */
+  ambiguos?: { registrar(ahora: Date): boolean };
   log: LogMinimo;
 };
 
@@ -136,6 +138,18 @@ export async function procesarMensaje(msg: MensajeGmail, deps: DepsProcesar): Pr
         log.error({ ...base, requiere_atencion: true }, "envio_ambiguo_sin_causa_conocida");
       } else {
         log.warn(base, "el envío del rebote falló de forma ambigua: se conserva 'rebotado' y no se reintenta");
+      }
+      // Rastro en la DB: sin esto el aviso perdido solo existiría en los logs.
+      try {
+        await repo.marcar(deps.tenantId, fila.id, { error: `envio_ambiguo: ${base.err}`.slice(0, 120) });
+      } catch (m) {
+        log.error({ gmailMessageId: msg.id, err: sanitizarError(m) }, "no se pudo guardar el rastro de envio_ambiguo");
+      }
+      if (deps.ambiguos?.registrar(deps.ahora())) {
+        log.error(
+          { gmailMessageId: msg.id, evento: "envio_ambiguo_reiterado", requiere_atencion: true },
+          "envio_ambiguo_reiterado: varios rebotes con envío ambiguo en poco tiempo",
+        );
       }
       return { accion: "rebotado", causal };
     }

@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { crearApagado } from "./apagado.js";
 import { cargarConfig } from "./config.js";
 import { crearDb } from "./db/index.js";
+import { crearContadorAmbiguos } from "./gate/ambiguos.js";
 import { procesarMensaje } from "./gate/procesar-mensaje.js";
 import { crearGmailClientDesdeConfig, crearGmailPort } from "./gmail/adapter.js";
 import { crearMensajesRepoDrizzle } from "./mensajes/repo-drizzle.js";
@@ -32,6 +33,8 @@ if (config.gmail === null) {
     app.log.warn("BOUNCE_DRY_RUN=OFF: los rebotes se ENVIARAN DE VERDAD a los remitentes no autorizados");
   }
 
+  const ambiguos = crearContadorAmbiguos();
+
   poller = crearPoller({
     gmail,
     repo,
@@ -52,6 +55,7 @@ if (config.gmail === null) {
         dryRun: config.bounceDryRun,
         repo,
         enviar: (r) => gmail.enviar(r),
+        ambiguos,
         log: app.log,
       }),
   });

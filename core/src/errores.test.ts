@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clasificarError, detalleError, ErrorTimeout, sanitizarError } from "./errores.js";
+import { clasificarError, detalleError, ErrorTimeout, esFalloPreRed, esHttp404, esRechazoExplicitoHttp, sanitizarError, sinSenales } from "./errores.js";
 import { FalsoDrizzleQueryError } from "./errores-falsos.js";
 
 describe("sanitizarError", () => {
@@ -241,5 +241,65 @@ describe("cuota diaria de Gmail", () => {
     expect(d.clase).toBe("transitorio");
     expect(d.motivo).toBeUndefined();
     expect(d.requiereAtencion).toBe(false);
+  });
+});
+
+describe("robustez ante objetos hostiles", () => {
+  const getterQueLanza = (campo: string) => Object.defineProperty(new Error("x"), campo, { get() { throw new Error("getter hostil"); } });
+  const proxyRevocado = () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    return proxy;
+  };
+  const hostiles: [string, unknown][] = [
+    ["getter de code que lanza", getterQueLanza("code")],
+    ["getter de message que lanza", getterQueLanza("message")],
+    ["getter de cause que lanza", getterQueLanza("cause")],
+    ["getter de response que lanza", getterQueLanza("response")],
+    ["proxy revocado", proxyRevocado()],
+    ["proxy que lanza en todo", new Proxy({}, { get() { throw new Error("hostil"); }, has() { throw new Error("hostil"); } })],
+  ];
+
+  it.each(hostiles)("%s: ninguna función lanza", (_n, e) => {
+    expect(() => sanitizarError(e)).not.toThrow();
+    expect(() => detalleError(e)).not.toThrow();
+    expect(() => clasificarError(e)).not.toThrow();
+    expect(() => esRechazoExplicitoHttp(e)).not.toThrow();
+    expect(() => esFalloPreRed(e)).not.toThrow();
+    expect(() => esHttp404(e)).not.toThrow();
+    expect(() => sinSenales(e)).not.toThrow();
+  });
+
+  it.each(hostiles)("%s: resultado genérico y seguro", (_n, e) => {
+    expect(detalleError(e)).toEqual({ clase: "permanente", requiereAtencion: false });
+    expect(sinSenales(e)).toBe(true);
+    expect(esHttp404(e)).toBe(false);
+    expect(sanitizarError(e)).toMatch(/^(Error ilegible|error desconocido|x)$/); // nunca el texto hostil
+  });
+});
+
+describe("formas adicionales de error", () => {
+  it("response.status / status como string numérico", () => {
+    expect(clasificarError(Object.assign(new Error("x"), { response: { status: "503" } }))).toBe("transitorio");
+    expect(clasificarError(Object.assign(new Error("x"), { status: "429" }))).toBe("transitorio");
+    expect(detalleError(Object.assign(new Error("x"), { response: { status: "401" } }))).toMatchObject({ requiereAtencion: true });
+    expect(esHttp404(Object.assign(new Error("x"), { response: { status: "404" } }))).toBe(true);
+  });
+
+  it("sigue AggregateError.errors[] (p. ej. happy-eyeballs de node 20: ECONNREFUSED en cada IP)", () => {
+    const e = new AggregateError([red("ECONNREFUSED"), red("ECONNREFUSED")], "fetch failed");
+    expect(clasificarError(e)).toBe("transitorio");
+    expect(esFalloPreRed(e)).toBe(true);
+  });
+
+  it("la cadena de causes llega hasta profundidad 10 y es segura ante ciclos", () => {
+    let e: Error = red("ECONNRESET");
+    for (let i = 0; i < 8; i++) e = Object.assign(new Error(`n${i}`), { cause: e });
+    expect(clasificarError(e)).toBe("transitorio");
+    const a: Error & { cause?: unknown } = new Error("a");
+    const b: Error & { cause?: unknown } = new Error("b");
+    a.cause = b;
+    b.cause = a;
+    expect(clasificarError(a)).toBe("permanente");
   });
 });
