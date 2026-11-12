@@ -157,6 +157,7 @@ export function crearGmailFalso() {
           enviados.push({ threadId: p.requestBody.threadId, raw: p.requestBody.raw });
           return { data: { id: `sent-${enviados.length}` } };
         },
+        attachments: { get: async () => ({ data: {} }) },
       },
     },
   };

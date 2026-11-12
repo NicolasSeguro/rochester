@@ -1,7 +1,7 @@
 import { google } from "googleapis";
 import type { Config } from "../config.js";
 import { mapearMensaje, type MensajeApi } from "./mapear-mensaje.js";
-import type { GmailPort } from "./port.js";
+import { AdjuntoDemasiadoGrandeError, type GmailPort } from "./port.js";
 
 /** Lo mínimo que usamos de `gmail.users.messages` (googleapis lo satisface estructuralmente). */
 export interface GmailClientMinimo {
@@ -19,6 +19,10 @@ export interface GmailClientMinimo {
         userId: string;
         requestBody: { raw: string; threadId?: string };
       }): Promise<{ data: { id?: string | null } }>;
+      /** `gmail.users.messages.attachments.get`: params `userId`, `messageId`, `id`; respuesta `{ attachmentId, data (base64url), size }`. */
+      attachments: {
+        get(p: { userId: string; messageId: string; id: string }): Promise<{ data: { data?: string | null; size?: number | null } }>;
+      };
     };
   };
 }
@@ -140,6 +144,23 @@ export function crearGmailPort(client: GmailClientMinimo, ahora: () => Date = ()
       const { data } = await messages.send({ userId: "me", requestBody: { raw, threadId } });
       if (!data.id) throw new Error("Gmail no devolvió id al enviar el mensaje");
       return { id: data.id };
+    },
+
+    async descargarAdjunto(messageId, adjunto, { maxBytes }) {
+      if (adjunto.tamano > 0 && adjunto.tamano > maxBytes) throw new AdjuntoDemasiadoGrandeError(adjunto.tamano, maxBytes);
+      let base64url: string;
+      if (adjunto.data) {
+        base64url = adjunto.data;
+      } else if (adjunto.attachmentId) {
+        const { data } = await messages.attachments.get({ userId: "me", messageId, id: adjunto.attachmentId });
+        if (!data.data) throw new Error("Gmail no devolvió data para el adjunto");
+        base64url = data.data;
+      } else {
+        throw new Error("el adjunto no tiene ni data ni attachmentId");
+      }
+      const bytes = Buffer.from(base64url, "base64url");
+      if (bytes.length > maxBytes) throw new AdjuntoDemasiadoGrandeError(bytes.length, maxBytes);
+      return bytes;
     },
   };
 }

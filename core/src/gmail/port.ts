@@ -46,6 +46,20 @@ export type ResultadoListado = {
   hayMas: boolean;
 };
 
+/**
+ * El adjunto supera el tope de bytes. PERMANENTE: reintentar no lo achica. Sin `code` ni `status`, así que
+ * `clasificarError` lo trata como permanente. El mensaje solo lleva números (sin nombres de archivo ni PII).
+ */
+export class AdjuntoDemasiadoGrandeError extends Error {
+  constructor(
+    readonly bytes: number,
+    readonly maxBytes: number,
+  ) {
+    super(`adjunto demasiado grande: ${bytes} bytes (máximo ${maxBytes})`);
+    this.name = "AdjuntoDemasiadoGrandeError";
+  }
+}
+
 export interface GmailPort {
   /**
    * Mensajes de INBOX desde `desde`, camino hacia adelante por slices de tiempo hasta el inicio del ciclo.
@@ -88,4 +102,11 @@ export interface GmailPort {
   }): Promise<ResultadoListado>;
   obtener(id: string): Promise<MensajeGmail>;
   enviar(r: RespuestaSaliente): Promise<{ id: string }>;
+  /**
+   * Bytes de un adjunto. Si `adjunto.data` existe (Gmail inlineó el cuerpo) se decodifica sin llamar a la API;
+   * si no, `users.messages.attachments.get`. `maxBytes` se exige ANTES de descargar (si `tamano` es conocido,
+   * o sea > 0) y DESPUÉS de decodificar; en ambos casos lanza `AdjuntoDemasiadoGrandeError` (permanente).
+   * Lanza si no hay ni `data` ni `attachmentId`, o si Gmail no devuelve data.
+   */
+  descargarAdjunto(messageId: string, adjunto: AdjuntoGmail, opts: { maxBytes: number }): Promise<Buffer>;
 }

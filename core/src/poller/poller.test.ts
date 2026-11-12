@@ -68,6 +68,7 @@ function crearBuzon() {
           enviados.push(p.requestBody.raw);
           return { data: { id: "sent" } };
         },
+        attachments: { get: async () => ({ data: {} }) },
       },
     },
   };
@@ -478,7 +479,7 @@ describe("poller: token OAuth revocado/vencido", () => {
     const e = montar();
     await e.poller.cicloUnico();
     // el cliente de Gmail falla al listar (refresh token muerto)
-    const roto = crearGmailPort({ users: { messages: { list: async () => { throw invalidGrant(); }, get: async () => { throw invalidGrant(); }, send: async () => { throw invalidGrant(); } } } }, () => new Date(e.reloj()));
+    const roto = crearGmailPort({ users: { messages: { list: async () => { throw invalidGrant(); }, get: async () => { throw invalidGrant(); }, send: async () => { throw invalidGrant(); }, attachments: { get: async () => { throw invalidGrant(); } } } } }, () => new Date(e.reloj()));
     const p = crearPoller({ gmail: roto, repo: e.repo, tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(e.reloj()), procesar: async () => {}, log: { info: () => {}, warn: () => {}, error: (o, msg) => e.errores.push({ ...o, msg }) } });
     for (let i = 0; i < 5; i++) {
       e.avanzar(10 * SEG);
@@ -545,6 +546,9 @@ function puertoFalso(listado: () => Promise<ResultadoListado>, mensajes: Record<
     },
     async enviar() {
       return { id: "x" };
+    },
+    async descargarAdjunto(): Promise<Buffer> {
+      throw new Error("descargarAdjunto no esperado en este test");
     },
   };
   return p;
@@ -632,6 +636,7 @@ describe("poller: contrato con puerto falso", () => {
       },
       obtener: async () => { throw new Error("x"); },
       enviar: async () => ({ id: "x" }),
+      descargarAdjunto: async () => { throw new Error("x"); },
     };
     const { log } = crearLog();
     const p = crearPoller({ gmail, repo, procesar: async () => {}, tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(T0), log, tamanoLote: 17 });

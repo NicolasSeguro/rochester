@@ -11,6 +11,8 @@ import {
   type GmailClientMinimo,
 } from "./adapter.js";
 import type { MensajeApi } from "./mapear-mensaje.js";
+import { clasificarError } from "../errores.js";
+import { AdjuntoDemasiadoGrandeError, type AdjuntoGmail } from "./port.js";
 
 type ParamsList = { userId: string; labelIds?: string[]; q?: string; maxResults?: number; pageToken?: string };
 
@@ -19,7 +21,10 @@ function crearFake(opts: {
   paginas?: { ids: string[]; next?: string }[];
   mensaje?: MensajeApi;
   falla?: Error;
+  /** Respuesta de attachments.get (data de la API). */
+  adjunto?: { data?: string | null; size?: number | null };
 }) {
+  const attachCalls: { userId: string; messageId: string; id: string }[] = [];
   const listCalls: ParamsList[] = [];
   const getCalls: { userId: string; id: string; format?: string }[] = [];
   const sendCalls: { userId: string; requestBody: { raw: string; threadId?: string } }[] = [];
@@ -50,10 +55,17 @@ function crearFake(opts: {
           sendCalls.push(p);
           return { data: { id: "sent-1" } };
         },
+        attachments: {
+          async get(p) {
+            if (opts.falla) throw opts.falla;
+            attachCalls.push(p);
+            return { data: opts.adjunto ?? {} };
+          },
+        },
       },
     },
   };
-  return { client, listCalls, getCalls, sendCalls };
+  return { client, listCalls, getCalls, sendCalls, attachCalls };
 }
 
 describe("construirQuerySlice", () => {
@@ -142,6 +154,7 @@ function crearBuzon(msgs: MsgIn[], combo: Combo = COMBO_DEFAULT) {
         async send() {
           return { data: { id: "sent" } };
         },
+        attachments: { get: async () => ({ data: {} }) },
       },
     },
   };
@@ -291,6 +304,7 @@ describe("crearGmailPort.listarNuevos - contrato", () => {
           list: async () => ({ data: { messages: [], nextPageToken: "x" } }),
           get: async () => ({ data: {} }),
           send: async () => ({ data: { id: "s" } }),
+          attachments: { get: async () => ({ data: {} }) },
         },
       },
     };
@@ -610,6 +624,7 @@ describe("crearGmailPort.enviar", () => {
           list: async () => ({ data: {} }),
           get: async () => ({ data: {} }),
           send: async () => ({ data: {} }),
+          attachments: { get: async () => ({ data: {} }) },
         },
       },
     };
@@ -629,5 +644,99 @@ describe("opcionesOAuth", () => {
   it("el refresh de token también tiene timeout (transporterOptions.timeout del OAuth2Client; gaxios no trae uno por defecto)", () => {
     const o = opcionesOAuth({ clientId: "id", clientSecret: "sec" });
     expect(o).toEqual({ clientId: "id", clientSecret: "sec", transporterOptions: { timeout: TIMEOUT_REQUEST_MS } });
+  });
+});
+
+describe("crearGmailPort.descargarAdjunto", () => {
+  const adj = (over: Partial<AdjuntoGmail> = {}): AdjuntoGmail => ({
+    nombre: "f.pdf",
+    mimeType: "application/pdf",
+    attachmentId: "att-1",
+    data: null,
+    contentId: null,
+    inline: false,
+    tamano: 0,
+    ...over,
+  });
+  const b64url = (b: Buffer) => b.toString("base64url");
+  const MAX = 1000;
+
+  it("con data inlineada decodifica base64url SIN llamar a la API", async () => {
+    const f = crearFake({});
+    const bytes = Buffer.from("hola factura");
+    const r = await crearGmailPort(f.client).descargarAdjunto("m1", adj({ attachmentId: null, data: b64url(bytes) }), { maxBytes: MAX });
+    expect(r.equals(bytes)).toBe(true);
+    expect(f.attachCalls).toHaveLength(0);
+  });
+
+  it("por API: una sola llamada con userId/messageId/id exactos y decodifica data.data", async () => {
+    const bytes = Buffer.from("%PDF-1.7 contenido");
+    const f = crearFake({ adjunto: { data: b64url(bytes), size: bytes.length } });
+    const r = await crearGmailPort(f.client).descargarAdjunto("m9", adj({ attachmentId: "att-77" }), { maxBytes: MAX });
+    expect(f.attachCalls).toEqual([{ userId: "me", messageId: "m9", id: "att-77" }]);
+    expect(r.equals(bytes)).toBe(true);
+  });
+
+  it("alfabeto base64url: los caracteres '-' y '_' se decodifican bien (ida y vuelta de bytes arbitrarios)", async () => {
+    const bytes = Buffer.from([0xfb, 0xff, 0xfe, 0x3e, 0x3f, 0x00, 0x80]);
+    const codificado = b64url(bytes);
+    expect(codificado).toMatch(/[-_]/);
+    const f = crearFake({ adjunto: { data: codificado } });
+    const r = await crearGmailPort(f.client).descargarAdjunto("m", adj(), { maxBytes: MAX });
+    expect(r.equals(bytes)).toBe(true);
+    const inline = await crearGmailPort(f.client).descargarAdjunto("m", adj({ attachmentId: null, data: codificado }), { maxBytes: MAX });
+    expect(inline.equals(bytes)).toBe(true);
+  });
+
+  it("tamano conocido > maxBytes: lanza AdjuntoDemasiadoGrandeError ANTES de descargar", async () => {
+    const f = crearFake({ adjunto: { data: b64url(Buffer.from("x")) } });
+    const p = crearGmailPort(f.client).descargarAdjunto("m", adj({ tamano: MAX + 1 }), { maxBytes: MAX });
+    await expect(p).rejects.toBeInstanceOf(AdjuntoDemasiadoGrandeError);
+    expect(f.attachCalls).toHaveLength(0);
+  });
+
+  it("tamano exactamente maxBytes: se permite", async () => {
+    const bytes = Buffer.alloc(MAX, 1);
+    const f = crearFake({ adjunto: { data: b64url(bytes) } });
+    const r = await crearGmailPort(f.client).descargarAdjunto("m", adj({ tamano: MAX }), { maxBytes: MAX });
+    expect(r.length).toBe(MAX);
+  });
+
+  it("tamano desconocido (0) pero el contenido decodificado supera maxBytes: lanza DESPUÉS de decodificar", async () => {
+    const f = crearFake({ adjunto: { data: b64url(Buffer.alloc(MAX + 1, 2)) } });
+    const p = crearGmailPort(f.client).descargarAdjunto("m", adj({ tamano: 0 }), { maxBytes: MAX });
+    await expect(p).rejects.toBeInstanceOf(AdjuntoDemasiadoGrandeError);
+    expect(f.attachCalls).toHaveLength(1);
+  });
+
+  it("data inlineada que supera maxBytes también lanza", async () => {
+    const f = crearFake({});
+    const p = crearGmailPort(f.client).descargarAdjunto("m", adj({ attachmentId: null, data: b64url(Buffer.alloc(MAX + 1)) }), { maxBytes: MAX });
+    await expect(p).rejects.toBeInstanceOf(AdjuntoDemasiadoGrandeError);
+  });
+
+  it("AdjuntoDemasiadoGrandeError es permanente y no filtra datos", async () => {
+    const e = new AdjuntoDemasiadoGrandeError(5000, 1000);
+    expect(e.name).toBe("AdjuntoDemasiadoGrandeError");
+    expect(clasificarError(e)).toBe("permanente");
+    expect(e.message).toContain("5000");
+    expect(e.message).toContain("1000");
+  });
+
+  it("sin data ni attachmentId: error claro y sin llamar a la API", async () => {
+    const f = crearFake({});
+    const p = crearGmailPort(f.client).descargarAdjunto("m", adj({ attachmentId: null, data: null }), { maxBytes: MAX });
+    await expect(p).rejects.toThrow(/ni data ni attachmentId/);
+    expect(f.attachCalls).toHaveLength(0);
+  });
+
+  it("la API no devuelve data: error claro (no un Buffer vacío)", async () => {
+    const f = crearFake({ adjunto: { data: null, size: 0 } });
+    await expect(crearGmailPort(f.client).descargarAdjunto("m", adj(), { maxBytes: MAX })).rejects.toThrow(/no devolvió data/);
+  });
+
+  it("propaga errores de la API (para que clasificarError los trate como transitorios si corresponde)", async () => {
+    const f = crearFake({ falla: Object.assign(new Error("boom"), { code: "ECONNRESET" }) });
+    await expect(crearGmailPort(f.client).descargarAdjunto("m", adj(), { maxBytes: MAX })).rejects.toThrow("boom");
   });
 });
