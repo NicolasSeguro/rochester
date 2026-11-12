@@ -1,0 +1,278 @@
+import { describe, expect, it } from "vitest";
+import type { MensajeGmail, RespuestaSaliente } from "../gmail/port.js";
+import { crearMensajesRepoMemoria } from "../mensajes/repo-memoria.js";
+import type { MensajesRepo } from "../mensajes/repo.js";
+import { procesarMensaje, type DepsProcesar } from "./procesar-mensaje.js";
+
+const T = "tenant-1";
+const CASILLA = "facturas@rochester.example";
+const AHORA = new Date("2026-03-10T12:00:00.000Z");
+const HORA = 3_600_000;
+
+const maestro = [
+  { email: "ana@prov.com", activo: true },
+  { email: "inactivo@prov.com", activo: false },
+];
+
+function msg(id: string, from: string | null, extra: { name: string; value: string }[] = [], dmarc = "pass"): MensajeGmail {
+  return {
+    id,
+    threadId: `th-${id}`,
+    headers: [
+      ...(from ? [{ name: "From", value: from }] : []),
+      { name: "Message-ID", value: `<${id}@prov.com>` },
+      { name: "Authentication-Results", value: `mx.google.com; dkim=pass; spf=pass; dmarc=${dmarc}` },
+      ...extra,
+    ],
+    asunto: "Factura 1",
+    from,
+    adjuntos: [],
+    fechaInterna: AHORA,
+    omitidas: 0,
+  };
+}
+
+type Entorno = ReturnType<typeof montar>;
+
+function montar(opts: { dryRun?: boolean; falloEnvio?: Error; ahora?: () => Date; cooldownHoras?: number } = {}) {
+  const repo = crearMensajesRepoMemoria({ tenants: { rochester: T }, maestro: { [T]: maestro } });
+  const eventos: string[] = [];
+  const enviados: RespuestaSaliente[] = [];
+  const logs: { nivel: string; obj: Record<string, unknown> }[] = [];
+
+  const repoEspia: MensajesRepo = {
+    ...repo,
+    marcar: async (id, c) => {
+      eventos.push(`marcar:${c.estado ?? "-"}`);
+      return repo.marcar(id, c);
+    },
+  };
+  const deps: DepsProcesar = {
+    tenantId: T,
+    maestro,
+    casillaPropia: CASILLA,
+    authservId: "mx.google.com",
+    cooldownHoras: opts.cooldownHoras ?? 24,
+    ahora: opts.ahora ?? (() => AHORA),
+    dryRun: opts.dryRun ?? false,
+    repo: repoEspia,
+    enviar: async (r) => {
+      eventos.push("enviar");
+      if (opts.falloEnvio) throw opts.falloEnvio;
+      enviados.push(r);
+      return { id: `sent-${enviados.length}` };
+    },
+    log: {
+      info: (obj) => logs.push({ nivel: "info", obj: obj as Record<string, unknown> }),
+      warn: (obj) => logs.push({ nivel: "warn", obj: obj as Record<string, unknown> }),
+      error: (obj) => logs.push({ nivel: "error", obj: obj as Record<string, unknown> }),
+    },
+  };
+  return { repo, deps, eventos, enviados, logs };
+}
+
+const correr = (e: Entorno, m: MensajeGmail) => procesarMensaje(m, e.deps);
+
+describe("procesarMensaje: tabla de decisión", () => {
+  it("autorizado -> aceptado, sin enviar nada", async () => {
+    const e = montar();
+    const r = await correr(e, msg("m1", "Ana <ana@prov.com>"));
+    expect(r).toEqual({ accion: "aceptado" });
+    expect(e.repo.fila("m1")).toMatchObject({ estado: "aceptado", remitente: "ana@prov.com" });
+    expect(e.enviados).toHaveLength(0);
+  });
+
+  it("no autorizado -> rebotado y se envía un rebote al remitente", async () => {
+    const e = montar();
+    const r = await correr(e, msg("m1", "Eve <eve@otro.com>"));
+    expect(r).toEqual({ accion: "rebotado", causal: "remitente_no_autorizado" });
+    expect(e.repo.fila("m1")).toMatchObject({
+      estado: "rebotado",
+      causal: "remitente_no_autorizado",
+      reboteEnviadoEn: AHORA,
+    });
+    expect(e.enviados).toHaveLength(1);
+    expect(e.enviados[0]!.threadId).toBe("th-m1");
+    expect(Buffer.from(e.enviados[0]!.raw, "base64url").toString("utf8")).toContain("To: eve@otro.com");
+  });
+
+  it("inactivo -> rebotado con causal remitente_inactivo", async () => {
+    const e = montar();
+    const r = await correr(e, msg("m1", "inactivo@prov.com"));
+    expect(r).toEqual({ accion: "rebotado", causal: "remitente_inactivo" });
+    expect(e.enviados).toHaveLength(1);
+  });
+
+  it("DMARC fail -> ignorado remitente_no_verificado, NUNCA rebotado", async () => {
+    const e = montar();
+    const r = await correr(e, msg("m1", "eve@otro.com", [], "fail"));
+    expect(r).toEqual({ accion: "ignorado", causal: "remitente_no_verificado" });
+    expect(e.repo.fila("m1")).toMatchObject({ estado: "ignorado", causal: "remitente_no_verificado" });
+    expect(e.enviados).toHaveLength(0);
+  });
+
+  it("sin Authentication-Results confiable -> ignorado, no rebota", async () => {
+    const e = montar();
+    const m = msg("m1", "eve@otro.com");
+    m.headers = m.headers.filter((h) => h.name !== "Authentication-Results");
+    expect((await correr(e, m)).accion).toBe("ignorado");
+    expect(e.enviados).toHaveLength(0);
+  });
+
+  it("From ilegible -> ignorado y remitente queda null", async () => {
+    const e = montar();
+    const r = await correr(e, msg("m1", null));
+    expect(r.accion).toBe("ignorado");
+    expect(e.repo.fila("m1")!.remitente).toBeNull();
+    expect(e.enviados).toHaveLength(0);
+  });
+
+  it("Auto-Submitted -> ignorado auto_submitted", async () => {
+    const e = montar();
+    const r = await correr(e, msg("m1", "eve@otro.com", [{ name: "Auto-Submitted", value: "auto-replied" }]));
+    expect(r).toEqual({ accion: "ignorado", motivoIgnorado: "auto_submitted" });
+    expect(e.repo.fila("m1")).toMatchObject({ estado: "ignorado", motivoIgnorado: "auto_submitted" });
+    expect(e.enviados).toHaveLength(0);
+  });
+
+  it("mail de lista -> ignorado lista_distribucion", async () => {
+    const e = montar();
+    const r = await correr(e, msg("m1", "eve@otro.com", [{ name: "List-Id", value: "<l.x.com>" }]));
+    expect(r).toEqual({ accion: "ignorado", motivoIgnorado: "lista_distribucion" });
+  });
+
+  it("propia casilla -> ignorado propia_casilla", async () => {
+    const e = montar();
+    const r = await correr(e, msg("m1", CASILLA));
+    expect(r).toEqual({ accion: "ignorado", motivoIgnorado: "propia_casilla" });
+    expect(e.enviados).toHaveLength(0);
+  });
+
+  it("destinatario automático -> ignorado destinatario_automatico (skip, sin envío ni excepción)", async () => {
+    const e = montar();
+    const r = await correr(e, msg("m1", "noreply2@otro.com"));
+    expect(r).toEqual({ accion: "ignorado", causal: "remitente_no_autorizado", motivoIgnorado: "destinatario_automatico" });
+    expect(e.repo.fila("m1")).toMatchObject({ estado: "ignorado", motivoIgnorado: "destinatario_automatico" });
+    expect(e.enviados).toHaveLength(0);
+  });
+});
+
+describe("procesarMensaje: idempotencia", () => {
+  it("el mismo mensaje dos veces: la segunda es ya_procesado y hubo UN solo envío", async () => {
+    const e = montar();
+    const m = msg("m1", "eve@otro.com");
+    expect((await correr(e, m)).accion).toBe("rebotado");
+    expect(await correr(e, m)).toEqual({ accion: "ya_procesado" });
+    expect(e.enviados).toHaveLength(1);
+  });
+
+  it("un mensaje 'pendiente' (crash previo) SÍ se reprocesa", async () => {
+    const e = montar();
+    await e.repo.registrarSiNuevo({ tenantId: T, gmailMessageId: "m1", threadId: "th", remitente: null, asunto: null });
+    expect((await correr(e, msg("m1", "ana@prov.com"))).accion).toBe("aceptado");
+  });
+});
+
+describe("procesarMensaje: cooldown", () => {
+  it("segundo rebote al mismo remitente dentro de la ventana -> ignorado cooldown_rebote, sin envío", async () => {
+    let ahora = AHORA;
+    const e = montar({ ahora: () => ahora });
+    await correr(e, msg("m1", "eve@otro.com"));
+    ahora = new Date(AHORA.getTime() + 23 * HORA);
+    const r = await correr(e, msg("m2", "eve@otro.com"));
+    expect(r).toEqual({ accion: "ignorado", causal: "remitente_no_autorizado", motivoIgnorado: "cooldown_rebote" });
+    expect(e.enviados).toHaveLength(1);
+  });
+
+  it("pasada la ventana vuelve a rebotar", async () => {
+    let ahora = AHORA;
+    const e = montar({ ahora: () => ahora });
+    await correr(e, msg("m1", "eve@otro.com"));
+    ahora = new Date(AHORA.getTime() + 25 * HORA);
+    expect((await correr(e, msg("m2", "eve@otro.com"))).accion).toBe("rebotado");
+    expect(e.enviados).toHaveLength(2);
+  });
+
+  it("el cooldown es por remitente", async () => {
+    const e = montar();
+    await correr(e, msg("m1", "eve@otro.com"));
+    expect((await correr(e, msg("m2", "mallory@otro.com"))).accion).toBe("rebotado");
+  });
+});
+
+describe("procesarMensaje: dry-run", () => {
+  it("registra la decisión pero NO envía: ignorado + dry_run + causal, con log info", async () => {
+    const e = montar({ dryRun: true });
+    const r = await correr(e, msg("m1", "eve@otro.com"));
+    expect(r).toEqual({ accion: "ignorado", causal: "remitente_no_autorizado", motivoIgnorado: "dry_run" });
+    expect(e.repo.fila("m1")).toMatchObject({
+      estado: "ignorado",
+      motivoIgnorado: "dry_run",
+      causal: "remitente_no_autorizado",
+      reboteEnviadoEn: null,
+    });
+    expect(e.enviados).toHaveLength(0);
+    expect(e.logs.some((l) => l.nivel === "info" && l.obj.dryRun === true)).toBe(true);
+  });
+
+  it("dry-run no consume el cooldown (no hay rebote enviado)", async () => {
+    const e = montar({ dryRun: true });
+    await correr(e, msg("m1", "eve@otro.com"));
+    const r = await correr(e, msg("m2", "eve@otro.com"));
+    expect(r.motivoIgnorado).toBe("dry_run");
+  });
+});
+
+describe("procesarMensaje: envío en vivo", () => {
+  it("marca ANTES de enviar (at-most-once)", async () => {
+    const e = montar();
+    await correr(e, msg("m1", "eve@otro.com"));
+    expect(e.eventos).toEqual(["marcar:rebotado", "enviar"]);
+  });
+
+  it("si el envío falla: revierte a pendiente (y limpia reboteEnviadoEn) y relanza para que el poller cuente el intento", async () => {
+    const e = montar({ falloEnvio: new Error("Gmail 500") });
+    await expect(correr(e, msg("m1", "eve@otro.com"))).rejects.toThrow("Gmail 500");
+    expect(e.eventos).toEqual(["marcar:rebotado", "enviar", "marcar:pendiente"]);
+    expect(e.repo.fila("m1")).toMatchObject({ estado: "pendiente", reboteEnviadoEn: null });
+    expect(await e.repo.ultimoReboteA(T, "eve@otro.com")).toBeNull();
+  });
+
+  it("tras un envío fallido, el reintento NO queda bloqueado por su propio cooldown", async () => {
+    const e = montar({ falloEnvio: new Error("Gmail 500") });
+    await expect(correr(e, msg("m1", "eve@otro.com"))).rejects.toThrow();
+    const ok = montar();
+    // mismo repo, envío sano
+    const r = await procesarMensaje(msg("m1", "eve@otro.com"), { ...e.deps, repo: e.repo, enviar: ok.deps.enviar });
+    expect(r.accion).toBe("rebotado");
+    expect(ok.enviados).toHaveLength(1);
+  });
+
+  it("si además falla el revert, igual relanza el error ORIGINAL del envío y loguea error", async () => {
+    const e = montar({ falloEnvio: new Error("Gmail 500") });
+    let n = 0;
+    const base = e.deps.repo.marcar;
+    e.deps.repo = {
+      ...e.deps.repo,
+      marcar: async (id, c) => {
+        if (++n === 2) throw new Error("db caída");
+        return base(id, c);
+      },
+    };
+    await expect(correr(e, msg("m1", "eve@otro.com"))).rejects.toThrow("Gmail 500");
+    expect(e.logs.some((l) => l.nivel === "error")).toBe(true);
+  });
+});
+
+describe("procesarMensaje: privacidad de logs", () => {
+  it("loguea id y dominio, nunca el mail completo, el asunto ni los headers", async () => {
+    const e = montar({ dryRun: true });
+    await correr(e, msg("m1", "Eve <eve@otro.com>"));
+    const texto = JSON.stringify(e.logs);
+    expect(texto).toContain("m1");
+    expect(texto).toContain("otro.com");
+    expect(texto).not.toContain("eve@otro.com");
+    expect(texto).not.toContain("Factura 1");
+    expect(texto).not.toContain("Authentication-Results");
+  });
+});

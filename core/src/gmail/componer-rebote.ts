@@ -21,6 +21,20 @@ export type EntradaRebote = {
   contactoSoporte?: string;
 };
 
+/**
+ * El destinatario NO se puede/debe contestar (automático, nuestra casilla, ilegible). Es un SKIP deliberado, no un
+ * fallo: quien llama debe ignorar el mensaje y NUNCA reintentarlo.
+ */
+export class DestinatarioNoRespondibleError extends Error {
+  constructor(
+    message: string,
+    readonly razon: "automatico" | "propia_casilla" | "invalido",
+  ) {
+    super(message);
+    this.name = "DestinatarioNoRespondibleError";
+  }
+}
+
 const MAX_ASUNTO = 150; // code points del asunto original
 const MAX_REFERENCIAS = 10;
 const MAX_LARGO_ID = 250;
@@ -167,13 +181,13 @@ export function componerRebote(e: EntradaRebote): RespuestaSaliente {
 
   const para = extraerEmail(e.from);
   if (!para || !ASCII_IMPRIMIBLE.test(para) || !EMAIL_ESTRICTO.test(para)) {
-    throw new Error("No se pudo determinar un destinatario único y válido desde el From original");
+    throw new DestinatarioNoRespondibleError("No se pudo determinar un destinatario único y válido desde el From original", "invalido");
   }
   const desde = e.casillaPropia.trim();
   if (!EMAIL_ESTRICTO.test(desde)) throw new Error("casillaPropia inválida");
-  if (canonicoBuzon(para) === canonicoBuzon(desde)) throw new Error("No se responde a la propia casilla (riesgo de loop)");
+  if (canonicoBuzon(para) === canonicoBuzon(desde)) throw new DestinatarioNoRespondibleError("No se responde a la propia casilla (riesgo de loop)", "propia_casilla");
   if (LOCAL_AUTOMATICO.test(para.slice(0, para.lastIndexOf("@")))) {
-    throw new Error("No se responde a direcciones automáticas (mailer-daemon, postmaster, no-reply)");
+    throw new DestinatarioNoRespondibleError("No se responde a direcciones automáticas (mailer-daemon, postmaster, no-reply)", "automatico");
   }
 
   const contacto = colapsar(e.contactoSoporte ?? "").slice(0, 200);

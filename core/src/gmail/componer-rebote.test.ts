@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { componerRebote } from "./componer-rebote.js";
+import { DestinatarioNoRespondibleError, componerRebote } from "./componer-rebote.js";
 
 type Parseado = { headers: { name: string; value: string }[]; bodyRaw: string; body: string; rawMsg: string };
 
@@ -410,5 +410,46 @@ describe("componerRebote - remitentes automáticos numerados y localizados", () 
     for (const from of ["bernoreply@prov.com", "bouncer@prov.com", "autoreplyer@prov.com", "ana.noresponderos@prov.com"]) {
       expect(() => componerRebote({ ...base, from }), from).not.toThrow();
     }
+  });
+});
+
+describe("DestinatarioNoRespondibleError (skip, no retry)", () => {
+  const tipado = (from: string, casillaPropia = base.casillaPropia) => {
+    try {
+      componerRebote({ ...base, from, casillaPropia });
+    } catch (e) {
+      return e;
+    }
+    return undefined;
+  };
+
+  it("direcciones automáticas lanzan el error tipado con razón 'automatico'", () => {
+    const e = tipado("noreply@prov.com");
+    expect(e).toBeInstanceOf(DestinatarioNoRespondibleError);
+    expect((e as DestinatarioNoRespondibleError).razon).toBe("automatico");
+  });
+
+  it("la propia casilla lanza el error tipado con razón 'propia_casilla'", () => {
+    const e = tipado(base.casillaPropia);
+    expect(e).toBeInstanceOf(DestinatarioNoRespondibleError);
+    expect((e as DestinatarioNoRespondibleError).razon).toBe("propia_casilla");
+  });
+
+  it("un From ilegible lanza el error tipado con razón 'invalido'", () => {
+    const e = tipado("sin mail");
+    expect(e).toBeInstanceOf(DestinatarioNoRespondibleError);
+    expect((e as DestinatarioNoRespondibleError).razon).toBe("invalido");
+  });
+
+  it("errores de programación NO son del tipo skip (casilla propia mal configurada, causal no verificada)", () => {
+    expect(tipado("ana@prov.com", "sin-arroba")).not.toBeInstanceOf(DestinatarioNoRespondibleError);
+    let e: unknown;
+    try {
+      componerRebote({ ...base, causal: "remitente_no_verificado" as never });
+    } catch (x) {
+      e = x;
+    }
+    expect(e).toBeInstanceOf(Error);
+    expect(e).not.toBeInstanceOf(DestinatarioNoRespondibleError);
   });
 });

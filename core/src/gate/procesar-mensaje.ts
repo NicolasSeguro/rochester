@@ -1,0 +1,137 @@
+import { DestinatarioNoRespondibleError, componerRebote } from "../gmail/componer-rebote.js";
+import type { MensajeGmail, RespuestaSaliente } from "../gmail/port.js";
+import { esTerminal, type MensajesRepo } from "../mensajes/repo.js";
+import { resultadosConfiables } from "./auth-results.js";
+import { evaluarRemitente, extraerEmail, type Causal, type EntradaMaestro } from "./evaluar-remitente.js";
+import { getHeader } from "./headers.js";
+import { evaluarReglasPrevias } from "./reglas-previas.js";
+
+/**
+ * Orquestador del Gate 0 para UN mensaje. Puro: todo I/O entra por `deps`.
+ *
+ * DRY-RUN: con `dryRun` se decide y se registra (`ignorado` + motivo `dry_run` + causal) pero NO se envía.
+ * Cambiar BOUNCE_DRY_RUN de true a false NO rebota retroactivamente lo ya registrado como `ignorado/dry_run`:
+ * esas filas son terminales y el poller no las vuelve a mirar. Solo afecta a los mensajes que lleguen después.
+ *
+ * SEMÁNTICA DE ENVÍO = AT-MOST-ONCE. En vivo, primero se marca `rebotado` (+ reboteEnviadoEn) y DESPUÉS se envía.
+ * Tradeoff: si el proceso muere entre la marca y el envío se pierde UNA notificación de rebote (el mensaje queda
+ * `rebotado` sin haber salido nada), pero jamás se duplica un rebote a un tercero. Se eligió así porque un rebote
+ * enviado no se deshace y duplicarlo a un tercero es peor que no avisar. Si `enviar` lanza, se revierte a
+ * `pendiente` (limpiando reboteEnviadoEn para no auto-bloquearse con el cooldown) y se relanza: el poller cuenta el intento.
+ *
+ * Privacidad: se loguean ids, dominio del remitente y decisión; nunca headers, cuerpos, asunto ni mails completos.
+ */
+
+export type LogMinimo = {
+  info(obj: object, msg?: string): void;
+  warn(obj: object, msg?: string): void;
+  error(obj: object, msg?: string): void;
+};
+
+export type DepsProcesar = {
+  tenantId: string;
+  maestro: EntradaMaestro[];
+  casillaPropia: string;
+  authservId: string;
+  cooldownHoras: number;
+  ahora(): Date;
+  dryRun: boolean;
+  repo: Pick<MensajesRepo, "registrarSiNuevo" | "marcar" | "ultimoReboteA">;
+  enviar(r: RespuestaSaliente): Promise<{ id: string }>;
+  log: LogMinimo;
+};
+
+export type ResultadoProcesar = {
+  accion: "ya_procesado" | "ignorado" | "aceptado" | "rebotado";
+  causal?: Causal;
+  motivoIgnorado?: string;
+};
+
+export async function procesarMensaje(msg: MensajeGmail, deps: DepsProcesar): Promise<ResultadoProcesar> {
+  const { repo, log } = deps;
+  const remitente = extraerEmail(msg.from ?? "");
+  const dominio = remitente?.split("@")[1] ?? null;
+
+  const fila = await repo.registrarSiNuevo({
+    tenantId: deps.tenantId,
+    gmailMessageId: msg.id,
+    threadId: msg.threadId,
+    remitente,
+    asunto: msg.asunto,
+  });
+  if (esTerminal(fila.estado)) return { accion: "ya_procesado" };
+
+  const ignorar = async (r: { causal?: Causal; motivoIgnorado?: string }): Promise<ResultadoProcesar> => {
+    await repo.marcar(fila.id, { estado: "ignorado", causal: r.causal, motivoIgnorado: r.motivoIgnorado });
+    log.info({ gmailMessageId: msg.id, dominio, accion: "ignorado", causal: r.causal, motivoIgnorado: r.motivoIgnorado });
+    return { accion: "ignorado", causal: r.causal, motivoIgnorado: r.motivoIgnorado };
+  };
+
+  const previas = evaluarReglasPrevias(msg.headers, deps.casillaPropia);
+  if (previas.ignorar) return ignorar({ motivoIgnorado: previas.motivo });
+
+  const auth = resultadosConfiables(msg.headers, deps.authservId);
+  const decision = evaluarRemitente({ from: msg.from ?? "", auth, maestro: deps.maestro });
+
+  if (decision.decision === "ignorar") return ignorar({ causal: decision.causal });
+
+  if (decision.decision === "aceptar") {
+    // EXTENSION POINT (Bloque E): acá se descargan adjuntos, se extraen facturas y se persisten.
+    await repo.marcar(fila.id, { estado: "aceptado" });
+    log.info({ gmailMessageId: msg.id, dominio, accion: "aceptado" });
+    return { accion: "aceptado" };
+  }
+
+  // decision.decision === "rebotar"
+  const causal = decision.causal;
+  if (causal === "remitente_no_verificado" || remitente === null) {
+    // Inalcanzable (el Gate ya lo ignora); defensa en profundidad: jamás se responde a un From no verificado.
+    return ignorar({ causal });
+  }
+
+  const ultimo = await repo.ultimoReboteA(deps.tenantId, remitente);
+  if (ultimo && deps.ahora().getTime() - ultimo.getTime() < deps.cooldownHoras * 3_600_000) {
+    return ignorar({ causal, motivoIgnorado: "cooldown_rebote" });
+  }
+
+  let aviso: RespuestaSaliente;
+  try {
+    aviso = componerRebote({
+      causal,
+      from: msg.from ?? "",
+      asunto: msg.asunto,
+      messageIdOriginal: getHeader(msg.headers, "Message-ID") ?? null,
+      referencesOriginal: getHeader(msg.headers, "References") ?? null,
+      casillaPropia: deps.casillaPropia,
+      threadId: msg.threadId,
+    });
+  } catch (e) {
+    // SKIP deliberado: no hay a quién (o no se debe) contestar. Reintentar nunca lo arreglaría.
+    if (e instanceof DestinatarioNoRespondibleError) return ignorar({ causal, motivoIgnorado: "destinatario_automatico" });
+    throw e;
+  }
+
+  if (deps.dryRun) {
+    log.info({ gmailMessageId: msg.id, dominio, accion: "rebotar", causal, dryRun: true }, "dry-run: rebote NO enviado");
+    return ignorar({ causal, motivoIgnorado: "dry_run" });
+  }
+
+  // AT-MOST-ONCE: marcar primero, enviar después (ver cabecera).
+  await repo.marcar(fila.id, { estado: "rebotado", causal, reboteEnviadoEn: deps.ahora() });
+  try {
+    await deps.enviar(aviso);
+  } catch (e) {
+    try {
+      await repo.marcar(fila.id, { estado: "pendiente", reboteEnviadoEn: null });
+    } catch (revertir) {
+      // Queda 'rebotado' sin envío: se pierde este aviso (nunca un duplicado). Debe ser ruidoso.
+      log.error(
+        { gmailMessageId: msg.id, dominio, accion: "revert_fallido", err: String(revertir) },
+        "no se pudo revertir a pendiente tras fallar el envío",
+      );
+    }
+    throw e;
+  }
+  log.info({ gmailMessageId: msg.id, dominio, accion: "rebotado", causal });
+  return { accion: "rebotado", causal };
+}
