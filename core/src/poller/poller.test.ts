@@ -20,6 +20,7 @@ function crearBuzon() {
   const rompeGet = new Set<string>();
   const rompeGetUnaVez = new Set<string>();
   const enviados: string[] = [];
+  const falla = { get: null as Error | null };
   let listCalls = 0;
   const client: GmailClientMinimo = {
     users: {
@@ -42,6 +43,7 @@ function crearBuzon() {
           };
         },
         async get(p) {
+          if (falla.get) throw falla.get;
           if (rompeGetUnaVez.delete(p.id)) throw new Error(`fetch roto una vez ${p.id}`);
           if (rompeGet.has(p.id)) throw new Error(`fetch roto ${p.id}`);
           const m = mensajes.find((x) => x.id === p.id)!;
@@ -71,6 +73,7 @@ function crearBuzon() {
     client,
     rompeGet,
     rompeGetUnaVez,
+    falla,
     enviados,
     listCalls: () => listCalls,
     agregar: (id: string, ms: number, from = "ana@prov.com") => mensajes.push({ id, ms, from }),
@@ -330,6 +333,66 @@ describe("poller + procesarMensaje: regresión de cooldown tras fallo de fetch",
     expect(e.buzon.enviados).toHaveLength(1);
     expect(e.repo.fila("a")).toMatchObject({ estado: "rebotado", remitente: "x@ext.com" });
     expect(e.repo.fila("b")).toMatchObject({ estado: "ignorado", motivoIgnorado: "cooldown_rebote" });
+  });
+});
+
+describe("poller: errores transitorios vs permanentes", () => {
+  const sembrar = async (e: ReturnType<typeof montar>, n: number) => {
+    await e.poller.cicloUnico();
+    for (let i = 1; i <= n; i++) e.buzon.agregar(`m${i}`, T0 + i * SEG);
+    e.avanzar(100 * SEG);
+  };
+
+  it("caída de infraestructura de 20 ciclos en obtener: nada se pierde, nada pasa a 'error', y al volver se procesa todo una vez", async () => {
+    const e = montar({ maxIntentos: 2 });
+    await sembrar(e, 5);
+    e.buzon.falla.get = Object.assign(new Error("socket hang up"), { code: "ECONNRESET" });
+    for (let i = 0; i < 20; i++) {
+      const r = await e.poller.cicloUnico();
+      expect(r.ok).toBe(false);
+      e.avanzar(10 * SEG);
+    }
+    expect(e.poller.estado().fallosConsecutivos).toBe(20);
+    expect(e.repo.filas().filter((f) => f.estado === "error")).toHaveLength(0);
+    expect(e.repo.filas().every((f) => f.intentos === 0)).toBe(true);
+    e.buzon.falla.get = null;
+    expect((await e.poller.cicloUnico()).ok).toBe(true);
+    expect(e.completados.size).toBe(5);
+    for (const [id, n] of e.completados) expect(n, id).toBe(1);
+    expect(e.poller.estado().fallosConsecutivos).toBe(0);
+  });
+
+  it("el outage deja el cursor en el último completo (sin avanzar sobre lo pendiente)", async () => {
+    const e = montar();
+    await sembrar(e, 3);
+    e.fallaUnaVez.clear();
+    e.buzon.rompeGetUnaVez.clear();
+    e.buzon.falla.get = Object.assign(new Error("x"), { response: { status: 503 } });
+    await e.poller.cicloUnico();
+    expect(await cursor(e)).toEqual(new Date(T0)); // nada procesado: no se mueve
+  });
+
+  it("401 de Gmail: transitorio (no cuenta intentos) pero se loguea a nivel error con requiere_atencion", async () => {
+    const e = montar({ maxIntentos: 1 });
+    await sembrar(e, 1);
+    e.buzon.falla.get = Object.assign(new Error("invalid_grant"), { response: { status: 401 } });
+    await e.poller.cicloUnico();
+    expect(e.repo.filas().filter((f) => f.estado === "error")).toHaveLength(0);
+    expect(e.errores.some((o) => (o as { requiere_atencion?: boolean }).requiere_atencion === true)).toBe(true);
+  });
+
+  it("veneno permanente con el default (10): sigue pendiente hasta el 10º intento, luego 'error' con requiere_atencion, y el resto sigue", async () => {
+    const e = montar();
+    await sembrar(e, 3);
+    e.siempreFalla.add("m2");
+    for (let i = 1; i <= 9; i++) {
+      expect((await e.poller.cicloUnico()).ok).toBe(false);
+      expect(e.repo.fila("m2")).toMatchObject({ estado: "pendiente", intentos: i });
+    }
+    expect((await e.poller.cicloUnico()).ok).toBe(true);
+    expect(e.repo.fila("m2")).toMatchObject({ estado: "error", intentos: 10 });
+    expect(e.repo.fila("m3")!.estado).toBe("aceptado");
+    expect(e.errores.some((o) => (o as { requiere_atencion?: boolean }).requiere_atencion === true)).toBe(true);
   });
 });
 

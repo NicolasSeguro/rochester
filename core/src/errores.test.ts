@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizarError } from "./errores.js";
+import { clasificarError, detalleError, ErrorTimeout, sanitizarError } from "./errores.js";
 import { FalsoDrizzleQueryError } from "./errores-falsos.js";
 
 describe("sanitizarError", () => {
@@ -39,5 +39,58 @@ describe("sanitizarError", () => {
 
   it("errores normales pasan intactos", () => {
     expect(sanitizarError(new Error("gmail caído"))).toBe("gmail caído");
+  });
+});
+
+const gaxios = (status: number, extra: Record<string, unknown> = {}) =>
+  Object.assign(new Error(`HTTP ${status}`), { code: String(status), response: { status }, ...extra });
+const red = (code: string) => Object.assign(new Error(code), { code });
+
+describe("clasificarError", () => {
+  const transitorios: [string, unknown][] = [
+    ["ECONNRESET", red("ECONNRESET")],
+    ["ETIMEDOUT", red("ETIMEDOUT")],
+    ["ENOTFOUND", red("ENOTFOUND")],
+    ["EAI_AGAIN", red("EAI_AGAIN")],
+    ["ECONNREFUSED", red("ECONNREFUSED")],
+    ["EPIPE", red("EPIPE")],
+    ["código de red en cause", Object.assign(new Error("fetch failed"), { cause: red("ECONNRESET") })],
+    ["500", gaxios(500)],
+    ["503", gaxios(503)],
+    ["429", gaxios(429)],
+    ["408", gaxios(408)],
+    ["status plano 502", Object.assign(new Error("x"), { status: 502 })],
+    ["rateLimitExceeded (403)", gaxios(403, { errors: [{ reason: "rateLimitExceeded" }] })],
+    ["userRateLimitExceeded en response.data", gaxios(403, { response: { status: 403, data: { error: { errors: [{ reason: "userRateLimitExceeded" }] } } } })],
+    ["backendError", gaxios(400, { errors: [{ reason: "backendError" }] })],
+    ["timeout propio", new ErrorTimeout("ciclo")],
+    ["timeout de gaxios por mensaje", new Error("timeout of 30000ms exceeded")],
+    ["401", gaxios(401)],
+    ["403 sin razón de cuota", gaxios(403)],
+    ["error de conexión de postgres", Object.assign(new Error("x"), { code: "CONNECTION_CLOSED" })],
+  ];
+  it.each(transitorios)("transitorio: %s", (_n, e) => {
+    expect(clasificarError(e)).toBe("transitorio");
+  });
+
+  const permanentes: [string, unknown][] = [
+    ["404 de un mensaje", gaxios(404)],
+    ["400", gaxios(400)],
+    ["bug de mapeo", new TypeError("cannot read properties of undefined")],
+    ["Error plano", new Error("Respuesta de Gmail sin id")],
+    ["string", "boom"],
+    ["undefined", undefined],
+    ["objeto raro", { code: 12345 }],
+  ];
+  it.each(permanentes)("permanente: %s", (_n, e) => {
+    expect(clasificarError(e)).toBe("permanente");
+  });
+
+  it("401/403 de auth son transitorios pero requieren atención; un 503 o una cuota no", () => {
+    expect(detalleError(gaxios(401))).toEqual({ clase: "transitorio", requiereAtencion: true });
+    expect(detalleError(gaxios(403))).toEqual({ clase: "transitorio", requiereAtencion: true });
+    expect(detalleError(gaxios(403, { errors: [{ reason: "rateLimitExceeded" }] }))).toEqual({ clase: "transitorio", requiereAtencion: false });
+    expect(detalleError(gaxios(503))).toEqual({ clase: "transitorio", requiereAtencion: false });
+    expect(detalleError(gaxios(404))).toEqual({ clase: "permanente", requiereAtencion: false });
   });
 });

@@ -1,4 +1,4 @@
-import { sanitizarError } from "../errores.js";
+import { detalleError, sanitizarError } from "../errores.js";
 import type { LogMinimo } from "../gate/procesar-mensaje.js";
 import type { GmailPort, MensajeGmail } from "../gmail/port.js";
 import { esTerminal, type MensajesRepo } from "../mensajes/repo.js";
@@ -14,7 +14,9 @@ import { esTerminal, type MensajesRepo } from "../mensajes/repo.js";
  *  - Si `hayMas` y el ciclo salió bien se relista de inmediato; si no, se espera `intervaloMs`.
  *
  * MENSAJE VENENO
- *  - Un fallo por mensaje incrementa `intentos` (en la fila, creándola si todavía no existía). Con
+ *  - Los errores TRANSITORIOS (red, 5xx, 429, cuota, timeouts, 401/403; ver `clasificarError`) NO cuentan intentos: frenan
+ *    el lote, dejan el cursor en el último completo y se reintentan indefinidamente con backoff (nunca se pierde un mensaje por una caída).
+ *  - Un fallo PERMANENTE incrementa `intentos` (en la fila, creándola si todavía no existía). Con
  *    intentos < maxIntentos el lote SE DETIENE (el cursor queda en el último completo) y el ciclo cuenta como fallido.
  *  - Con intentos >= maxIntentos el mensaje pasa a `error` (terminal, con el texto del error, log ERROR) y se
  *    trata como procesado: `conocidos` lo filtra desde entonces y el resto del lote sigue.
@@ -76,7 +78,7 @@ const textoError = sanitizarError;
 
 export function crearPoller(o: OpcionesPoller) {
   const { gmail, repo, procesar, tenantId, intervaloMs, ahora, log } = o;
-  const maxIntentos = o.maxIntentos ?? 5;
+  const maxIntentos = o.maxIntentos ?? 10;
   const tamanoLote = o.tamanoLote ?? 50;
   const agenda = o.agenda ?? agendaReal;
   const azar = o.azar ?? Math.random;
@@ -107,7 +109,7 @@ export function crearPoller(o: OpcionesPoller) {
     const intentos = await repo.incrementarIntentos(fila.id, texto);
     if (intentos >= maxIntentos) {
       await repo.marcar(fila.id, { estado: "error", error: texto });
-      log.error({ gmailMessageId: id, intentos, err: texto }, "mensaje veneno: se marca 'error' y se saltea");
+      log.error({ gmailMessageId: id, intentos, err: texto, requiere_atencion: true }, "mensaje veneno: se marca 'error' y se saltea");
       return true;
     }
     log.warn({ gmailMessageId: id, intentos, maxIntentos, err: texto }, "falló el procesamiento; se reintenta en el próximo ciclo");
@@ -145,7 +147,20 @@ export function crearPoller(o: OpcionesPoller) {
           adelantar(msg.fechaInterna);
           procesados++;
         } catch (e) {
-          const veneno = await contarFallo(id, msg, textoError(e));
+          const texto = textoError(e);
+          const { clase, requiereAtencion } = detalleError(e);
+          if (clase === "transitorio") {
+            // Infraestructura (red, 5xx, cuota, credenciales): NO es culpa del mensaje. No cuenta intentos;
+            // se frena el lote y se reintenta (con backoff) mientras haga falta.
+            if (requiereAtencion) {
+              log.error({ gmailMessageId: id, err: texto, requiere_atencion: true }, "Gmail rechazó las credenciales/permisos (401/403): revisar la configuración");
+            } else {
+              log.warn({ gmailMessageId: id, err: texto }, "error transitorio de infraestructura; se reintenta sin contar intentos");
+            }
+            fallo = e;
+            break;
+          }
+          const veneno = await contarFallo(id, msg, texto);
           if (!veneno) {
             fallo = e;
             break;

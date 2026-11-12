@@ -35,3 +35,65 @@ export function sanitizarError(e: unknown, profundidad = 0): string {
   }
   return limpiar(e.message) || e.name || GENERICO;
 }
+
+/** Timeout propio (ciclo, request): es un problema de infraestructura, no del mensaje. */
+export class ErrorTimeout extends Error {
+  constructor(que: string) {
+    super(`timeout: ${que}`);
+    this.name = "ErrorTimeout";
+  }
+}
+
+export type ClaseError = "transitorio" | "permanente";
+
+const CODIGOS_RED = new Set([
+  "ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "EPIPE",
+  // postgres-js y SQLSTATE de caída/saturación del servidor
+  "CONNECTION_CLOSED", "CONNECTION_DESTROYED", "CONNECT_TIMEOUT", "57P01", "57P03", "53300", "08006", "08001",
+]);
+const RAZONES_CUOTA = new Set(["ratelimitexceeded", "userratelimitexceeded", "backenderror"]);
+
+type Pista = { codigos: string[]; status: number[]; razones: string[]; timeout: boolean };
+
+/** Junta pistas de la forma de error de gaxios/googleapis/node/postgres, siguiendo `cause`. */
+function pistas(e: unknown, p: Pista = { codigos: [], status: [], razones: [], timeout: false }, prof = 0): Pista {
+  if (typeof e !== "object" || e === null || prof > 4) return p;
+  const o = e as Record<string, any>;
+  if (e instanceof ErrorTimeout || o.name === "ErrorTimeout") p.timeout = true;
+  if (typeof o.message === "string" && /timeout of \d+ms exceeded|\btimed? ?out\b/i.test(o.message)) p.timeout = true;
+  if (typeof o.code === "string") {
+    p.codigos.push(o.code);
+    if (/^\d{3}$/.test(o.code)) p.status.push(Number(o.code));
+  }
+  if (typeof o.code === "number") p.status.push(o.code);
+  if (typeof o.status === "number") p.status.push(o.status);
+  if (typeof o.response?.status === "number") p.status.push(o.response.status);
+  const listas = [o.errors, o.response?.data?.error?.errors, o.response?.data?.errors];
+  for (const l of listas) {
+    if (Array.isArray(l)) for (const x of l) if (typeof x?.reason === "string") p.razones.push(x.reason.toLowerCase());
+  }
+  return pistas(o.cause, p, prof + 1);
+}
+
+export type DetalleError = { clase: ClaseError; requiereAtencion: boolean };
+
+/**
+ * Transitorio = no es culpa del mensaje (red, 5xx, 408, 429, cuota, timeouts, caída de DB) -> se reintenta siempre.
+ * 401/403 (sin razón de cuota) también es transitorio (problema de credenciales/config, reintentar cuando se arregle)
+ * pero `requiereAtencion` para loguearlo fuerte. Todo lo demás (bugs, 404, formas desconocidas) es permanente.
+ */
+export function detalleError(e: unknown): DetalleError {
+  const p = pistas(e);
+  if (p.razones.some((r) => RAZONES_CUOTA.has(r))) return { clase: "transitorio", requiereAtencion: false };
+  if (p.status.some((s) => s === 401 || s === 403)) return { clase: "transitorio", requiereAtencion: true };
+  if (
+    p.timeout ||
+    p.codigos.some((c) => CODIGOS_RED.has(c)) ||
+    p.status.some((s) => s === 408 || s === 429 || (s >= 500 && s <= 599))
+  ) {
+    return { clase: "transitorio", requiereAtencion: false };
+  }
+  return { clase: "permanente", requiereAtencion: false };
+}
+
+export const clasificarError = (e: unknown): ClaseError => detalleError(e).clase;
