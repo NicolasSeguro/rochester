@@ -8,6 +8,9 @@ const esquema = z.object({
   GMAIL_POLLING_ENABLED: z.enum(["true", "false"]).default("false"),
   POLL_INTERVAL_MS: z.coerce.number().int().min(10_000).default(60_000),
   BOUNCE_COOLDOWN_HOURS: z.coerce.number().positive().default(24),
+  /** Default "true": decide y registra pero NO envía rebotes. Solo "false" (exacto) activa el envío real. */
+  BOUNCE_DRY_RUN: z.enum(["true", "false"]).default("true"),
+  POLL_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(50),
 
   GMAIL_CLIENT_ID: z.string().min(1).optional(),
   GMAIL_CLIENT_SECRET: z.string().min(1).optional(),
@@ -22,6 +25,9 @@ export type Config = {
   tenantSlug: string;
   pollIntervalMs: number;
   bounceCooldownHours: number;
+  /** true = no se envía ningún rebote (solo se registra la decisión). */
+  bounceDryRun: boolean;
+  pollBatchSize: number;
   /** null cuando el polling está apagado: no se exigen credenciales. */
   gmail: null | {
     clientId: string;
@@ -68,6 +74,8 @@ export function cargarConfig(env: Record<string, string | undefined>): Config {
     tenantSlug: e.TENANT_SLUG,
     pollIntervalMs: e.POLL_INTERVAL_MS,
     bounceCooldownHours: e.BOUNCE_COOLDOWN_HOURS,
+    bounceDryRun: e.BOUNCE_DRY_RUN === "true",
+    pollBatchSize: e.POLL_BATCH_SIZE,
     gmail,
   };
 }

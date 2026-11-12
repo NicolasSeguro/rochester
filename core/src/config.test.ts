@@ -58,6 +58,26 @@ describe("cargarConfig", () => {
     expect(c.bounceCooldownHours).toBe(12);
   });
 
+  it("BOUNCE_DRY_RUN es true por defecto (seguro: no envía rebotes sin pedirlo)", () => {
+    expect(cargarConfig(base).bounceDryRun).toBe(true);
+    expect(cargarConfig({ ...base, BOUNCE_DRY_RUN: "true" }).bounceDryRun).toBe(true);
+  });
+
+  it("BOUNCE_DRY_RUN=false desactiva el dry-run; cualquier otro valor falla fuerte, no activa el envío real por accidente", () => {
+    expect(cargarConfig({ ...base, BOUNCE_DRY_RUN: "false" }).bounceDryRun).toBe(false);
+    for (const v of ["FALSE", "0", "no", ""]) {
+      expect(() => cargarConfig({ ...base, BOUNCE_DRY_RUN: v }), v).toThrow(/BOUNCE_DRY_RUN/);
+    }
+  });
+
+  it("POLL_BATCH_SIZE: default 50, entero entre 1 y 500", () => {
+    expect(cargarConfig(base).pollBatchSize).toBe(50);
+    expect(cargarConfig({ ...base, POLL_BATCH_SIZE: "200" }).pollBatchSize).toBe(200);
+    for (const v of ["0", "501", "1.5", "abc"]) {
+      expect(() => cargarConfig({ ...base, POLL_BATCH_SIZE: v }), v).toThrow(/POLL_BATCH_SIZE/);
+    }
+  });
+
   it("GMAIL_POLLING_ENABLED solo acepta 'true' o 'false': otro valor falla fuerte, no apaga en silencio", () => {
     expect(() => cargarConfig({ ...base, GMAIL_POLLING_ENABLED: "TRUE", ...gmail })).toThrow(
       /GMAIL_POLLING_ENABLED/,
