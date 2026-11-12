@@ -385,3 +385,30 @@ describe("componerRebote - detección de automáticos y alias propios", () => {
     expect(() => componerRebote({ ...base, casillaPropia: "rochester.facturas@gmail.com", from: "otra.persona@gmail.com" })).not.toThrow();
   });
 });
+
+describe("componerRebote - remitentes automáticos numerados y localizados", () => {
+  it("rechaza variantes con dígitos y en otros idiomas", () => {
+    for (const from of [
+      "noreply123@prov.com",
+      "no-reply2@prov.com",
+      "donotreply123@prov.com",
+      "do-not-reply9@prov.com",
+      "autoreply@prov.com",
+      "auto-reply@prov.com",
+      "auto_reply@prov.com",
+      "noresponder@prov.com",
+      "no-responder@prov.com",
+      "no.responder@prov.com",
+      "naoresponder@prov.com",
+      "nao-responder@prov.com",
+    ]) {
+      expect(() => componerRebote({ ...base, from }), from).toThrow(/autom/i);
+    }
+  });
+
+  it("sigue aceptando nombres que solo contienen la cadena sin separador", () => {
+    for (const from of ["bernoreply@prov.com", "bouncer@prov.com", "autoreplyer@prov.com", "ana.noresponderos@prov.com"]) {
+      expect(() => componerRebote({ ...base, from }), from).not.toThrow();
+    }
+  });
+});

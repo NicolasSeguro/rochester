@@ -30,7 +30,7 @@ const ASCII_IMPRIMIBLE = /^[\x21-\x7e]+$/;
 const ID_MENSAJE = /^<[\x21-\x3b\x3d\x3f-\x7e]+>$/; // ASCII imprimible sin espacios ni < >
 // Anclado en separadores: `no.reply`, `bounce+x` caen; `bernoreply` o `bouncer` no.
 const LOCAL_AUTOMATICO =
-  /(^|[._+-])(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer[-_.]?daemon|postmaster|bounces?|notifications?)([._+-]|$)/i;
+  /(^|[._+-])(no[-_.]?reply\d*|do[-_.]?not[-_.]?reply\d*|auto[-_.]?reply|n(?:o|ao)[-_.]?responder|mailer[-_.]?daemon|postmaster|bounces?|notifications?)([._+-]|$)/i;
 const MAX_LINEA = 78;
 const CONTROL = new RegExp("[\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]", "g");
 
