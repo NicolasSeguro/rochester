@@ -1,12 +1,20 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import { sql } from "drizzle-orm";
+import { cargarConfig } from "./config.js";
+import { crearDb } from "./db/index.js";
 import { healthRoutes } from "./routes/health.js";
+
+const config = cargarConfig(process.env);
+const { db, cerrar } = crearDb(config.databaseUrl);
 
 const app = Fastify({ logger: true });
 
 await app.register(cors);
-await app.register(healthRoutes);
+await app.register(healthRoutes, { ping: () => db.execute(sql`SELECT 1`) });
 
-const PORT = Number(process.env.PORT) || 3001;
+app.addHook("onClose", async () => {
+  await cerrar();
+});
 
-await app.listen({ port: PORT, host: "0.0.0.0" });
+await app.listen({ port: config.port, host: "0.0.0.0" });
