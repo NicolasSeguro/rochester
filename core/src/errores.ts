@@ -15,6 +15,48 @@ function esErrorDeConsulta(e: object): boolean {
   );
 }
 
+/** Clases de error del SDK de Anthropic (`_errorName`). Se detecta por forma, sin importar el SDK acá. */
+const NOMBRES_ANTHROPIC = new Set([
+  "AnthropicError", "APIError", "APIUserAbortError", "APIConnectionError", "APIConnectionTimeoutError",
+  "BadRequestError", "AuthenticationError", "PermissionDeniedError", "NotFoundError", "RequestTimeoutError",
+  "ConflictError", "PreconditionFailedError", "ContentTooLargeError", "UnprocessableEntityError", "RateLimitError",
+  "RequestHeaderFieldsTooLargeError", "ClientClosedRequestError", "InternalServerError", "NotImplementedError",
+  "ServiceUnavailableError", "GatewayTimeoutError", "OverloadedError",
+]);
+const TIPOS_ANTHROPIC = new Set([
+  "invalid_request_error", "authentication_error", "billing_error", "permission_error", "not_found_error",
+  "rate_limit_error", "timeout_error", "api_error", "overloaded_error", "conflict_error",
+]);
+
+/** Tipos de error de Anthropic presentes: `error.error.type` del cuerpo `{type:'error', error:{type}}` y `type` de APIError. */
+function tiposAnthropic(o: Record<string, any>): string[] {
+  const tipos: string[] = [];
+  const cuerpo = o.error;
+  if (cuerpo && typeof cuerpo === "object" && cuerpo.type === "error" && typeof cuerpo.error?.type === "string") tipos.push(cuerpo.error.type);
+  if (typeof o.type === "string" && TIPOS_ANTHROPIC.has(o.type)) tipos.push(o.type);
+  return tipos;
+}
+
+/**
+ * ¿Es un error del SDK de Anthropic? Por forma: clase conocida (con `status` numérico, o los prefijos "API" y "Anthropic"
+ * que también cubren los errores sin status: conexión, timeout) o cuerpo `{type:'error', error:{type}}`.
+ */
+function esErrorAnthropic(o: Record<string, any>): boolean {
+  const nombre = o.name;
+  if (typeof nombre === "string" && NOMBRES_ANTHROPIC.has(nombre) && (typeof o.status === "number" || /^(API|Anthropic)/.test(nombre))) return true;
+  return tiposAnthropic(o).length > 0;
+}
+
+/**
+ * El `message` de un APIError del SDK embebe el cuerpo de la respuesta, que puede repetir fragmentos del
+ * request (contenido del proveedor/PII). Solo salen clase y status.
+ */
+function textoAnthropic(o: Record<string, any>): string {
+  const nombre = typeof o.name === "string" && NOMBRES_ANTHROPIC.has(o.name) ? o.name : "AnthropicError";
+  const sufijo = typeof o.status === "number" && Number.isInteger(o.status) && o.status >= 100 && o.status <= 599 ? `[${o.status}]` : "";
+  return `${nombre}${sufijo}: error del proveedor`;
+}
+
 function limpiar(texto: string): string {
   const corte = texto.search(/\bparams:/i);
   const sinParams = corte >= 0 ? texto.slice(0, corte) : texto;
@@ -32,6 +74,7 @@ export function sanitizarError(e: unknown): string {
 function sanitizar(e: unknown, profundidad: number): string {
   if (typeof e === "string") return limpiar(e) || GENERICO;
   if (!(e instanceof Error)) return GENERICO;
+  if (esErrorAnthropic(e)) return textoAnthropic(e);
 
   if (esErrorDeConsulta(e)) {
     const causa = (e as { cause?: unknown }).cause;
@@ -80,11 +123,20 @@ const CODIGOS_PERMANENTES = new Set([
 const esCodigoTransitorio = (c: string) =>
   CODIGO_TRANSITORIO.test(c) || (FORMA_CONSTANTE.test(c) && !CODIGOS_PERMANENTES.has(c));
 
-type Pista = { codigos: string[]; status: number[]; razones: string[]; timeout: boolean; oauth: boolean; ilegible: boolean };
+type Pista = {
+  codigos: string[];
+  status: number[];
+  razones: string[];
+  timeout: boolean;
+  oauth: boolean;
+  ilegible: boolean;
+  /** Pistas de errores del SDK de Anthropic (sus status/tipos NO se mezclan con los de Gmail). */
+  anthropic: null | { status: number[]; tipos: string[] };
+};
 
 const RE_OAUTH = /\b(invalid_grant|unauthorized_client|invalid_client)\b/;
 const PROFUNDIDAD_MAX = 10;
-const vacia = (): Pista => ({ codigos: [], status: [], razones: [], timeout: false, oauth: false, ilegible: false });
+const vacia = (): Pista => ({ codigos: [], status: [], razones: [], timeout: false, oauth: false, ilegible: false, anthropic: null });
 
 /** "503" -> 503 (algunas capas serializan el status como string). */
 const aStatus = (v: unknown): number | null => (typeof v === "number" ? v : typeof v === "string" && /^\d{3}$/.test(v) ? Number(v) : null);
@@ -107,6 +159,15 @@ function visitar(e: unknown, p: Pista, vistos: WeakSet<object>, prof: number): v
   if (typeof e !== "object" || e === null || prof > PROFUNDIDAD_MAX || vistos.has(e)) return;
   vistos.add(e);
   const o = e as Record<string, any>;
+  if (esErrorAnthropic(o)) {
+    // Su message puede repetir el request (y no decide nada): no se lee. Solo status y tipo estructurados.
+    const a = (p.anthropic ??= { status: [], tipos: [] });
+    const s = aStatus(o.status);
+    if (s !== null) a.status.push(s);
+    a.tipos.push(...tiposAnthropic(o));
+    visitar(o.cause, p, vistos, prof + 1);
+    return;
+  }
   if (e instanceof ErrorTimeout || ["ErrorTimeout", "AbortError", "TimeoutError"].includes(o.name)) p.timeout = true;
   // Un error de consulta embebe params (remitente/asunto = texto controlado por el atacante): su `message` NO se lee.
   const esConsulta = "query" in o || "params" in o || (typeof o.message === "string" && o.message.startsWith("Failed query"));
@@ -136,7 +197,12 @@ function visitar(e: unknown, p: Pista, vistos: WeakSet<object>, prof: number): v
   visitar(o.cause, p, vistos, prof + 1);
 }
 
-export type MotivoAtencion = "gmail_auth_invalida" | "db_config_invalida" | "tls_invalido";
+export type MotivoAtencion =
+  | "gmail_auth_invalida"
+  | "db_config_invalida"
+  | "tls_invalido"
+  | "anthropic_auth_invalida"
+  | "anthropic_cuenta_invalida";
 export type DetalleError = { clase: ClaseError; requiereAtencion: boolean; motivo?: MotivoAtencion };
 
 /**
@@ -147,6 +213,7 @@ export type DetalleError = { clase: ClaseError; requiereAtencion: boolean; motiv
 export function detalleError(e: unknown): DetalleError {
   const p = pistas(e);
   if (p.ilegible) return { clase: "permanente", requiereAtencion: false };
+  if (p.anthropic) return detalleAnthropic(p.anthropic);
   // Refresh token revocado/vencido (modo "Testing" de OAuth: 7 días) o cliente mal configurado: no es culpa del mensaje.
   if (p.oauth) return { clase: "transitorio", requiereAtencion: true, motivo: "gmail_auth_invalida" };
   if (p.razones.some((r) => RAZONES_CUOTA.has(r))) return { clase: "transitorio", requiereAtencion: false };
@@ -164,7 +231,36 @@ export function detalleError(e: unknown): DetalleError {
   return { clase: "permanente", requiereAtencion: false };
 }
 
-export const clasificarError = (e: unknown): ClaseError => detalleError(e).clase;
+const TIPOS_ANTHROPIC_TRANSITORIOS = new Set(["rate_limit_error", "overloaded_error", "api_error", "timeout_error"]);
+
+/**
+ * Anthropic, por status y por tipo del cuerpo (el tipo cubre errores sin status):
+ *  - 401/403 (authentication_error/permission_error): clave inválida o sin permiso -> transitorio + atención
+ *    `anthropic_auth_invalida` (NUNCA `gmail_auth_invalida`).
+ *  - 402 / billing_error: cuenta sin crédito -> transitorio + atención `anthropic_cuenta_invalida` (no es culpa del documento).
+ *  - 408, 429, 499, >=500 (incluye 529 overloaded), api_error/timeout_error, y errores de conexión/timeout del SDK
+ *    (sin status ni tipo): transitorio.
+ *  - Resto (400, 404, 413, 422, invalid_request_error...): PERMANENTE, el documento es el problema (PDF corrupto o con
+ *    contraseña, demasiadas páginas, request demasiado grande); cuenta intentos y termina como veneno.
+ */
+function detalleAnthropic(a: { status: number[]; tipos: string[] }): DetalleError {
+  if (a.tipos.some((t) => t === "authentication_error" || t === "permission_error") || a.status.some((s) => s === 401 || s === 403)) {
+    return { clase: "transitorio", requiereAtencion: true, motivo: "anthropic_auth_invalida" };
+  }
+  if (a.tipos.includes("billing_error") || a.status.includes(402)) {
+    return { clase: "transitorio", requiereAtencion: true, motivo: "anthropic_cuenta_invalida" };
+  }
+  if (
+    a.status.some((s) => s === 408 || s === 429 || s === 499 || s >= 500) ||
+    a.tipos.some((t) => TIPOS_ANTHROPIC_TRANSITORIOS.has(t)) ||
+    (a.status.length === 0 && a.tipos.length === 0)
+  ) {
+    return { clase: "transitorio", requiereAtencion: false };
+  }
+  return { clase: "permanente", requiereAtencion: false };
+}
+
+export const clasificarError =(e: unknown): ClaseError => detalleError(e).clase;
 
 const RECHAZOS_DEFINITIVOS = new Set([400, 401, 403, 404, 429]);
 

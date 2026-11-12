@@ -78,6 +78,75 @@ describe("cargarConfig", () => {
     }
   });
 
+  describe("extracción con IA", () => {
+    const on = { ...base, EXTRACCION_ENABLED: "true", ANTHROPIC_API_KEY: "sk-ant-secreta" };
+
+    it("apagada por defecto: extraccion es null y no exige API key", () => {
+      expect(cargarConfig(base).extraccion).toBeNull();
+      expect(cargarConfig({ ...base, EXTRACCION_ENABLED: "false" }).extraccion).toBeNull();
+    });
+
+    it("apagada con ANTHROPIC_API_KEY vacía (línea en blanco del .env) no falla", () => {
+      expect(cargarConfig({ ...base, ANTHROPIC_API_KEY: "" }).extraccion).toBeNull();
+    });
+
+    it("apagada ignora una API key presente (no se expone)", () => {
+      expect(cargarConfig({ ...base, ANTHROPIC_API_KEY: "sk-ant-secreta" }).extraccion).toBeNull();
+    });
+
+    it("encendida con key: defaults de modelo y límites", () => {
+      expect(cargarConfig(on).extraccion).toEqual({
+        apiKey: "sk-ant-secreta",
+        modelo: "claude-sonnet-5-5",
+        maxAdjuntos: 10,
+        maxBytes: 10_485_760,
+      });
+    });
+
+    it("encendida sin key (o vacía) falla con un mensaje claro que no contiene secretos", () => {
+      expect(() => cargarConfig({ ...base, EXTRACCION_ENABLED: "true" })).toThrow(
+        /con EXTRACCION_ENABLED=true falta: ANTHROPIC_API_KEY/,
+      );
+      expect(() => cargarConfig({ ...base, EXTRACCION_ENABLED: "true", ANTHROPIC_API_KEY: "" })).toThrow(/ANTHROPIC_API_KEY/);
+    });
+
+    it("EXTRACCION_ENABLED solo acepta el literal true o false", () => {
+      for (const v of ["TRUE", "1", "yes", ""]) {
+        expect(() => cargarConfig({ ...base, EXTRACCION_ENABLED: v }), v).toThrow(/EXTRACCION_ENABLED/);
+      }
+    });
+
+    it("el modelo y los límites son configurables", () => {
+      const c = cargarConfig({ ...on, ANTHROPIC_MODEL: "otro-modelo", EXTRACCION_MAX_ADJUNTOS: "3", EXTRACCION_MAX_BYTES: "20000" });
+      expect(c.extraccion).toMatchObject({ modelo: "otro-modelo", maxAdjuntos: 3, maxBytes: 20_000 });
+    });
+
+    it("EXTRACCION_MAX_ADJUNTOS: entero 1..20", () => {
+      expect(cargarConfig({ ...on, EXTRACCION_MAX_ADJUNTOS: "1" }).extraccion?.maxAdjuntos).toBe(1);
+      expect(cargarConfig({ ...on, EXTRACCION_MAX_ADJUNTOS: "20" }).extraccion?.maxAdjuntos).toBe(20);
+      for (const v of ["0", "21", "1.5", "abc"]) {
+        expect(() => cargarConfig({ ...on, EXTRACCION_MAX_ADJUNTOS: v }), v).toThrow(/EXTRACCION_MAX_ADJUNTOS/);
+      }
+    });
+
+    it("EXTRACCION_MAX_BYTES: entero 10240..33554432", () => {
+      expect(cargarConfig({ ...on, EXTRACCION_MAX_BYTES: "10240" }).extraccion?.maxBytes).toBe(10_240);
+      expect(cargarConfig({ ...on, EXTRACCION_MAX_BYTES: "33554432" }).extraccion?.maxBytes).toBe(33_554_432);
+      for (const v of ["10239", "33554433", "1.5", "abc"]) {
+        expect(() => cargarConfig({ ...on, EXTRACCION_MAX_BYTES: v }), v).toThrow(/EXTRACCION_MAX_BYTES/);
+      }
+    });
+
+    it("la API key nunca aparece en un mensaje de error de configuración", () => {
+      expect(() => cargarConfig({ ...on, EXTRACCION_MAX_BYTES: "1" })).toThrow(/EXTRACCION_MAX_BYTES/);
+      try {
+        cargarConfig({ ...on, EXTRACCION_MAX_BYTES: "1" });
+      } catch (e) {
+        expect(String(e)).not.toContain("sk-ant-secreta");
+      }
+    });
+  });
+
   it("GMAIL_POLLING_ENABLED solo acepta 'true' o 'false': otro valor falla fuerte, no apaga en silencio", () => {
     expect(() => cargarConfig({ ...base, GMAIL_POLLING_ENABLED: "TRUE", ...gmail })).toThrow(
       /GMAIL_POLLING_ENABLED/,

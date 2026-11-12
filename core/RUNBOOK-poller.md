@@ -114,6 +114,11 @@ Todo se corre desde `core/`. Los comandos y las variables de este documento est�
 | `POLL_BATCH_SIZE` | No | `50` | Mensajes por ciclo (1 a 500). |
 | `BOUNCE_COOLDOWN_HOURS` | No | `24` | Horas mínimas entre dos rebotes al mismo remitente (número > 0). |
 | `BOUNCE_DRY_RUN` | No | `true` | `true` decide y registra pero NO envía. Solo `false` (exacto) envía de verdad. Igual que `GMAIL_POLLING_ENABLED`, solo acepta `true` o `false`: otro valor hace fallar el arranque. |
+| `EXTRACCION_ENABLED` | No | `false` | `true` activa la extracción con IA de los adjuntos. Con `false` no se llama a Anthropic y no hace falta clave, así que la demo con Gmail anda sin ella. Solo acepta `true` o `false`. Todavía no está conectada al poller: hoy solo se valida la configuración. |
+| `ANTHROPIC_API_KEY` | Solo si `EXTRACCION_ENABLED=true` | n/a | Clave de la API de Anthropic. Es un secreto: va solo en el entorno, nunca se loguea. Vacía equivale a no definida. |
+| `ANTHROPIC_MODEL` | No | `claude-sonnet-5-5` | Modelo que extrae los datos de las facturas. |
+| `EXTRACCION_MAX_ADJUNTOS` | No | `10` | Máximo de adjuntos que se extraen por mail (1 a 20). Los que sobran se registran como omitidos, no se descartan en silencio. |
+| `EXTRACCION_MAX_BYTES` | No | `10485760` | Tamaño máximo por adjunto, en bytes (10240 a 33554432). Uno más grande se omite. |
 
 `core/.env.example` hoy solo trae `DATABASE_URL` y `PORT`. Agregá estas líneas a `core/.env.example` (y a tu `.env`):
 
@@ -134,6 +139,13 @@ POLL_BATCH_SIZE=50
 BOUNCE_COOLDOWN_HOURS=24
 # true = no envía rebotes (solo registra). Poner false únicamente con cuentas controladas.
 BOUNCE_DRY_RUN=true
+
+# Extracción con IA (apagada por defecto: no hace falta clave para la demo)
+EXTRACCION_ENABLED=false
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=claude-sonnet-5-5
+EXTRACCION_MAX_ADJUNTOS=10
+EXTRACCION_MAX_BYTES=10485760
 ```
 
 ## 5. Test local paso a paso (tres cuentas)
@@ -215,6 +227,8 @@ select fuente, ultimo_poll_ok_en, actualizado_en from sync_state;
 
 **Logs a buscar** (JSON de Fastify/pino; filtrá por `requiere_atencion`):
 - `requiere_atencion: true` + `evento: "gmail_auth_invalida"` (msg igual): credenciales vencidas o revocadas, o 401/403 de Gmail (sección 3). Se loguea en cada ciclo fallido y por mensaje; nada se pierde mientras tanto.
+- `requiere_atencion: true` + `evento: "anthropic_auth_invalida"`: Anthropic respondió 401/403 (clave inválida, revocada o sin permiso). Es distinto de `gmail_auth_invalida`. Es transitorio: no cuenta intentos y se reintenta hasta que corrijas `ANTHROPIC_API_KEY`.
+- `requiere_atencion: true` + `evento: "anthropic_cuenta_invalida"`: Anthropic informó un problema de facturación (402 / `billing_error`, por ejemplo sin crédito). También transitorio: cargá crédito y se reintenta solo.
 - `requiere_atencion: true` + `evento: "db_config_invalida"`: Postgres devolvió un error de schema/permisos/auth/config (SQLSTATE 28, 3D, 3F, 42, 0A, 55, 58, XX, F0: por ejemplo tabla inexistente porque falta migrar). Es transitorio: no cuenta intentos y se reintenta hasta que se arregle.
 - `requiere_atencion: true` + `evento: "tls_invalido"`: error de certificado/TLS (`CERT_*`, `SELF_SIGNED_CERT_IN_CHAIN`, `ERR_TLS_*`, `ERR_SSL_*`...). Transitorio con aviso fuerte (proxy corporativo, reloj o CA del contenedor).
 - `requiere_atencion: true`, `evento: "envio_ambiguo_reiterado"`: 5 o más rebotes con envío ambiguo en 15 min (se avisa una vez cada 15 min).

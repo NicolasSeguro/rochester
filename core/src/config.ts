@@ -17,6 +17,14 @@ const esquema = z.object({
   GMAIL_REFRESH_TOKEN: z.string().min(1).optional(),
   GMAIL_USER: z.string().email().optional(),
   GMAIL_AUTHSERV_ID: z.string().min(1).default("mx.google.com"),
+
+  /** Default "false": el mail aceptado no se extrae y la demo corre sin clave de Anthropic. */
+  EXTRACCION_ENABLED: z.enum(["true", "false"]).default("false"),
+  /** Vacía equivale a ausente (así puede quedar `ANTHROPIC_API_KEY=` en el .env con la extracción apagada). */
+  ANTHROPIC_API_KEY: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
+  ANTHROPIC_MODEL: z.string().min(1).default("claude-sonnet-5-5"),
+  EXTRACCION_MAX_ADJUNTOS: z.coerce.number().int().min(1).max(20).default(10),
+  EXTRACCION_MAX_BYTES: z.coerce.number().int().min(10_240).max(33_554_432).default(10_485_760),
 });
 
 export type Config = {
@@ -35,6 +43,13 @@ export type Config = {
     refreshToken: string;
     user: string;
     authservId: string;
+  };
+  /** null cuando la extracción está apagada: no se exige API key. `apiKey` es secreta: nunca se loguea. */
+  extraccion: null | {
+    apiKey: string;
+    modelo: string;
+    maxAdjuntos: number;
+    maxBytes: number;
   };
 };
 
@@ -68,6 +83,19 @@ export function cargarConfig(env: Record<string, string | undefined>): Config {
     };
   }
 
+  let extraccion: Config["extraccion"] = null;
+  if (e.EXTRACCION_ENABLED === "true") {
+    if (!e.ANTHROPIC_API_KEY) {
+      throw new Error("Configuración inválida -> con EXTRACCION_ENABLED=true falta: ANTHROPIC_API_KEY");
+    }
+    extraccion = {
+      apiKey: e.ANTHROPIC_API_KEY,
+      modelo: e.ANTHROPIC_MODEL,
+      maxAdjuntos: e.EXTRACCION_MAX_ADJUNTOS,
+      maxBytes: e.EXTRACCION_MAX_BYTES,
+    };
+  }
+
   return {
     databaseUrl: e.DATABASE_URL,
     port: e.PORT,
@@ -77,5 +105,6 @@ export function cargarConfig(env: Record<string, string | undefined>): Config {
     bounceDryRun: e.BOUNCE_DRY_RUN === "true",
     pollBatchSize: e.POLL_BATCH_SIZE,
     gmail,
+    extraccion,
   };
 }

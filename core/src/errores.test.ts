@@ -1,3 +1,4 @@
+import { APIConnectionError, APIConnectionTimeoutError, APIError } from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 import { clasificarError, detalleError, ErrorTimeout, esFalloPreRed, esHttp404, esRechazoExplicitoHttp, sanitizarError, sinSenales } from "./errores.js";
 import { FalsoDrizzleQueryError } from "./errores-falsos.js";
@@ -301,5 +302,119 @@ describe("formas adicionales de error", () => {
     a.cause = b;
     b.cause = a;
     expect(clasificarError(a)).toBe("permanente");
+  });
+});
+
+describe("errores de Anthropic (NO se confunden con Gmail)", () => {
+  const cuerpo = (type: string, message = "mensaje del proveedor") => ({ type: "error", error: { type, message } });
+  /** Instancias REALES del SDK: mismas clases, status, headers y cuerpo que produce el cliente. */
+  const real = (status: number, type: string, message?: string) => APIError.generate(status, cuerpo(type, message), undefined, new Headers());
+  /** Forma estructural sin status (p. ej. error serializado o re-lanzado por una capa intermedia). */
+  const sinStatus = (type: string) => Object.assign(new Error("x"), { error: cuerpo(type) });
+
+  const authAnthropic: [string, unknown][] = [
+    ["401 AuthenticationError real", real(401, "authentication_error")],
+    ["403 PermissionDeniedError real", real(403, "permission_error")],
+    ["authentication_error sin status", sinStatus("authentication_error")],
+    ["permission_error sin status", sinStatus("permission_error")],
+    ["envuelto en la cadena cause", Object.assign(new Error("fallo al extraer"), { cause: real(401, "authentication_error") })],
+    ["401 cuyo mensaje dice invalid_grant (no es OAuth de Gmail)", real(401, "authentication_error", "invalid_grant invalid x-api-key")],
+  ];
+  it.each(authAnthropic)("transitorio + atención + anthropic_auth_invalida: %s", (_n, e) => {
+    expect(detalleError(e)).toEqual({ clase: "transitorio", requiereAtencion: true, motivo: "anthropic_auth_invalida" });
+  });
+
+  const cuenta: [string, unknown][] = [
+    ["402 real", real(402, "billing_error")],
+    ["billing_error sin status", sinStatus("billing_error")],
+  ];
+  it.each(cuenta)("transitorio + atención + anthropic_cuenta_invalida: %s", (_n, e) => {
+    expect(detalleError(e)).toEqual({ clase: "transitorio", requiereAtencion: true, motivo: "anthropic_cuenta_invalida" });
+  });
+
+  const transitorios: [string, unknown][] = [
+    ["429 RateLimitError", real(429, "rate_limit_error")],
+    ["500 InternalServerError", real(500, "api_error")],
+    ["502", real(502, "api_error")],
+    ["503 ServiceUnavailableError", real(503, "api_error")],
+    ["504 GatewayTimeoutError", real(504, "timeout_error")],
+    ["529 OverloadedError", real(529, "overloaded_error")],
+    ["408 RequestTimeoutError", real(408, "timeout_error")],
+    ["499 ClientClosedRequestError", real(499, "api_error")],
+    ["APIConnectionError", new APIConnectionError({ cause: new Error("fetch failed") })],
+    ["APIConnectionTimeoutError", new APIConnectionTimeoutError()],
+    ["overloaded_error sin status", sinStatus("overloaded_error")],
+    ["rate_limit_error sin status", sinStatus("rate_limit_error")],
+    ["api_error sin status", sinStatus("api_error")],
+    ["529 con mensaje que dice 'invalid request'", real(529, "overloaded_error", "invalid request, overloaded")],
+  ];
+  it.each(transitorios)("transitorio sin atención: %s", (_n, e) => {
+    expect(detalleError(e)).toEqual({ clase: "transitorio", requiereAtencion: false });
+  });
+
+  const permanentes: [string, unknown][] = [
+    ["400 PDF corrupto o con contraseña", real(400, "invalid_request_error", "The PDF specified was not valid")],
+    ["400 demasiadas páginas", real(400, "invalid_request_error", "document exceeds 100 pages")],
+    ["404 NotFoundError", real(404, "not_found_error")],
+    ["413 request demasiado grande", real(413, "invalid_request_error", "Request exceeds the maximum allowed size")],
+    ["422", real(422, "invalid_request_error")],
+    ["invalid_request_error sin status", sinStatus("invalid_request_error")],
+    ["400 cuyo mensaje dice timeout/403/invalid_grant (el texto no decide)", real(400, "invalid_request_error", "request timed out 403 invalid_grant timeout of 5ms exceeded")],
+  ];
+  it.each(permanentes)("permanente (el documento es el problema): %s", (_n, e) => {
+    expect(detalleError(e)).toEqual({ clase: "permanente", requiereAtencion: false });
+  });
+
+  it("un 401/403 de GMAIL sigue siendo gmail_auth_invalida (no se mezcla)", () => {
+    expect(detalleError(gaxios(401))).toMatchObject({ motivo: "gmail_auth_invalida" });
+    expect(detalleError(gaxios(403))).toMatchObject({ motivo: "gmail_auth_invalida" });
+  });
+
+  it("un error de gaxios con name 'AuthenticationError' pero sin forma de Anthropic no se toma como tal si no tiene status ni cuerpo", () => {
+    expect(clasificarError(Object.assign(new Error("x"), { name: "AuthenticationError" }))).toBe("permanente");
+  });
+});
+
+describe("sanitizarError con errores de Anthropic (el mensaje puede repetir fragmentos del request)", () => {
+  const eco = "factura de ana@secreto.com CUIT 30-71234567-1 asunto: Re: pagos";
+  const body = (type: string) => ({ type: "error", error: { type, message: eco } });
+
+  it("APIError real: solo nombre de clase + status, sin texto del mensaje", () => {
+    const e = APIError.generate(400, body("invalid_request_error"), undefined, new Headers());
+    expect(e.message).toContain("ana@secreto.com"); // el SDK SÍ lo arrastra
+    const s = sanitizarError(e);
+    expect(s).toBe("BadRequestError[400]: error del proveedor");
+    expect(s).not.toMatch(/ana@|CUIT|asunto|factura/);
+  });
+
+  it.each([
+    [401, "authentication_error", "AuthenticationError[401]"],
+    [429, "rate_limit_error", "RateLimitError[429]"],
+    [529, "overloaded_error", "OverloadedError[529]"],
+    [500, "api_error", "InternalServerError[500]"],
+  ])("status %i => %s", (status, type, esperado) => {
+    expect(sanitizarError(APIError.generate(status, body(type), undefined, new Headers()))).toBe(`${esperado}: error del proveedor`);
+  });
+
+  it("error de conexión: sin status", () => {
+    const e = new APIConnectionError({ message: eco, cause: new Error(eco) });
+    expect(sanitizarError(e)).toBe("APIConnectionError: error del proveedor");
+  });
+
+  it("detecta por la forma del cuerpo aunque falte el status, y descarta un name hostil", () => {
+    const e = Object.assign(new Error(eco), { name: "ana@secreto.com", error: body("authentication_error") });
+    const s = sanitizarError(e);
+    expect(s).toBe("AnthropicError: error del proveedor");
+    expect(s).not.toMatch(/ana@|CUIT/);
+  });
+
+  it("dentro de una cadena cause no se filtra el texto", () => {
+    const e = Object.assign(new Error("fallo de extracción"), { cause: APIError.generate(400, body("invalid_request_error"), undefined, new Headers()) });
+    expect(sanitizarError(e)).toBe("fallo de extracción");
+    expect(sanitizarError(e)).not.toMatch(/ana@/);
+  });
+
+  it("los errores que no son de Anthropic no cambian", () => {
+    expect(sanitizarError(new Error("gmail caído"))).toBe("gmail caído");
   });
 });
