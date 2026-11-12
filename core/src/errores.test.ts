@@ -166,3 +166,30 @@ describe("clasificación ampliada (invertida: casi todo con señal de red/db/htt
     expect(clasificarError(new Error("timeout of 30000ms exceeded"))).toBe("transitorio");
   });
 });
+
+describe("sanitizarError conserva el diagnóstico de postgres sin PII", () => {
+  const pgConPII = () =>
+    Object.assign(new Error('duplicate key value violates unique constraint "x"\nKey (remitente)=(victima@ejemplo.com) already exists.'), {
+      name: "PostgresError",
+      code: "23505",
+      detail: "Key (remitente)=(victima@ejemplo.com) already exists.",
+      query: "insert into mensajes_entrantes (remitente) values ($1)",
+      parameters: ["victima@ejemplo.com"],
+    });
+
+  it("agrega el SQLSTATE y nada más", () => {
+    expect(sanitizarError(pgConPII())).toBe("PostgresError[23505]: consulta fallida");
+  });
+
+  it("también cuando viene envuelto en un DrizzleQueryError", () => {
+    const e = new FalsoDrizzleQueryError("insert ...", ["victima@ejemplo.com"], pgConPII());
+    const s = sanitizarError(e);
+    expect(s).toBe("PostgresError[23505]: consulta fallida");
+    expect(s).not.toMatch(/victima|Key|detail|insert/);
+  });
+
+  it("sin code queda como antes; un code raro (no alfanumérico) se descarta", () => {
+    expect(sanitizarError(Object.assign(new Error("x"), { name: "PostgresError", query: "q" }))).toBe("PostgresError: consulta fallida");
+    expect(sanitizarError(Object.assign(new Error("x"), { name: "PostgresError", query: "q", code: "a@b.com" }))).toBe("PostgresError: consulta fallida");
+  });
+});

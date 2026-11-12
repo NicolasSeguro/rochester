@@ -31,7 +31,10 @@ export function sanitizarError(e: unknown, profundidad = 0): string {
       const s = sanitizarError(causa, profundidad + 1);
       if (s !== GENERICO) return s;
     }
-    return `${e.name || "Error"}: consulta fallida`;
+    // Diagnóstico seguro: nombre de clase + SQLSTATE/código. NUNCA `detail`, `message` ni params (llevan PII).
+    const codigo = (e as { code?: unknown }).code;
+    const sufijo = typeof codigo === "string" && /^[A-Z0-9_]{3,30}$/.test(codigo) ? `[${codigo}]` : "";
+    return `${e.name || "Error"}${sufijo}: consulta fallida`;
   }
   return limpiar(e.message) || e.name || GENERICO;
 }
