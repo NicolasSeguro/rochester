@@ -126,3 +126,22 @@ export function esRechazoExplicitoHttp(e: unknown): boolean {
   const p = pistas(e);
   return !p.timeout && p.status.some((s) => RECHAZOS_DEFINITIVOS.has(s));
 }
+
+const PRE_RED = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH"]);
+
+/** Falló la fase de conexión (DNS / connect): el request nunca llegó a Gmail, el mensaje NO salió. */
+export function esFalloPreRed(e: unknown): boolean {
+  const p = pistas(e);
+  return p.status.length === 0 && p.codigos.some((c) => PRE_RED.has(c));
+}
+
+/** ¿Gmail respondió 404 (recurso inexistente)? */
+export function esHttp404(e: unknown): boolean {
+  return pistas(e).status.includes(404);
+}
+
+/** Error sin ninguna señal de red/db/http/oauth: típicamente un bug de programación. */
+export function sinSenales(e: unknown): boolean {
+  const p = pistas(e);
+  return p.codigos.length === 0 && p.status.length === 0 && p.razones.length === 0 && !p.timeout && !p.oauth;
+}

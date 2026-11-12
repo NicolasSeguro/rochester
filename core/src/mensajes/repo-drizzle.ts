@@ -61,6 +61,8 @@ export function crearMensajesRepoDrizzle(db: Ejecutor): MensajesRepo {
     },
 
     async registrarSiNuevo(m) {
+      // NOTA: gmail_message_id es único GLOBAL (no por tenant), decisión previa del esquema: con varias casillas
+      // por instalación habría que hacerlo único por (tenant_id, gmail_message_id). Hoy el conflicto cruzado lanza.
       // Upsert que rellena huecos; si el conflicto es con otro tenant el WHERE no actualiza y no vuelve fila.
       const [fila] = await filas(db, sqlRegistrarSiNuevo(m));
       if (!fila) throw errorOtroTenant(m.gmailMessageId);

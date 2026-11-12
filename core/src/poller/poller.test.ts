@@ -21,6 +21,7 @@ function crearBuzon() {
   const rompeGetUnaVez = new Set<string>();
   const enviados: string[] = [];
   const falla = { get: null as Error | null };
+  const errorPorId = new Map<string, Error>();
   let listCalls = 0;
   const client: GmailClientMinimo = {
     users: {
@@ -44,6 +45,7 @@ function crearBuzon() {
         },
         async get(p) {
           if (falla.get) throw falla.get;
+          if (errorPorId.has(p.id)) throw errorPorId.get(p.id)!;
           if (rompeGetUnaVez.delete(p.id)) throw new Error(`fetch roto una vez ${p.id}`);
           if (rompeGet.has(p.id)) throw new Error(`fetch roto ${p.id}`);
           const m = mensajes.find((x) => x.id === p.id)!;
@@ -74,6 +76,7 @@ function crearBuzon() {
     rompeGet,
     rompeGetUnaVez,
     falla,
+    errorPorId,
     enviados,
     listCalls: () => listCalls,
     agregar: (id: string, ms: number, from = "ana@prov.com") => mensajes.push({ id, ms, from }),
@@ -82,9 +85,11 @@ function crearBuzon() {
 
 function crearLog() {
   const errores: object[] = [];
+  const advertencias: object[] = [];
   return {
     errores,
-    log: { info: () => {}, warn: () => {}, error: (o: object, msg?: string) => errores.push({ ...o, msg }) },
+    advertencias,
+    log: { info: () => {}, warn: (o: object, msg?: string) => advertencias.push({ ...o, msg }), error: (o: object, msg?: string) => errores.push({ ...o, msg }) },
   };
 }
 
@@ -99,7 +104,7 @@ function montar(opciones: Opciones = {}) {
     tenants: { rochester: TENANT },
     maestro: { [TENANT]: [{ email: "ana@prov.com", activo: true }] },
   });
-  const { log, errores } = crearLog();
+  const { log, errores, advertencias } = crearLog();
   const llamadas = new Map<string, number>();
   const completados = new Map<string, number>();
   let totalLlamadas = 0;
@@ -152,6 +157,7 @@ function montar(opciones: Opciones = {}) {
     repo,
     buzon,
     errores,
+    advertencias,
     llamadas,
     completados,
     siempreFalla,
@@ -393,6 +399,37 @@ describe("poller: errores transitorios vs permanentes", () => {
     expect(e.repo.fila("m2")).toMatchObject({ estado: "error", intentos: 10 });
     expect(e.repo.fila("m3")!.estado).toBe("aceptado");
     expect(e.errores.some((o) => (o as { requiere_atencion?: boolean }).requiere_atencion === true)).toBe(true);
+  });
+});
+
+describe("poller: mensaje borrado entre listar y obtener (404)", () => {
+  const http404 = () => Object.assign(new Error("Requested entity was not found."), { code: "404", response: { status: 404 } });
+
+  it("obtener 404: se saltea de inmediato como ignorado/mensaje_no_disponible, sin bloquear la cola ni contar intentos", async () => {
+    const e = montar();
+    await e.poller.cicloUnico();
+    for (let i = 1; i <= 4; i++) e.buzon.agregar(`m${i}`, T0 + i * SEG);
+    e.avanzar(100 * SEG);
+    e.buzon.errorPorId.set("m2", http404());
+    const r = await e.poller.cicloUnico();
+    expect(r.ok).toBe(true);
+    expect(e.repo.fila("m2")).toMatchObject({ estado: "ignorado", motivoIgnorado: "mensaje_no_disponible", intentos: 0 });
+    for (const id of ["m1", "m3", "m4"]) expect(e.repo.fila(id)!.estado, id).toBe("aceptado");
+    expect(e.advertencias.length).toBeGreaterThan(0);
+    expect(await cursor(e)).toEqual(new Date(T0 + 100 * SEG));
+    await e.poller.cicloUnico();
+    expect(e.repo.fila("m2")!.estado).toBe("ignorado"); // terminal: no se relista
+  });
+
+  it("un 404 que viene de procesar (no de obtener) NO se saltea: sigue siendo permanente y cuenta intentos", async () => {
+    const e = montar({ maxIntentos: 3 });
+    await e.poller.cicloUnico();
+    e.buzon.agregar("m1", T0 + SEG);
+    e.avanzar(100 * SEG);
+    const gmail = crearGmailPort(e.buzon.client, () => new Date(e.reloj()));
+    const p = crearPoller({ gmail, repo: e.repo, tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(e.reloj()), log: { info() {}, warn() {}, error() {} }, maxIntentos: 3, procesar: async () => { throw http404(); } });
+    expect((await p.cicloUnico()).ok).toBe(false);
+    expect(e.repo.fila("m1")).toMatchObject({ estado: "pendiente", intentos: 1 });
   });
 });
 

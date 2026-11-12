@@ -279,7 +279,6 @@ describe("procesarMensaje: fallos de envío ambiguos", () => {
     ["timeout", Object.assign(new Error("timeout of 30000ms exceeded"), { code: "TimeoutError" })],
     ["reset de red", Object.assign(new Error("socket hang up"), { code: "ECONNRESET" })],
     ["5xx", rechazo(503)],
-    ["desconocido (p. ej. Gmail aceptó pero no devolvió id)", new Error("Gmail no devolvió id al enviar el mensaje")],
   ];
   it.each(ambiguos)("%s: se CONSERVA rebotado + reboteEnviadoEn, se loguea envio_ambiguo y NO se reintenta", async (_n, err) => {
     const e = montar({ falloEnvio: err });
@@ -291,6 +290,27 @@ describe("procesarMensaje: fallos de envío ambiguos", () => {
     expect(await correr(e, msg("m1", "eve@otro.com"))).toEqual({ accion: "ya_procesado" });
     expect(e.eventos.filter((x) => x === "enviar")).toHaveLength(1);
   });
+
+  it.each([
+    ["TypeError (bug de programación)", new TypeError("x is not a function")],
+    ["Gmail aceptó pero no devolvió id", new Error("Gmail no devolvió id al enviar el mensaje")],
+  ])("sin ninguna señal (%s): ambiguo pero se loguea a nivel ERROR con requiere_atencion", async (_n, err) => {
+    const e = montar({ falloEnvio: err });
+    const r = await correr(e, msg("m1", "eve@otro.com"));
+    expect(r.accion).toBe("rebotado");
+    expect(e.repo.fila("m1")).toMatchObject({ estado: "rebotado", reboteEnviadoEn: AHORA });
+    expect(e.logs.some((l) => l.nivel === "error" && l.obj.requiere_atencion === true && l.obj.envio_ambiguo === true)).toBe(true);
+  });
+
+  it.each(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH"])(
+    "fallo de la fase de conexión (%s): provablemente NO salió -> revierte a pendiente y relanza",
+    async (code) => {
+      const e = montar({ falloEnvio: Object.assign(new Error(code), { code }) });
+      await expect(correr(e, msg("m1", "eve@otro.com"))).rejects.toThrow(code);
+      expect(e.repo.fila("m1")).toMatchObject({ estado: "pendiente", reboteEnviadoEn: null });
+      expect(e.eventos).toEqual(["marcar:rebotado", "enviar", "marcar:pendiente"]);
+    },
+  );
 
   it.each([400, 401, 403, 404, 429])("rechazo explícito %i de Gmail: revierte a pendiente y relanza", async (status) => {
     const e = montar({ falloEnvio: rechazo(status) });

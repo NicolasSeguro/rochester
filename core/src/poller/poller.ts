@@ -1,4 +1,4 @@
-import { detalleError, sanitizarError } from "../errores.js";
+import { detalleError, esHttp404, sanitizarError } from "../errores.js";
 import type { LogMinimo } from "../gate/procesar-mensaje.js";
 import type { GmailPort, MensajeGmail } from "../gmail/port.js";
 import { esTerminal, type MensajesRepo } from "../mensajes/repo.js";
@@ -142,6 +142,14 @@ export function crearPoller(o: OpcionesPoller) {
     return false;
   }
 
+  async function omitirNoDisponible(id: string) {
+    const fila = await repo.registrarSiNuevo({ tenantId, gmailMessageId: id, threadId: "", remitente: null, asunto: null });
+    if (!esTerminal(fila.estado)) {
+      await repo.marcar(tenantId, fila.id, { estado: "ignorado", motivoIgnorado: "mensaje_no_disponible" });
+    }
+    log.warn({ gmailMessageId: id }, "mensaje_no_disponible: Gmail devolvió 404 al obtenerlo; se ignora");
+  }
+
   async function ciclo(): Promise<ResultadoCiclo> {
     let cur = await repo.leerCursor(tenantId);
     if (!cur) {
@@ -167,12 +175,21 @@ export function crearPoller(o: OpcionesPoller) {
     try {
       for (const id of r.ids) {
         let msg: MensajeGmail | null = null;
+        let enObtener = true;
         try {
           msg = await gmail.obtener(id);
+          enObtener = false;
           await procesar(msg);
           adelantar(msg.fechaInterna);
           procesados++;
         } catch (e) {
+          if (enObtener && esHttp404(e)) {
+            // Borrado/enviado a la papelera entre listar y obtener: no hay nada que procesar. Se saltea YA
+            // (si no, bloquearía la cola durante los reintentos).
+            await omitirNoDisponible(id);
+            procesados++;
+            continue;
+          }
           const texto = textoError(e);
           const { clase, requiereAtencion } = detalleError(e);
           if (clase === "transitorio") {
