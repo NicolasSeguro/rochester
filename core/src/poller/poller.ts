@@ -1,0 +1,238 @@
+import type { LogMinimo } from "../gate/procesar-mensaje.js";
+import type { GmailPort, MensajeGmail } from "../gmail/port.js";
+import { esTerminal, type MensajesRepo } from "../mensajes/repo.js";
+
+/**
+ * Poller de Gmail. Reglas (ver doc de `GmailPort.listarNuevos`):
+ *
+ * CURSOR (`sync_state.ultimo_poll_ok_en`)
+ *  - Primera corrida (sin cursor): se siembra con `ahora()` (instante de arranque) y se persiste. Nunca se escanea historial.
+ *  - Tras procesar `ids` oldest-first: si NO hubo fallo y `ventanaCompleta` -> cursor = `cotaSuperior`; si no ->
+ *    cursor = `fechaInterna` del último mensaje procesado POR COMPLETO. Nunca se avanza más allá de trabajo sin
+ *    procesar y nunca se retrocede (`guardarCursor` es monótono y además acá solo se guarda si es mayor).
+ *  - Si `hayMas` y el ciclo salió bien se relista de inmediato; si no, se espera `intervaloMs`.
+ *
+ * MENSAJE VENENO
+ *  - Un fallo por mensaje incrementa `intentos` (en la fila, creándola si todavía no existía). Con
+ *    intentos < maxIntentos el lote SE DETIENE (el cursor queda en el último completo) y el ciclo cuenta como fallido.
+ *  - Con intentos >= maxIntentos el mensaje pasa a `error` (terminal, con el texto del error, log ERROR) y se
+ *    trata como procesado: `conocidos` lo filtra desde entonces y el resto del lote sigue.
+ *
+ * PLANIFICACIÓN: setTimeout encadenado (jamás dos ciclos a la vez), backoff exponencial con jitter ante ciclos
+ * fallidos (tope 5 min). Nada de lo que ocurra dentro de un ciclo escapa como excepción.
+ */
+
+export type Agenda = {
+  /** Programa `fn` dentro de `ms`; devuelve la función que lo cancela. */
+  programar(fn: () => void, ms: number): () => void;
+};
+
+export const agendaReal: Agenda = {
+  programar(fn, ms) {
+    const t = setTimeout(fn, ms);
+    t.unref(); // el servidor HTTP es quien mantiene vivo el proceso
+    return () => clearTimeout(t);
+  },
+};
+
+export type ResultadoCiclo = {
+  ok: boolean;
+  procesados: number;
+  hayMas: boolean;
+  error?: string;
+};
+
+export type EstadoPoller = {
+  corriendo: boolean;
+  ultimoCicloOkEn: Date | null;
+  ultimoError: string | null;
+  fallosConsecutivos: number;
+  cursor: Date | null;
+};
+
+export type RepoPoller = Pick<
+  MensajesRepo,
+  "leerCursor" | "guardarCursor" | "conocidos" | "marcar" | "incrementarIntentos" | "registrarSiNuevo"
+>;
+
+export type OpcionesPoller = {
+  gmail: GmailPort;
+  repo: RepoPoller;
+  procesar: (msg: MensajeGmail) => Promise<unknown>;
+  tenantId: string;
+  intervaloMs: number;
+  ahora: () => Date;
+  log: LogMinimo;
+  maxIntentos?: number;
+  tamanoLote?: number;
+  /** Inyectables para tests. */
+  agenda?: Agenda;
+  azar?: () => number;
+  backoffMaxMs?: number;
+};
+
+const textoError = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export function crearPoller(o: OpcionesPoller) {
+  const { gmail, repo, procesar, tenantId, intervaloMs, ahora, log } = o;
+  const maxIntentos = o.maxIntentos ?? 5;
+  const tamanoLote = o.tamanoLote ?? 50;
+  const agenda = o.agenda ?? agendaReal;
+  const azar = o.azar ?? Math.random;
+  const backoffMax = o.backoffMaxMs ?? 300_000;
+
+  let corriendo = false;
+  let ultimoCicloOkEn: Date | null = null;
+  let ultimoError: string | null = null;
+  let fallos = 0;
+  let cursorVisto: Date | null = null;
+  let enCurso: Promise<ResultadoCiclo> | null = null;
+  let cancelarTimer: (() => void) | null = null;
+
+  /** Cuenta un fallo del mensaje `id`. Devuelve true si es veneno (se saltea) y false si hay que frenar el lote. */
+  async function contarFallo(id: string, msg: MensajeGmail | null, texto: string): Promise<boolean> {
+    // La fila puede no existir (falló `obtener` o `procesar` antes de registrarla): se asegura sin pisar la existente.
+    const fila = await repo.registrarSiNuevo({
+      tenantId,
+      gmailMessageId: id,
+      threadId: msg?.threadId ?? "",
+      remitente: null,
+      asunto: null,
+    });
+    if (esTerminal(fila.estado)) {
+      log.warn({ gmailMessageId: id, estado: fila.estado }, "falló pero el mensaje ya estaba en estado terminal; se da por procesado");
+      return true;
+    }
+    const intentos = await repo.incrementarIntentos(fila.id, texto);
+    if (intentos >= maxIntentos) {
+      await repo.marcar(fila.id, { estado: "error", error: texto });
+      log.error({ gmailMessageId: id, intentos, err: texto }, "mensaje veneno: se marca 'error' y se saltea");
+      return true;
+    }
+    log.warn({ gmailMessageId: id, intentos, maxIntentos, err: texto }, "falló el procesamiento; se reintenta en el próximo ciclo");
+    return false;
+  }
+
+  async function ciclo(): Promise<ResultadoCiclo> {
+    let cur = await repo.leerCursor(tenantId);
+    if (!cur) {
+      cur = ahora();
+      await repo.guardarCursor(tenantId, cur);
+      log.info({ cursor: cur.toISOString() }, "cursor sembrado con el instante de arranque (no se escanea historial)");
+    }
+    cursorVisto = cur;
+
+    const r = await gmail.listarNuevos({
+      desde: cur,
+      max: tamanoLote,
+      conocidos: (ids) => repo.conocidos(tenantId, ids),
+    });
+
+    let ultima: Date | null = null;
+    let procesados = 0;
+    let fallo: unknown = null;
+    const adelantar = (f: Date) => {
+      if (!ultima || f > ultima) ultima = f;
+    };
+
+    try {
+      for (const id of r.ids) {
+        let msg: MensajeGmail | null = null;
+        try {
+          msg = await gmail.obtener(id);
+          await procesar(msg);
+          adelantar(msg.fechaInterna);
+          procesados++;
+        } catch (e) {
+          const veneno = await contarFallo(id, msg, textoError(e));
+          if (!veneno) {
+            fallo = e;
+            break;
+          }
+          if (msg) adelantar(msg.fechaInterna);
+          procesados++;
+        }
+      }
+    } catch (e) {
+      // Falló el propio conteo (DB caída): se frena el lote; lo ya completo igual se persiste abajo.
+      fallo = e;
+    }
+
+    const objetivo: Date | null = fallo === null && r.ventanaCompleta ? r.cotaSuperior : ultima;
+    if (objetivo && objetivo > cur) {
+      await repo.guardarCursor(tenantId, objetivo);
+      cursorVisto = objetivo;
+    }
+
+    if (fallo !== null) return { ok: false, procesados, hayMas: false, error: textoError(fallo) };
+    return { ok: true, procesados, hayMas: r.hayMas && procesados > 0 };
+  }
+
+  async function ejecutar(): Promise<ResultadoCiclo> {
+    let res: ResultadoCiclo;
+    try {
+      res = await ciclo();
+    } catch (e) {
+      res = { ok: false, procesados: 0, hayMas: false, error: textoError(e) };
+    }
+    if (res.ok) {
+      ultimoCicloOkEn = ahora();
+      ultimoError = null;
+      fallos = 0;
+    } else {
+      fallos++;
+      ultimoError = res.error ?? "error desconocido";
+      log.error({ fallosConsecutivos: fallos, err: ultimoError }, "ciclo de polling fallido");
+    }
+    return res;
+  }
+
+  /** Un solo ciclo a la vez: llamadas concurrentes comparten el que está en vuelo. */
+  function cicloUnico(): Promise<ResultadoCiclo> {
+    enCurso ??= ejecutar().finally(() => {
+      enCurso = null;
+    });
+    return enCurso;
+  }
+
+  function espera(res: ResultadoCiclo): number {
+    if (!res.ok) {
+      const exp = Math.min(backoffMax, intervaloMs * 2 ** Math.min(fallos - 1, 30));
+      return Math.round(exp * (0.5 + 0.5 * azar()));
+    }
+    return res.hayMas ? 0 : intervaloMs;
+  }
+
+  function programar(ms: number) {
+    if (!corriendo) return;
+    cancelarTimer = agenda.programar(() => {
+      cancelarTimer = null;
+      void correr();
+    }, ms);
+  }
+
+  async function correr() {
+    const res = await cicloUnico();
+    programar(espera(res));
+  }
+
+  return {
+    cicloUnico,
+    iniciar() {
+      if (corriendo) return;
+      corriendo = true;
+      programar(0);
+    },
+    async detener() {
+      corriendo = false;
+      cancelarTimer?.();
+      cancelarTimer = null;
+      await enCurso;
+    },
+    estado(): EstadoPoller {
+      return { corriendo, ultimoCicloOkEn, ultimoError, fallosConsecutivos: fallos, cursor: cursorVisto };
+    },
+  };
+}
+
+export type Poller = ReturnType<typeof crearPoller>;

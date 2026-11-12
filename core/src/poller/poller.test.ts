@@ -1,0 +1,600 @@
+import { describe, expect, it } from "vitest";
+import { crearGmailPort, type GmailClientMinimo } from "../gmail/adapter.js";
+import type { MensajeApi } from "../gmail/mapear-mensaje.js";
+import type { GmailPort, MensajeGmail, ResultadoListado } from "../gmail/port.js";
+import { procesarMensaje } from "../gate/procesar-mensaje.js";
+import { crearMensajesRepoMemoria } from "../mensajes/repo-memoria.js";
+import { crearPoller, type Agenda } from "./poller.js";
+
+const TENANT = "tenant-1";
+const T0 = Date.UTC(2026, 2, 10, 12, 0, 0); // instante de arranque
+const SEG = 1000;
+
+// ─── Fakes escritos a mano ─────────────────────────────────────────────────────────────────────────
+
+/** Buzón en memoria detrás de la interfaz mínima del cliente de Gmail (lo consume el adapter REAL). */
+function crearBuzon() {
+  const mensajes: { id: string; ms: number; from: string }[] = [];
+  const rompeGet = new Set<string>();
+  let listCalls = 0;
+  const client: GmailClientMinimo = {
+    users: {
+      messages: {
+        async list(p) {
+          listCalls++;
+          const a = Number(/after:(\d+)/.exec(p.q ?? "")?.[1] ?? 0);
+          const b = Number(/before:(\d+)/.exec(p.q ?? "")?.[1] ?? Infinity);
+          const todos = mensajes
+            .filter((m) => Math.floor(m.ms / SEG) >= a && Math.floor(m.ms / SEG) <= b)
+            .sort((x, y) => y.ms - x.ms);
+          const off = Number(p.pageToken ?? 0);
+          const size = p.maxResults ?? 100;
+          const pagina = todos.slice(off, off + size);
+          return {
+            data: {
+              messages: pagina.map((m) => ({ id: m.id })),
+              nextPageToken: off + size < todos.length ? String(off + size) : null,
+            },
+          };
+        },
+        async get(p) {
+          if (rompeGet.has(p.id)) throw new Error(`fetch roto ${p.id}`);
+          const m = mensajes.find((x) => x.id === p.id)!;
+          const api: MensajeApi = {
+            id: m.id,
+            threadId: `th-${m.id}`,
+            internalDate: String(m.ms),
+            payload: {
+              headers: [
+                { name: "From", value: m.from },
+                { name: "Subject", value: "Factura" },
+                { name: "Message-ID", value: `<${m.id}@prov.com>` },
+                { name: "Authentication-Results", value: "mx.google.com; dmarc=pass" },
+              ],
+            },
+          };
+          return { data: api };
+        },
+        async send() {
+          return { data: { id: "sent" } };
+        },
+      },
+    },
+  };
+  return {
+    client,
+    rompeGet,
+    listCalls: () => listCalls,
+    agregar: (id: string, ms: number, from = "ana@prov.com") => mensajes.push({ id, ms, from }),
+  };
+}
+
+function crearLog() {
+  const errores: object[] = [];
+  return {
+    errores,
+    log: { info: () => {}, warn: () => {}, error: (o: object) => errores.push(o) },
+  };
+}
+
+type Opciones = { maxIntentos?: number; tamanoLote?: number; fallaCada?: number };
+
+function montar(opciones: Opciones = {}) {
+  let reloj = T0;
+  const ahora = () => new Date(reloj);
+  const buzon = crearBuzon();
+  const gmail = crearGmailPort(buzon.client, ahora);
+  const repo = crearMensajesRepoMemoria({
+    tenants: { rochester: TENANT },
+    maestro: { [TENANT]: [{ email: "ana@prov.com", activo: true }] },
+  });
+  const { log, errores } = crearLog();
+  const llamadas = new Map<string, number>();
+  const completados = new Map<string, number>();
+  let totalLlamadas = 0;
+  const siempreFalla = new Set<string>();
+  const fallaUnaVez = new Set<string>();
+  let activos = 0;
+  let maxActivos = 0;
+
+  const procesar = async (msg: MensajeGmail) => {
+    activos++;
+    maxActivos = Math.max(maxActivos, activos);
+    try {
+      totalLlamadas++;
+      llamadas.set(msg.id, (llamadas.get(msg.id) ?? 0) + 1);
+      if (siempreFalla.has(msg.id)) throw new Error(`veneno ${msg.id}`);
+      if (fallaUnaVez.delete(msg.id)) throw new Error(`falla transitoria ${msg.id}`);
+      if (opciones.fallaCada && totalLlamadas % opciones.fallaCada === 0) throw new Error("falla intermitente");
+      const r = await procesarMensaje(msg, {
+        tenantId: TENANT,
+        maestro: [{ email: "ana@prov.com", activo: true }],
+        casillaPropia: "facturas@rochester.example",
+        authservId: "mx.google.com",
+        cooldownHoras: 24,
+        ahora,
+        dryRun: true,
+        repo,
+        enviar: async () => ({ id: "x" }),
+        log,
+      });
+      if (r.accion !== "ya_procesado") completados.set(msg.id, (completados.get(msg.id) ?? 0) + 1);
+      return r;
+    } finally {
+      activos--;
+    }
+  };
+
+  const poller = crearPoller({
+    gmail,
+    repo,
+    procesar,
+    tenantId: TENANT,
+    intervaloMs: 1000,
+    ahora,
+    log,
+    maxIntentos: opciones.maxIntentos,
+    tamanoLote: opciones.tamanoLote,
+  });
+  return {
+    poller,
+    repo,
+    buzon,
+    errores,
+    llamadas,
+    completados,
+    siempreFalla,
+    fallaUnaVez,
+    avanzar: (ms: number) => (reloj += ms),
+    reloj: () => reloj,
+    maxActivos: () => maxActivos,
+  };
+}
+
+const cursor = (e: ReturnType<typeof montar>) => e.repo.leerCursor(TENANT);
+
+// ─── Simulaciones sobre el adapter real ────────────────────────────────────────────────────────────
+
+describe("poller: ciclos con el adapter real", () => {
+  it("buzón vacío: siembra el cursor con el instante de arranque y lo avanza a la cota del ciclo", async () => {
+    const e = montar();
+    expect(await cursor(e)).toBeNull();
+    e.avanzar(60 * SEG);
+    const r = await e.poller.cicloUnico();
+    expect(r).toMatchObject({ ok: true, procesados: 0, hayMas: false });
+    expect(await cursor(e)).toEqual(new Date(T0 + 60 * SEG));
+    expect(e.poller.estado()).toMatchObject({ ultimoError: null, fallosConsecutivos: 0 });
+  });
+
+  it("primera corrida: NUNCA recorre el historial (lo anterior al margen no se procesa en ningún ciclo)", async () => {
+    const e = montar();
+    e.buzon.agregar("viejo1", T0 - 3 * 3600 * SEG);
+    e.buzon.agregar("viejo2", T0 - 10 * 24 * 3600 * SEG);
+    for (let i = 0; i < 5; i++) {
+      e.avanzar(60 * SEG);
+      await e.poller.cicloUnico();
+    }
+    expect(e.llamadas.size).toBe(0);
+    expect(e.repo.filas()).toHaveLength(0);
+  });
+
+  it("backlog de 120 con lote de 50: se drena exactamente una vez cada uno y el cursor avanza por lote", async () => {
+    const e = montar({ tamanoLote: 50 });
+    await e.poller.cicloUnico(); // siembra
+    for (let i = 1; i <= 120; i++) e.buzon.agregar(`m${i}`, T0 + i * SEG);
+    e.avanzar(200 * SEG);
+
+    const r1 = await e.poller.cicloUnico();
+    expect(r1).toMatchObject({ ok: true, procesados: 50, hayMas: true });
+    expect(await cursor(e)).toEqual(new Date(T0 + 50 * SEG)); // fechaInterna del último, NO la cota
+
+    let r = r1;
+    let ciclos = 1;
+    while (r.hayMas) {
+      r = await e.poller.cicloUnico();
+      ciclos++;
+      expect(ciclos).toBeLessThanOrEqual(5);
+    }
+    expect(ciclos).toBe(3);
+    expect(e.completados.size).toBe(120);
+    for (const [id, n] of e.completados) expect(n, id).toBe(1);
+    for (const [id, n] of e.llamadas) expect(n, id).toBe(1);
+    expect(e.repo.filas().every((f) => f.estado === "aceptado")).toBe(true);
+    expect(await cursor(e)).toEqual(new Date(T0 + 200 * SEG)); // ventana completa -> cota
+  });
+
+  it("falla a mitad del lote: el cursor queda en el último completo y el siguiente ciclo reanuda sin pérdida ni duplicado", async () => {
+    const e = montar();
+    await e.poller.cicloUnico();
+    for (let i = 1; i <= 10; i++) e.buzon.agregar(`m${i}`, T0 + i * SEG);
+    e.avanzar(100 * SEG);
+    e.fallaUnaVez.add("m5");
+
+    const r1 = await e.poller.cicloUnico();
+    expect(r1).toMatchObject({ ok: false, procesados: 4 });
+    expect(await cursor(e)).toEqual(new Date(T0 + 4 * SEG));
+    expect(e.poller.estado()).toMatchObject({ fallosConsecutivos: 1 });
+    expect(e.poller.estado().ultimoError).toMatch(/m5/);
+
+    const r2 = await e.poller.cicloUnico();
+    expect(r2).toMatchObject({ ok: true, procesados: 6 });
+    expect(e.poller.estado().fallosConsecutivos).toBe(0);
+    expect(e.completados.size).toBe(10);
+    for (const [id, n] of e.completados) expect(n, id).toBe(1);
+    expect(e.llamadas.get("m5")).toBe(2);
+    expect(e.llamadas.get("m4")).toBe(1); // lo ya completo no se reprocesa
+    expect(await cursor(e)).toEqual(new Date(T0 + 100 * SEG));
+  });
+
+  it("mensaje veneno (falla en procesar): tras maxIntentos queda en 'error', el cursor lo pasa y los demás no se ven afectados", async () => {
+    const e = montar({ maxIntentos: 3 });
+    await e.poller.cicloUnico();
+    for (let i = 1; i <= 5; i++) e.buzon.agregar(`m${i}`, T0 + i * SEG);
+    e.avanzar(100 * SEG);
+    e.siempreFalla.add("m3");
+
+    const r1 = await e.poller.cicloUnico();
+    expect(r1).toMatchObject({ ok: false, procesados: 2 });
+    expect(await cursor(e)).toEqual(new Date(T0 + 2 * SEG));
+    const r2 = await e.poller.cicloUnico();
+    expect(r2).toMatchObject({ ok: false, procesados: 0 }); // m1 y m2 ya son terminales: no se relistan
+    expect(e.repo.fila("m3")).toMatchObject({ estado: "pendiente", intentos: 2 });
+
+    const r3 = await e.poller.cicloUnico();
+    expect(r3).toMatchObject({ ok: true });
+    expect(e.repo.fila("m3")).toMatchObject({ estado: "error", intentos: 3 });
+    expect(e.repo.fila("m3")!.error).toMatch(/veneno m3/);
+    expect(e.errores.length).toBeGreaterThan(0); // ruidoso
+    for (const id of ["m1", "m2", "m4", "m5"]) expect(e.repo.fila(id)!.estado, id).toBe("aceptado");
+    expect(await cursor(e)).toEqual(new Date(T0 + 100 * SEG));
+
+    const antes = e.llamadas.get("m3");
+    await e.poller.cicloUnico();
+    expect(e.llamadas.get("m3")).toBe(antes); // terminal: ya no se intenta
+  });
+
+  it("mensaje veneno en obtener (fetch roto): también se salta tras maxIntentos y no frena a los demás", async () => {
+    const e = montar({ maxIntentos: 2 });
+    await e.poller.cicloUnico();
+    for (let i = 1; i <= 4; i++) e.buzon.agregar(`m${i}`, T0 + i * SEG);
+    e.avanzar(100 * SEG);
+    e.buzon.rompeGet.add("m2");
+
+    expect((await e.poller.cicloUnico()).ok).toBe(false);
+    expect((await e.poller.cicloUnico()).ok).toBe(true);
+    expect(e.repo.fila("m2")).toMatchObject({ estado: "error", intentos: 2 });
+    for (const id of ["m1", "m3", "m4"]) expect(e.repo.fila(id)!.estado, id).toBe("aceptado");
+    expect(await cursor(e)).toEqual(new Date(T0 + 100 * SEG));
+  });
+
+  it("listarNuevos del adapter lanza (cursor demasiado viejo, >500 slices): no avanza el cursor, no revienta y expone el fallo", async () => {
+    const e = montar();
+    const viejo = new Date(T0 - 2000 * 24 * 3600 * SEG); // slices de 1 día máx -> >500
+    await e.repo.guardarCursor(TENANT, viejo);
+    const r = await e.poller.cicloUnico();
+    expect(r.ok).toBe(false);
+    expect(await cursor(e)).toEqual(viejo);
+    const est = e.poller.estado();
+    expect(est.fallosConsecutivos).toBe(1);
+    expect(est.ultimoError).toMatch(/slices/);
+    expect(est.cursor).toEqual(viejo);
+    expect(e.errores.length).toBeGreaterThan(0);
+  });
+
+  it("simulación larga (60 ciclos, llegadas continuas y fallas intermitentes): todo se procesa exactamente una vez y el cursor jamás retrocede", async () => {
+    const e = montar({ tamanoLote: 7, fallaCada: 9, maxIntentos: 50 });
+    await e.poller.cicloUnico();
+    let n = 0;
+    let previo = (await cursor(e))!.getTime();
+    const chequear = async () => {
+      const c = (await cursor(e))!.getTime();
+      expect(c).toBeGreaterThanOrEqual(previo);
+      previo = c;
+    };
+    for (let ciclo = 0; ciclo < 60; ciclo++) {
+      e.avanzar(30 * SEG);
+      for (let k = 0; k < 3; k++) e.buzon.agregar(`s${n++}`, e.reloj() - (k + 1) * SEG);
+      await e.poller.cicloUnico();
+      await chequear();
+    }
+    for (let i = 0; i < 100 && e.completados.size < n; i++) {
+      e.avanzar(1 * SEG);
+      await e.poller.cicloUnico();
+      await chequear();
+    }
+    expect(e.completados.size).toBe(n);
+    for (const [id, c] of e.completados) expect(c, id).toBe(1);
+    expect(e.repo.filas().every((f) => f.estado === "aceptado")).toBe(true);
+  });
+});
+
+// ─── Contrato con un puerto falso ──────────────────────────────────────────────────────────────────
+
+function puertoFalso(listado: () => Promise<ResultadoListado>, mensajes: Record<string, MensajeGmail> = {}): GmailPort & { llamadas: number } {
+  const p = {
+    llamadas: 0,
+    async listarNuevos() {
+      p.llamadas++;
+      return listado();
+    },
+    async obtener(id: string) {
+      const m = mensajes[id];
+      if (!m) throw new Error(`no existe ${id}`);
+      return m;
+    },
+    async enviar() {
+      return { id: "x" };
+    },
+  };
+  return p;
+}
+
+const mensajeSimple = (id: string, ms: number): MensajeGmail => ({
+  id,
+  threadId: `th-${id}`,
+  headers: [],
+  asunto: null,
+  from: null,
+  adjuntos: [],
+  fechaInterna: new Date(ms),
+  omitidas: 0,
+});
+
+describe("poller: contrato con puerto falso", () => {
+  it("si listarNuevos lanza (incluso un valor no-Error): el cursor no se toca, fallos se acumulan y se recupera", async () => {
+    const repo = crearMensajesRepoMemoria({ tenants: { r: TENANT } });
+    await repo.guardarCursor(TENANT, new Date(T0));
+    let rompe = 3;
+    const gmail = puertoFalso(async () => {
+      if (rompe-- > 0) throw "boom-string";
+      return { ids: [], cotaSuperior: new Date(T0 + 10 * SEG), ventanaCompleta: true, hayMas: false };
+    });
+    const { log } = crearLog();
+    const p = crearPoller({ gmail, repo, procesar: async () => {}, tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(T0), log });
+    for (let i = 1; i <= 3; i++) {
+      expect((await p.cicloUnico()).ok).toBe(false);
+      expect(p.estado().fallosConsecutivos).toBe(i);
+      expect(await repo.leerCursor(TENANT)).toEqual(new Date(T0));
+    }
+    expect(p.estado().ultimoError).toBe("boom-string");
+    expect((await p.cicloUnico()).ok).toBe(true);
+    expect(p.estado()).toMatchObject({ fallosConsecutivos: 0, ultimoError: null });
+    expect(p.estado().ultimoCicloOkEn).toEqual(new Date(T0));
+    expect(await repo.leerCursor(TENANT)).toEqual(new Date(T0 + 10 * SEG));
+  });
+
+  it("errores del repo (leerCursor/guardarCursor) también son fallo de ciclo, no excepción", async () => {
+    const base = crearMensajesRepoMemoria({ tenants: { r: TENANT } });
+    const repo = { ...base, leerCursor: async () => { throw new Error("db caída"); } };
+    const { log } = crearLog();
+    const p = crearPoller({ gmail: puertoFalso(async () => { throw new Error("no debería llamarse"); }), repo, procesar: async () => {}, tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(T0), log });
+    const r = await p.cicloUnico();
+    expect(r.ok).toBe(false);
+    expect(p.estado().ultimoError).toBe("db caída");
+  });
+
+  it("el cursor nunca retrocede aunque el puerto devuelva una cota más vieja", async () => {
+    const repo = crearMensajesRepoMemoria({ tenants: { r: TENANT } });
+    await repo.guardarCursor(TENANT, new Date(T0 + 100 * SEG));
+    const gmail = puertoFalso(async () => ({ ids: [], cotaSuperior: new Date(T0), ventanaCompleta: true, hayMas: false }));
+    const { log } = crearLog();
+    const p = crearPoller({ gmail, repo, procesar: async () => {}, tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(T0), log });
+    await p.cicloUnico();
+    expect(await repo.leerCursor(TENANT)).toEqual(new Date(T0 + 100 * SEG));
+    expect(p.estado().cursor).toEqual(new Date(T0 + 100 * SEG));
+  });
+
+  it("ventanaCompleta=false con lote procesado: cursor = fechaInterna del último, no la cota", async () => {
+    const repo = crearMensajesRepoMemoria({ tenants: { r: TENANT } });
+    await repo.guardarCursor(TENANT, new Date(T0));
+    const msgs = { a: mensajeSimple("a", T0 + 5 * SEG), b: mensajeSimple("b", T0 + 9 * SEG) };
+    const gmail = puertoFalso(async () => ({ ids: ["a", "b"], cotaSuperior: new Date(T0 + 500 * SEG), ventanaCompleta: false, hayMas: true }), msgs);
+    const { log } = crearLog();
+    const p = crearPoller({ gmail, repo, procesar: async () => ({ accion: "ya_procesado" }), tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(T0), log });
+    const r = await p.cicloUnico();
+    expect(r).toMatchObject({ ok: true, procesados: 2, hayMas: true });
+    expect(await repo.leerCursor(TENANT)).toEqual(new Date(T0 + 9 * SEG));
+  });
+
+  it("pasa a listarNuevos un callback conocidos que consulta el repo con el tenant", async () => {
+    const repo = crearMensajesRepoMemoria({ tenants: { r: TENANT } });
+    await repo.guardarCursor(TENANT, new Date(T0));
+    const { id } = await repo.registrarSiNuevo({ tenantId: TENANT, gmailMessageId: "k", threadId: "t", remitente: null, asunto: null });
+    await repo.marcar(id, { estado: "aceptado" });
+    let visto: Set<string> | null = null;
+    let maxVisto = 0;
+    const gmail: GmailPort = {
+      async listarNuevos(o) {
+        visto = await o.conocidos(["k", "z"]);
+        maxVisto = o.max;
+        return { ids: [], cotaSuperior: new Date(T0), ventanaCompleta: true, hayMas: false };
+      },
+      obtener: async () => { throw new Error("x"); },
+      enviar: async () => ({ id: "x" }),
+    };
+    const { log } = crearLog();
+    const p = crearPoller({ gmail, repo, procesar: async () => {}, tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(T0), log, tamanoLote: 17 });
+    await p.cicloUnico();
+    expect([...visto!]).toEqual(["k"]);
+    expect(maxVisto).toBe(17);
+  });
+
+  it("no solapa ciclos: dos cicloUnico concurrentes comparten UN solo ciclo", async () => {
+    const repo = crearMensajesRepoMemoria({ tenants: { r: TENANT } });
+    await repo.guardarCursor(TENANT, new Date(T0));
+    let liberar!: () => void;
+    const traba = new Promise<void>((r) => (liberar = r));
+    const msgs = { a: mensajeSimple("a", T0 + SEG) };
+    const gmail = puertoFalso(async () => ({ ids: ["a"], cotaSuperior: new Date(T0 + 10 * SEG), ventanaCompleta: true, hayMas: false }), msgs);
+    let activos = 0;
+    let maxActivos = 0;
+    const { log } = crearLog();
+    const p = crearPoller({
+      gmail, repo, tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(T0), log,
+      procesar: async () => { activos++; maxActivos = Math.max(maxActivos, activos); await traba; activos--; },
+    });
+    const a = p.cicloUnico();
+    const b = p.cicloUnico();
+    await new Promise((r) => setImmediate(r));
+    liberar();
+    const [ra, rb] = await Promise.all([a, b]);
+    expect(ra).toEqual(rb);
+    expect(gmail.llamadas).toBe(1);
+    expect(maxActivos).toBe(1);
+  });
+});
+
+// ─── Planificación ─────────────────────────────────────────────────────────────────────────────────
+
+const asentar = () => new Promise<void>((r) => setImmediate(r));
+
+function crearAgenda() {
+  const cola: { fn: () => void; ms: number; cancelado: boolean; disparado: boolean }[] = [];
+  const agenda: Agenda = {
+    programar(fn, ms) {
+      const t = { fn, ms, cancelado: false, disparado: false };
+      cola.push(t);
+      return () => {
+        t.cancelado = true;
+      };
+    },
+  };
+  const pendientes = () => cola.filter((t) => !t.cancelado && !t.disparado);
+  return {
+    agenda,
+    pendientes,
+    todos: () => cola,
+    async disparar() {
+      const t = pendientes()[0]!;
+      t.disparado = true;
+      t.fn();
+      await asentar();
+      await asentar();
+    },
+  };
+}
+
+function montarProgramado(listado: () => Promise<ResultadoListado>, opts: { procesar?: () => Promise<unknown>; ids?: string[] } = {}) {
+  const repo = crearMensajesRepoMemoria({ tenants: { r: TENANT } });
+  void repo.guardarCursor(TENANT, new Date(T0));
+  const ag = crearAgenda();
+  const { log } = crearLog();
+  const msgs = Object.fromEntries((opts.ids ?? []).map((id, i) => [id, mensajeSimple(id, T0 + (i + 1) * SEG)]));
+  const gmail = puertoFalso(listado, msgs);
+  const poller = crearPoller({
+    gmail, repo, tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(T0), log,
+    procesar: opts.procesar ?? (async () => {}),
+    agenda: ag.agenda,
+    azar: () => 1,
+  });
+  return { poller, ag, gmail };
+}
+
+const vacio = async (): Promise<ResultadoListado> => ({ ids: [], cotaSuperior: new Date(T0), ventanaCompleta: true, hayMas: false });
+
+describe("poller: planificación (setTimeout encadenado)", () => {
+  it("iniciar programa el primer ciclo ya; tras un ciclo ok espera intervaloMs; nunca hay dos timers", async () => {
+    const { poller, ag } = montarProgramado(vacio);
+    poller.iniciar();
+    expect(poller.estado().corriendo).toBe(true);
+    expect(ag.pendientes().map((t) => t.ms)).toEqual([0]);
+    await ag.disparar();
+    expect(ag.pendientes().map((t) => t.ms)).toEqual([1000]);
+    await ag.disparar();
+    expect(ag.pendientes().map((t) => t.ms)).toEqual([1000]);
+    await poller.detener();
+  });
+
+  it("si hayMas y el ciclo salió bien, relista de inmediato (0 ms)", async () => {
+    let n = 0;
+    const { poller, ag } = montarProgramado(
+      async () => (n++ === 0
+        ? { ids: ["a"], cotaSuperior: new Date(T0 + 5 * SEG), ventanaCompleta: false, hayMas: true }
+        : vacio()),
+      { ids: ["a"] },
+    );
+    poller.iniciar();
+    await ag.disparar();
+    expect(ag.pendientes().map((t) => t.ms)).toEqual([0]);
+    await ag.disparar();
+    expect(ag.pendientes().map((t) => t.ms)).toEqual([1000]);
+    await poller.detener();
+  });
+
+  it("ciclos fallidos: backoff exponencial 1s,2s,4s... con tope de 5 min, y vuelve al intervalo al recuperarse", async () => {
+    let falla = true;
+    const { poller, ag } = montarProgramado(async () => {
+      if (falla) throw new Error("gmail caído");
+      return vacio();
+    });
+    poller.iniciar();
+    const esperas: number[] = [];
+    await ag.disparar();
+    for (let i = 0; i < 12; i++) {
+      esperas.push(ag.pendientes()[0]!.ms);
+      await ag.disparar();
+    }
+    expect(esperas.slice(0, 4)).toEqual([1000, 2000, 4000, 8000]);
+    expect(Math.max(...esperas)).toBe(300_000);
+    expect(esperas.at(-1)).toBe(300_000);
+    expect(poller.estado().fallosConsecutivos).toBe(13);
+    falla = false;
+    await ag.disparar();
+    expect(ag.pendientes().map((t) => t.ms)).toEqual([1000]);
+    expect(poller.estado().fallosConsecutivos).toBe(0);
+    await poller.detener();
+  });
+
+  it("el jitter reduce la espera pero nunca por debajo de la mitad", async () => {
+    const repo = crearMensajesRepoMemoria({ tenants: { r: TENANT } });
+    await repo.guardarCursor(TENANT, new Date(T0));
+    const ag = crearAgenda();
+    const { log } = crearLog();
+    const poller = crearPoller({
+      gmail: puertoFalso(async () => { throw new Error("x"); }), repo, tenantId: TENANT, intervaloMs: 1000,
+      ahora: () => new Date(T0), log, procesar: async () => {}, agenda: ag.agenda, azar: () => 0,
+    });
+    poller.iniciar();
+    await ag.disparar();
+    expect(ag.pendientes()[0]!.ms).toBe(500);
+    await poller.detener();
+  });
+
+  it("detener cancela el timer pendiente y no programa más", async () => {
+    const { poller, ag } = montarProgramado(vacio);
+    poller.iniciar();
+    await ag.disparar();
+    await poller.detener();
+    expect(poller.estado().corriendo).toBe(false);
+    expect(ag.pendientes()).toHaveLength(0);
+  });
+
+  it("detener espera el ciclo en vuelo y después no reprograma", async () => {
+    let liberar!: () => void;
+    const traba = new Promise<void>((r) => (liberar = r));
+    const { poller, ag } = montarProgramado(
+      async () => ({ ids: ["a"], cotaSuperior: new Date(T0 + 5 * SEG), ventanaCompleta: true, hayMas: false }),
+      { ids: ["a"], procesar: () => traba },
+    );
+    poller.iniciar();
+    ag.pendientes()[0]!.disparado = true;
+    ag.todos()[0]!.fn();
+    await asentar();
+    let detenido = false;
+    const d = poller.detener().then(() => (detenido = true));
+    await asentar();
+    expect(detenido).toBe(false); // espera al ciclo en vuelo
+    liberar();
+    await d;
+    expect(detenido).toBe(true);
+    expect(ag.pendientes()).toHaveLength(0);
+  });
+
+  it("iniciar dos veces no duplica el lazo", async () => {
+    const { poller, ag } = montarProgramado(vacio);
+    poller.iniciar();
+    poller.iniciar();
+    expect(ag.pendientes()).toHaveLength(1);
+    await poller.detener();
+  });
+});
