@@ -57,7 +57,18 @@ export type ClaseError = "transitorio" | "permanente";
 const CODIGO_TRANSITORIO = /^(E[A-Z0-9]+|EAI_AGAIN|UND_ERR(_[A-Z_]+)?|CONNECTION_[A-Z_]+|CONNECT_TIMEOUT|TimeoutError|AbortError|(08|40|53|57)[0-9A-Z]{3}|25P03)$/;
 /** SQLSTATE de configuración/permisos/schema: 28 auth, 3D/3F catálogo/schema, 42 (tabla/columna/sintaxis/privilegio), 0A, 55, 58, XX, F0. */
 const SQLSTATE_CONFIG = /^(28|3D|3F|42|0A|55|58|XX|F0)[0-9A-Z]{3}$/;
-const RAZONES_CUOTA = new Set(["ratelimitexceeded", "userratelimitexceeded", "backenderror"]);
+const RAZONES_CUOTA = new Set(["ratelimitexceeded", "userratelimitexceeded", "backenderror", "dailylimitexceeded", "quotaexceeded"]);
+
+/** Certificados/TLS: problema de configuración o del entorno, nunca del mensaje; se reintenta y se avisa fuerte. */
+const CODIGO_TLS = /^(CERT_[A-Z0-9_]+|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|UNABLE_TO_VERIFY_LEAF_SIGNATURE|UNABLE_TO_GET_ISSUER_CERT[A-Z_]*|ERR_TLS_[A-Z0-9_]+|ERR_SSL_[A-Z0-9_]+|ERR_OSSL_[A-Z0-9_]+)$/;
+/** Principio: todo código con forma de constante (`ERR_SOCKET_*`, `ERR_HTTP2_*`, `ENOENT`, ...) es transitorio, salvo estos bugs de programación. */
+const FORMA_CONSTANTE = /^[A-Z][A-Z0-9_]+$/;
+const CODIGOS_PERMANENTES = new Set([
+  "ERR_INVALID_ARG_TYPE", "ERR_INVALID_ARG_VALUE", "ERR_STRING_TOO_LONG", "ERR_OUT_OF_RANGE",
+  "ERR_BUFFER_OUT_OF_BOUNDS", "ERR_INVALID_URL", "ERR_UNHANDLED_ERROR",
+]);
+const esCodigoTransitorio = (c: string) =>
+  CODIGO_TRANSITORIO.test(c) || (FORMA_CONSTANTE.test(c) && !CODIGOS_PERMANENTES.has(c));
 
 type Pista = { codigos: string[]; status: number[]; razones: string[]; timeout: boolean; oauth: boolean };
 
@@ -92,7 +103,7 @@ function pistas(e: unknown, p: Pista = { codigos: [], status: [], razones: [], t
   return pistas(o.cause, p, prof + 1);
 }
 
-export type MotivoAtencion = "gmail_auth_invalida" | "db_config_invalida";
+export type MotivoAtencion = "gmail_auth_invalida" | "db_config_invalida" | "tls_invalido";
 export type DetalleError = { clase: ClaseError; requiereAtencion: boolean; motivo?: MotivoAtencion };
 
 /**
@@ -108,9 +119,10 @@ export function detalleError(e: unknown): DetalleError {
   if (p.status.some((s) => s === 401 || s === 403)) return { clase: "transitorio", requiereAtencion: true, motivo: "gmail_auth_invalida" };
   // "El schema/permisos/config de la DB está mal" jamás es culpa del mensaje: se reintenta y se avisa fuerte.
   if (p.codigos.some((c) => SQLSTATE_CONFIG.test(c))) return { clase: "transitorio", requiereAtencion: true, motivo: "db_config_invalida" };
+  if (p.codigos.some((c) => CODIGO_TLS.test(c))) return { clase: "transitorio", requiereAtencion: true, motivo: "tls_invalido" };
   if (
     p.timeout ||
-    p.codigos.some((c) => CODIGO_TRANSITORIO.test(c)) ||
+    p.codigos.some(esCodigoTransitorio) ||
     p.status.some((s) => s === 408 || s === 429 || (s >= 500 && s <= 599))
   ) {
     return { clase: "transitorio", requiereAtencion: false };

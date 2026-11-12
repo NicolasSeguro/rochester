@@ -212,3 +212,34 @@ describe("errores de configuración de la base (schema/permisos/auth): nunca son
     }
   });
 });
+
+describe("códigos de node: ERR_* de red/stream y TLS", () => {
+  const trans = ["ERR_SOCKET_CONNECTION_TIMEOUT", "ERR_SOCKET_CLOSED", "ERR_HTTP2_STREAM_ERROR", "ERR_HTTP2_ERROR", "ERR_HTTP2_GOAWAY_SESSION", "ERR_STREAM_PREMATURE_CLOSE", "ERR_STREAM_DESTROYED", "ERR_STREAM_WRITE_AFTER_END", "ENOENT", "ERR_ALGO_NUEVO_DE_RED"];
+  it.each(trans)("%s -> transitorio sin atención (principio: código con forma de constante y fuera de la lista permanente)", (c) => {
+    expect(detalleError(red(c))).toEqual({ clase: "transitorio", requiereAtencion: false });
+  });
+
+  const tls = ["CERT_HAS_EXPIRED", "CERT_UNTRUSTED", "CERT_REVOKED", "DEPTH_ZERO_SELF_SIGNED_CERT", "SELF_SIGNED_CERT_IN_CHAIN", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "UNABLE_TO_GET_ISSUER_CERT", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY", "ERR_TLS_CERT_ALTNAME_INVALID", "ERR_TLS_HANDSHAKE_TIMEOUT", "ERR_SSL_WRONG_VERSION_NUMBER", "ERR_OSSL_EVP_UNSUPPORTED"];
+  it.each(tls)("%s -> transitorio + atención + tls_invalido", (c) => {
+    expect(detalleError(red(c))).toEqual({ clase: "transitorio", requiereAtencion: true, motivo: "tls_invalido" });
+  });
+
+  const perm = ["ERR_INVALID_ARG_TYPE", "ERR_INVALID_ARG_VALUE", "ERR_STRING_TOO_LONG", "ERR_OUT_OF_RANGE", "ERR_BUFFER_OUT_OF_BOUNDS", "ERR_INVALID_URL", "ERR_UNHANDLED_ERROR"];
+  it.each(perm)("%s -> permanente (bug de programación)", (c) => {
+    expect(clasificarError(red(c))).toBe("permanente");
+  });
+
+  it("un código en minúscula o con formato raro no cuenta como señal", () => {
+    expect(clasificarError(red("algo raro"))).toBe("permanente");
+    expect(clasificarError(red("a@b.com"))).toBe("permanente");
+  });
+});
+
+describe("cuota diaria de Gmail", () => {
+  it.each(["dailyLimitExceeded", "quotaExceeded", "rateLimitExceeded", "userRateLimitExceeded"])("403 %s -> transitorio SIN etiqueta de auth", (reason) => {
+    const d = detalleError(gaxios(403, { errors: [{ reason }] }));
+    expect(d.clase).toBe("transitorio");
+    expect(d.motivo).toBeUndefined();
+    expect(d.requiereAtencion).toBe(false);
+  });
+});
