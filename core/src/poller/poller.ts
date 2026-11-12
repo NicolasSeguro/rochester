@@ -81,7 +81,7 @@ export type OpcionesPoller = {
   backoffMaxMs?: number;
   /** Un ciclo que supera esto se marca `colgado` (default 5 min). No se lanza otro mientras siga pendiente. */
   cicloTimeoutMs?: number;
-  /** Tope de espera de `detener()` por el ciclo en vuelo (default 10 s). */
+  /** Tope de espera de `detener()` por el ciclo en vuelo (default 5 s). */
   detenerTimeoutMs?: number;
 };
 
@@ -104,7 +104,7 @@ export function crearPoller(o: OpcionesPoller) {
   const azar = o.azar ?? Math.random;
   const backoffMax = o.backoffMaxMs ?? 300_000;
   const cicloTimeoutMs = o.cicloTimeoutMs ?? 300_000;
-  const detenerTimeoutMs = o.detenerTimeoutMs ?? 10_000;
+  const detenerTimeoutMs = o.detenerTimeoutMs ?? 5_000;
   const creadoEn = ahora();
   const umbralObsoletoMs = Math.max(3 * intervaloMs, 300_000);
 

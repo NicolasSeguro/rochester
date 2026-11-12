@@ -6,6 +6,7 @@ import {
   construirQuerySlice,
   crearGmailPort,
   opcionesGmail,
+  opcionesOAuth,
   TIMEOUT_REQUEST_MS,
   type GmailClientMinimo,
 } from "./adapter.js";
@@ -621,5 +622,12 @@ describe("opcionesGmail", () => {
     const o = opcionesGmail("auth-falso" as never);
     expect(o).toMatchObject({ version: "v1", timeout: TIMEOUT_REQUEST_MS });
     expect(TIMEOUT_REQUEST_MS).toBe(30_000);
+  });
+});
+
+describe("opcionesOAuth", () => {
+  it("el refresh de token también tiene timeout (transporterOptions.timeout del OAuth2Client; gaxios no trae uno por defecto)", () => {
+    const o = opcionesOAuth({ clientId: "id", clientSecret: "sec" });
+    expect(o).toEqual({ clientId: "id", clientSecret: "sec", transporterOptions: { timeout: TIMEOUT_REQUEST_MS } });
   });
 });

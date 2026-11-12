@@ -155,9 +155,18 @@ export function opcionesGmail(auth: InstanceType<typeof google.auth.OAuth2>) {
   return { version: "v1" as const, auth, timeout: TIMEOUT_REQUEST_MS };
 }
 
+/**
+ * El refresh del token usa el transporter del OAuth2Client, que NO hereda el timeout de `google.gmail({timeout})`
+ * (gaxios no tiene timeout por defecto). `AuthClientOptions.transporterOptions` (GaxiosOptions) se pasa al Gaxios
+ * interno, por eso el timeout va ahí.
+ */
+export function opcionesOAuth(g: Pick<NonNullable<Config["gmail"]>, "clientId" | "clientSecret">) {
+  return { clientId: g.clientId, clientSecret: g.clientSecret, transporterOptions: { timeout: TIMEOUT_REQUEST_MS } };
+}
+
 /** Cliente real con OAuth2 + refresh token. Wrapper mínimo, sin lógica (no se testea unitariamente). */
 export function crearGmailClientDesdeConfig(gmail: NonNullable<Config["gmail"]>): GmailClientMinimo {
-  const auth = new google.auth.OAuth2(gmail.clientId, gmail.clientSecret);
+  const auth = new google.auth.OAuth2(opcionesOAuth(gmail));
   auth.setCredentials({ refresh_token: gmail.refreshToken });
   return google.gmail(opcionesGmail(auth));
 }

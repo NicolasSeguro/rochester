@@ -978,3 +978,27 @@ describe("poller: robustez del lazo", () => {
     await w.poller.detener();
   });
 });
+
+describe("poller: tope de espera de detener por defecto", () => {
+  it("es 5 s (para que cerrar la DB corra antes del SIGKILL de la plataforma)", async () => {
+    const repo = crearMensajesRepoMemoria({ tenants: { r: TENANT } });
+    await repo.guardarCursor(TENANT, new Date(T0));
+    const ag = crearAgenda();
+    const { log } = crearLog();
+    let liberar!: () => void;
+    const traba = new Promise<void>((r) => (liberar = r));
+    const poller = crearPoller({
+      gmail: puertoFalso(async () => ({ ids: ["a"], cotaSuperior: new Date(T0 + SEG), ventanaCompleta: true, hayMas: false }), { a: mensajeSimple("a", T0 + SEG) }),
+      repo, tenantId: TENANT, intervaloMs: 1000, ahora: () => new Date(T0), log, procesar: () => traba, agenda: ag.agenda,
+    });
+    poller.iniciar();
+    ag.pendientes()[0]!.disparado = true;
+    ag.todos()[0]!.fn();
+    await asentar();
+    const d = poller.detener();
+    await asentar();
+    expect(ag.pendientes().map((t) => t.ms)).toContain(5000);
+    liberar();
+    await d;
+  });
+});

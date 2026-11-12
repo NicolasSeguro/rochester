@@ -63,6 +63,15 @@ await app.register(healthRoutes, {
   estadoPoller: poller ? () => poller!.estado() : undefined,
 });
 
+// APAGADO: Docker/Railway mandan SIGTERM y, tras el período de gracia (típicamente 10 s), SIGKILL. `poller.detener()`
+// espera como máximo `detenerTimeoutMs` (5 s por defecto) al ciclo en vuelo; así `cerrar()` de la DB corre bien antes del
+// SIGKILL. Si se sube ese tope hay que subir también el grace period de la plataforma.
+//
+// ALERTAS: /health responde 200/503 SOLO según el ping a la DB (un poller enfermo no debe reiniciar el contenedor).
+// Para alertar hay que mirar el bloque `poller` del body: `poller.colgado` (ciclo pendiente > cicloTimeoutMs),
+// `poller.obsoleto` (sin ciclos OK en max(3*intervalo, 5 min)), `poller.hayError` y `poller.fallosConsecutivos`;
+// y en logs las entradas con `requiere_atencion: true` (p. ej. `gmail_auth_invalida`).
+//
 // Un único hook con orden explícito: primero se frena el poller (espera el ciclo en vuelo), recién después se cierra la DB.
 app.addHook("onClose", async () => {
   await poller?.detener();
