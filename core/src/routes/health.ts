@@ -6,12 +6,21 @@ export type HealthResultado = {
 };
 
 /** Pura: el ping a la DB se inyecta, así se testea sin conexión real. */
-export async function evaluarHealth(ping: () => Promise<unknown>): Promise<HealthResultado> {
+export async function evaluarHealth(
+  ping: () => Promise<unknown>,
+  timeoutMs = 2000,
+): Promise<HealthResultado> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await ping();
+    const timeout = new Promise<never>((_, rechazar) => {
+      timer = setTimeout(() => rechazar(new Error("health timeout")), timeoutMs);
+    });
+    await Promise.race([ping(), timeout]);
     return { status: 200, body: { ok: true, service: "rochester-core", db: "connected" } };
   } catch {
     return { status: 503, body: { ok: false, service: "rochester-core", db: "unreachable" } };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

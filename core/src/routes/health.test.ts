@@ -19,4 +19,10 @@ describe("evaluarHealth", () => {
       body: { ok: false, service: "rochester-core", db: "unreachable" },
     });
   });
+
+  it("devuelve 503 si el ping nunca responde (timeout)", async () => {
+    const r = await evaluarHealth(() => new Promise(() => {}), 10);
+    expect(r.status).toBe(503);
+    expect(r.body.db).toBe("unreachable");
+  });
 });
