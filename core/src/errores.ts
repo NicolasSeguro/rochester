@@ -46,11 +46,12 @@ export class ErrorTimeout extends Error {
 
 export type ClaseError = "transitorio" | "permanente";
 
-const CODIGOS_RED = new Set([
-  "ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "EPIPE", "TimeoutError", "AbortError",
-  // postgres-js y SQLSTATE de caída/saturación del servidor
-  "CONNECTION_CLOSED", "CONNECTION_DESTROYED", "CONNECT_TIMEOUT", "57P01", "57P03", "53300", "08006", "08001",
-]);
+/**
+ * Códigos que indican red/driver/DB: node (E*), undici (UND_ERR*), postgres-js (CONNECTION_*, CONNECT_TIMEOUT),
+ * gaxios (TimeoutError, AbortError) y SQLSTATE de clase 08 (conexión), 40 (rollback/deadlock), 53 (recursos),
+ * 57 (operador: cancelación, shutdown) y 25P03. Las clases 22 (datos) y 23 (integridad) NO: son del mensaje.
+ */
+const CODIGO_TRANSITORIO = /^(E[A-Z0-9]+|EAI_AGAIN|UND_ERR(_[A-Z_]+)?|CONNECTION_[A-Z_]+|CONNECT_TIMEOUT|TimeoutError|AbortError|(08|40|53|57)[0-9A-Z]{3}|25P03)$/;
 const RAZONES_CUOTA = new Set(["ratelimitexceeded", "userratelimitexceeded", "backenderror"]);
 
 type Pista = { codigos: string[]; status: number[]; razones: string[]; timeout: boolean; oauth: boolean };
@@ -61,9 +62,13 @@ const RE_OAUTH = /\b(invalid_grant|unauthorized_client|invalid_client)\b/;
 function pistas(e: unknown, p: Pista = { codigos: [], status: [], razones: [], timeout: false, oauth: false }, prof = 0): Pista {
   if (typeof e !== "object" || e === null || prof > 4) return p;
   const o = e as Record<string, any>;
-  if (e instanceof ErrorTimeout || o.name === "ErrorTimeout") p.timeout = true;
-  if (typeof o.message === "string" && /timeout of \d+ms exceeded|\btimed? ?out\b/i.test(o.message)) p.timeout = true;
-  if (typeof o.message === "string" && RE_OAUTH.test(o.message)) p.oauth = true;
+  if (e instanceof ErrorTimeout || ["ErrorTimeout", "AbortError", "TimeoutError"].includes(o.name)) p.timeout = true;
+  // Un error de consulta embebe params (remitente/asunto = texto controlado por el atacante): su `message` NO se lee.
+  const esConsulta = "query" in o || "params" in o || (typeof o.message === "string" && o.message.startsWith("Failed query"));
+  if (!esConsulta && typeof o.message === "string") {
+    if (/timeout of \d+ms exceeded|\btimed? ?out\b/i.test(o.message)) p.timeout = true;
+    if (RE_OAUTH.test(o.message)) p.oauth = true;
+  }
   const dato = o.response?.data;
   for (const campo of [dato?.error, dato?.error_description]) {
     if (typeof campo === "string" && RE_OAUTH.test(campo)) p.oauth = true;
@@ -88,7 +93,7 @@ export type DetalleError = { clase: ClaseError; requiereAtencion: boolean; motiv
 /**
  * Transitorio = no es culpa del mensaje (red, 5xx, 408, 429, cuota, timeouts, caída de DB) -> se reintenta siempre.
  * 401/403 (sin razón de cuota) también es transitorio (problema de credenciales/config, reintentar cuando se arregle)
- * pero `requiereAtencion` para loguearlo fuerte. Todo lo demás (bugs, 404, formas desconocidas) es permanente.
+ * pero `requiereAtencion` para loguearlo fuerte. Es PERMANENTE solo un 4xx HTTP explícito (≠401/403/408/429) o un error sin ninguna señal de red/db/http (bug o mail malformado).
  */
 export function detalleError(e: unknown): DetalleError {
   const p = pistas(e);
@@ -98,7 +103,7 @@ export function detalleError(e: unknown): DetalleError {
   if (p.status.some((s) => s === 401 || s === 403)) return { clase: "transitorio", requiereAtencion: true, motivo: "gmail_auth_invalida" };
   if (
     p.timeout ||
-    p.codigos.some((c) => CODIGOS_RED.has(c)) ||
+    p.codigos.some((c) => CODIGO_TRANSITORIO.test(c)) ||
     p.status.some((s) => s === 408 || s === 429 || (s >= 500 && s <= 599))
   ) {
     return { clase: "transitorio", requiereAtencion: false };

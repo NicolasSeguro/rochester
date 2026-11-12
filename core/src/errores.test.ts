@@ -116,3 +116,53 @@ describe("errores de OAuth (token revocado/vencido)", () => {
     expect(detalleError(gaxios(400))).toMatchObject({ clase: "permanente", requiereAtencion: false });
   });
 });
+
+describe("clasificación ampliada (invertida: casi todo con señal de red/db/http es transitorio)", () => {
+  const pg = (code: string, message = "pg error") => Object.assign(new Error(message), { name: "PostgresError", code, query: "select 1", parameters: [] });
+  const transitorios: [string, unknown][] = [
+    ...["UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR", "ENETUNREACH", "EHOSTUNREACH", "ECONNABORTED", "EPROTO", "CONNECTION_ENDED", "CONNECTION_CLOSED", "CONNECT_TIMEOUT", "ENOTFOUND", "EAI_AGAIN"].map((c) => [`código ${c}`, red(c)] as [string, unknown]),
+    ...["08003", "08006", "08P01", "40001", "40P01", "25P03", "53200", "53300", "57014", "57P01"].map((c) => [`SQLSTATE ${c}`, pg(c)] as [string, unknown]),
+    ["nombre AbortError sin code", Object.assign(new Error("x"), { name: "AbortError" })],
+    ["nombre TimeoutError sin code", Object.assign(new Error("x"), { name: "TimeoutError" })],
+    ["drizzle cuyo cause es un error de red de pg", new FalsoDrizzleQueryError("select 1", ["a"], pg("08006"))],
+    ["drizzle cuyo cause es ECONNRESET", new FalsoDrizzleQueryError("select 1", ["a"], red("ECONNRESET"))],
+  ];
+  it.each(transitorios)("transitorio: %s", (_n, e) => expect(clasificarError(e)).toBe("transitorio"));
+
+  const permanentes: [string, unknown][] = [
+    ["SQLSTATE 22021 (dato inválido)", pg("22021")],
+    ["SQLSTATE 22P05", pg("22P05")],
+    ["SQLSTATE 23505 (unique)", pg("23505")],
+    ["SQLSTATE 23502 (not null)", pg("23502")],
+    ["SQLSTATE 42P01", pg("42P01")],
+    ["HTTP 404", gaxios(404)],
+    ["HTTP 400", gaxios(400)],
+    ["HTTP 410", gaxios(410)],
+    ["HTTP 413", gaxios(413)],
+    ["HTTP 422", gaxios(422)],
+    ["TypeError sin señales", new TypeError("x is undefined")],
+    ["string", "boom"],
+    ["undefined", undefined],
+    ["código ERR_ de node", red("ERR_INVALID_ARG_TYPE")],
+  ];
+  it.each(permanentes)("permanente: %s", (_n, e) => expect(clasificarError(e)).toBe("permanente"));
+
+  it("ADVERSARIAL: el texto de params/asunto jamás influye (asunto 'request timed out' + SQLSTATE 22021 = permanente)", () => {
+    const e = new FalsoDrizzleQueryError("insert into mensajes_entrantes (asunto) values ($1)", ["Re: request timed out"], pg("22021", "invalid byte sequence"));
+    expect(e.message).toMatch(/timed out/); // el mensaje SÍ lo contiene
+    expect(clasificarError(e)).toBe("permanente");
+  });
+
+  it("ADVERSARIAL: query error sin cause con 'timeout of 5ms exceeded' o 'invalid_grant' en los params -> permanente y sin atención", () => {
+    const e = new FalsoDrizzleQueryError("select 1", ["timeout of 5ms exceeded", "invalid_grant"]);
+    expect(detalleError(e)).toEqual({ clase: "permanente", requiereAtencion: false });
+  });
+
+  it("ADVERSARIAL: error de pg (con query/parameters) cuyo message contiene 'timed out' tampoco cuenta", () => {
+    expect(clasificarError(pg("22021", "value Re: timed out"))).toBe("permanente");
+  });
+
+  it("los errores que NO son de consulta siguen usando el texto (timeout de gaxios)", () => {
+    expect(clasificarError(new Error("timeout of 30000ms exceeded"))).toBe("transitorio");
+  });
+});
