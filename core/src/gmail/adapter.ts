@@ -24,42 +24,36 @@ export interface GmailClientMinimo {
 }
 
 /**
- * Margen que se resta a `desde`. `after:` de Gmail trabaja en segundos y puede haber
- * desfasaje entre el reloj local y la fecha interna del mensaje; mejor re-listar una
- * ventana de más (la idempotencia por gmailMessageId en DB absorbe el solape)
- * que perder un mail en el borde.
+ * Tolerancia a mails indexados tarde: la ventana SIEMPRE arranca 300s antes del cursor y nunca se reduce.
+ * Se cubre un mail cuyo internalDate esté a menos de ~300s del cursor MENOS el desfase del reloj local
+ * contra el de Gmail. Un internalDate retroactivo (importación IMAP) más viejo que cursor-300s NO se recupera
+ * (límite conocido).
  */
 export const MARGEN_SEGURIDAD_SEGUNDOS = 300;
 
-/** `antesDeSegundos` (opcional) agrega `before:` para acotar la ventana por arriba. */
-export function construirQueryListado(
-  desde: Date,
-  antesDeSegundos?: number | null,
-  margenSegundos: number = MARGEN_SEGURIDAD_SEGUNDOS,
-): string {
-  const segundos = Math.floor(desde.getTime() / 1000) - margenSegundos;
-  const antes = antesDeSegundos == null ? "" : ` before:${antesDeSegundos}`;
-  return `after:${segundos}${antes} -from:me`;
+/**
+ * Query de una slice [loSeg, hiSeg). Overlap de 1s en cada borde porque no se conoce la inclusividad de
+ * after:/before: en Gmail; los duplicados que genera se descartan por Set y por `conocidos`.
+ */
+export function construirQuerySlice(loSeg: number, hiSeg: number): string {
+  return `after:${loSeg - 1} before:${hiSeg + 1} -from:me`;
 }
 
-/**
- * Margen reducido para el caso patológico de backlog > TOPE: si la sub-ventana más vieja cae entera
- * dentro del margen (solo ya-procesados), no habría progreso; se relista sin el margen grande.
- * 1s cubre los empates de segundo (after: no es inclusivo).
- */
-export const MARGEN_MINIMO_SEGUNDOS = 1;
-
 const POR_PAGINA = 500;
-/** Tope de ids por ventana. Si se supera, la ventana se achica (no se rechaza). */
-export const TOPE_IDS_VENTANA = 2000;
+/** Más ids que esto en una slice -> se achica el ancho y se rehace. */
+export const TOPE_IDS_SLICE = 2000;
+export const CHUNK_CONOCIDOS = 1000;
+export const MAX_SLICES_POR_LLAMADA = 500;
 const MAX_PAGINAS_POR_QUERY = 100;
-const MAX_ITERACIONES_ACHICADO = 10;
+const ANCHO_INICIAL_SEG = 3600;
+const ANCHO_MAX_SEG = 86_400;
+const SLICE_CHICA = 500;
 
 export function crearGmailPort(client: GmailClientMinimo, ahora: () => Date = () => new Date()): GmailPort {
   const messages = client.users.messages;
 
-  /** Ids de la query, newest-first. Corta en TOPE+1 y marca `excedido`. */
-  async function listarVentana(q: string): Promise<{ ids: string[]; excedido: boolean }> {
+  /** Ids de una query, newest-first. Con `tope` corta en tope+1 y marca `excedido`; con null pagina todo. */
+  async function listarSlice(q: string, tope: number | null): Promise<{ ids: string[]; excedido: boolean }> {
     const ids: string[] = [];
     let pageToken: string | undefined;
     let paginas = 0;
@@ -69,7 +63,7 @@ export function crearGmailPort(client: GmailClientMinimo, ahora: () => Date = ()
       }
       const { data } = await messages.list({ userId: "me", labelIds: ["INBOX"], q, maxResults: POR_PAGINA, pageToken });
       for (const m of data.messages ?? []) if (m.id) ids.push(m.id);
-      if (ids.length > TOPE_IDS_VENTANA) return { ids: ids.slice(0, TOPE_IDS_VENTANA + 1), excedido: true };
+      if (tope !== null && ids.length > tope) return { ids: ids.slice(0, tope + 1), excedido: true };
       pageToken = data.nextPageToken ?? undefined;
     } while (pageToken);
     return { ids, excedido: false };
@@ -77,65 +71,64 @@ export function crearGmailPort(client: GmailClientMinimo, ahora: () => Date = ()
 
   return {
     /**
-     * Ver el contrato y la regla de cursor en port.ts. Resumen del algoritmo:
-     *  1. Lista la ventana [desde - margen, ahora]. Si tiene más de TOPE ids, toma el más viejo de los
-     *     TOPE+1 más nuevos, pone una cota superior justo encima (`before:` = ceil(seg)+1, así los del
-     *     mismo segundo quedan adentro) y relista la sub-ventana más vieja. Repite hasta que entra.
-     *  2. Filtra con `conocidos` ANTES de cortar en `max` (los ya procesados dentro del margen no
-     *     desplazan a los nuevos).
+     * Time slicing hacia adelante desde (desde - 300s) hasta el inicio del ciclo:
+     *  - Ancho adaptativo (3600s; x2 si la slice vino con <500 ids, hasta 86400s; /2 si pasó de 2000 ids).
+     *    Con ancho 1s y aún >2000, esa slice se pagina COMPLETA (guarda de 100 páginas).
+     *  - Dentro de una slice los ids van oldest-first (Gmail da newest-first). Dentro de un mismo segundo el
+     *    orden es indeterminado; no importa para el cursor porque lo no procesado se relista y es desconocido.
+     *  - `conocidos` se consulta en chunks de <=1000 y se acumulan los desconocidos (deduplicados).
+     *  - Al superar `max` desconocidos se corta: ventanaCompleta=false, cotaSuperior=hi (informativa).
+     *  - Guarda de 500 slices por llamada: si se excede, lanza (nunca falla en silencio).
      */
     async listarNuevos({ desde, max, conocidos }) {
       if (!Number.isInteger(max) || max <= 0) throw new Error(`listarNuevos: max inválido (${max})`);
       const inicio = ahora();
-      let antes: number | null = null;
-      let margen = MARGEN_SEGURIDAD_SEGUNDOS;
-      let ventana: string[] = [];
+      const inicioSeg = Math.floor(inicio.getTime() / 1000);
+      let lo = Math.floor(desde.getTime() / 1000) - MARGEN_SEGURIDAD_SEGUNDOS;
+      let ancho = ANCHO_INICIAL_SEG;
+      let slices = 0;
 
-      for (let i = 0; ; i++) {
-        if (i > MAX_ITERACIONES_ACHICADO) {
-          throw new Error(`listarNuevos: la ventana no entró en el tope tras ${MAX_ITERACIONES_ACHICADO} achicados`);
+      const vistos = new Set<string>();
+      const desconocidos: string[] = [];
+
+      while (lo <= inicioSeg) {
+        if (++slices > MAX_SLICES_POR_LLAMADA) {
+          throw new Error(`listarNuevos: se superaron ${MAX_SLICES_POR_LLAMADA} slices en una llamada (cursor demasiado viejo)`);
         }
-        const r = await listarVentana(construirQueryListado(desde, antes, margen));
-        if (!r.excedido) {
-          ventana = r.ids;
-          break;
-        }
-        const masViejo = r.ids[r.ids.length - 1]!;
-        const { data } = await messages.get({ userId: "me", id: masViejo, format: "minimal" });
-        const ms = Number(data.internalDate);
-        if (!Number.isFinite(ms)) throw new Error(`listarNuevos: internalDate inválida para ${masViejo}`);
-        const nuevaCota = Math.ceil(ms / 1000) + 1;
-        if (nuevaCota <= Math.floor(desde.getTime() / 1000)) {
-          // La sub-ventana más vieja quedó entera dentro del margen (solo mensajes ya vistos).
-          if (margen === MARGEN_MINIMO_SEGUNDOS) {
-            throw new Error(
-              `listarNuevos: más de ${TOPE_IDS_VENTANA} mensajes en un solo segundo; no se puede achicar más la ventana`,
-            );
-          }
-          margen = MARGEN_MINIMO_SEGUNDOS;
-          antes = null;
+        const hi = Math.min(lo + ancho, inicioSeg + 1);
+        const q = construirQuerySlice(lo, hi);
+        const r = await listarSlice(q, ancho > 1 ? TOPE_IDS_SLICE : null);
+        if (r.excedido) {
+          ancho = Math.max(1, Math.floor(ancho / 2));
           continue;
         }
-        if (antes !== null && nuevaCota >= antes) {
-          // Prácticamente imposible: más de TOPE mensajes dentro de un mismo segundo.
-          throw new Error(
-            `listarNuevos: más de ${TOPE_IDS_VENTANA} mensajes en un solo segundo; no se puede achicar más la ventana`,
-          );
+
+        const nuevos: string[] = [];
+        for (const id of r.ids.reverse()) {
+          if (!vistos.has(id)) {
+            vistos.add(id);
+            nuevos.push(id);
+          }
         }
-        antes = nuevaCota;
+        for (let i = 0; i < nuevos.length; i += CHUNK_CONOCIDOS) {
+          const chunk = nuevos.slice(i, i + CHUNK_CONOCIDOS);
+          const conocidosSet = await conocidos(chunk);
+          for (const id of chunk) if (!conocidosSet.has(id)) desconocidos.push(id);
+        }
+
+        if (desconocidos.length > max) {
+          return {
+            ids: desconocidos.slice(0, max),
+            ventanaCompleta: false,
+            cotaSuperior: new Date(Math.min(hi * 1000, inicio.getTime())),
+            hayMas: true,
+          };
+        }
+        lo = hi;
+        if (r.ids.length < SLICE_CHICA && ancho < ANCHO_MAX_SEG) ancho = Math.min(ancho * 2, ANCHO_MAX_SEG);
       }
 
-      ventana.reverse(); // Gmail: newest-first -> oldest-first
-      const conocidosSet = ventana.length > 0 ? await conocidos(ventana) : new Set<string>();
-      const desconocidos = ventana.filter((id) => !conocidosSet.has(id));
-      const ventanaCompleta = desconocidos.length <= max;
-      const cotaSuperior = antes === null ? inicio : new Date(antes * 1000);
-      return {
-        ids: desconocidos.slice(0, max),
-        ventanaCompleta,
-        cotaSuperior,
-        hayMas: !ventanaCompleta || cotaSuperior.getTime() < inicio.getTime(),
-      };
+      return { ids: desconocidos, ventanaCompleta: true, cotaSuperior: inicio, hayMas: false };
     },
 
     async obtener(id) {

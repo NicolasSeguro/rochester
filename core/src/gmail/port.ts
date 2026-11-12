@@ -48,27 +48,38 @@ export type ResultadoListado = {
 
 export interface GmailPort {
   /**
-   * Mensajes de INBOX desde `desde` (el adapter resta un margen de seguridad SOLO al armar la query).
-   * `desde` es obligatorio: nunca se recorre el historial completo (el poller lo siembra con el
+   * Mensajes de INBOX desde `desde`, camino hacia adelante por slices de tiempo hasta el inicio del ciclo.
+   * `desde` es obligatorio: el puerto nunca recorre el historial completo (el poller lo siembra con el
    * instante de arranque en la primera corrida).
    *
-   * `conocidos(ids)` devuelve cuáles de esos ids ya fueron procesados (DB, `gmailMessageId` único). Se
-   * aplica ANTES de cortar en `max`, así los ya procesados dentro del margen o del mismo segundo no
-   * desplazan a los nuevos (sin esto, el poller se queda en livelock).
+   * `conocidos(ids)` devuelve cuáles de esos ids ya fueron procesados (DB, `gmailMessageId` único); se llama
+   * en chunks de <=1000 ids y se aplica ANTES de cortar en `max`. Sin esto, los ya procesados dentro del
+   * margen o del mismo segundo desplazarían a los nuevos (livelock).
    *
-   * Si la ventana tiene más de 2000 mensajes NO falla: se achica a la sub-ventana más vieja
-   * (`cotaSuperior` < inicio, `hayMas` true). Solo lanza si hay más de 2000 en un mismo segundo
-   * (prácticamente imposible) o si superan las guardas de páginas/iteraciones.
+   * Orden: oldest-first. Dentro de un mismo segundo el orden es indeterminado (Gmail no expone más
+   * resolución en la búsqueda); no importa para el cursor porque lo no procesado se relista y sigue siendo
+   * desconocido.
+   *
+   * Tolerancias reales:
+   *  - La ventana arranca SIEMPRE 300s antes del cursor. Un mail indexado tarde se encuentra si su
+   *    internalDate está a menos de ~300s del cursor, MENOS el desfase del reloj local contra el de Gmail.
+   *  - Un internalDate retroactivo (p. ej. importación IMAP) más viejo que cursor-300s NO se recupera
+   *    (límite conocido).
+   *  - Lanza (nunca falla en silencio) si una llamada necesita más de 500 slices (cursor demasiado viejo) o
+   *    si una misma consulta supera 100 páginas.
+   *  - Un mensaje "veneno" cuyo procesamiento siempre falla congela el cursor: el poller debe contarlo en
+   *    `intentos` y saltearlo tras N intentos dejándolo en un estado de error.
    *
    * REGLA DE AVANCE DEL CURSOR (`syncState.ultimoPollOkEn`) para el poller:
    *  Tras procesar `ids` EN ORDEN:
-   *   - ventanaCompleta = true  -> ultimoPollOkEn = cotaSuperior.
+   *   - ventanaCompleta = true  -> ultimoPollOkEn = cotaSuperior (= inicio del ciclo).
    *   - ventanaCompleta = false -> ultimoPollOkEn = fechaInterna del ÚLTIMO mensaje procesado por completo
-   *     (sin restar margen; el margen vive en la query y los conocidos hacen inofensivo el re-listado).
+   *     (sin restar margen: el margen vive en la query y los conocidos hacen inofensivo el re-listado).
    *   - Si `obtener`/el procesamiento falla a mitad del lote: no avanzar más allá de la fechaInterna del
    *     último mensaje procesado por completo (si no hubo ninguno, no avanzar).
    *   - Nunca retroceder el cursor.
    *  Si hayMas es true, volver a listar de inmediato; si es false, esperar el intervalo.
+   *  `cotaSuperior` con ventanaCompleta=false es solo informativa.
    */
   listarNuevos(opts: {
     desde: Date;
