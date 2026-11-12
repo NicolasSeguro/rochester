@@ -4,6 +4,8 @@ import { crearMensajesRepoMemoria } from "../mensajes/repo-memoria.js";
 import type { MensajesRepo } from "../mensajes/repo.js";
 import { procesarMensaje, type DepsProcesar } from "./procesar-mensaje.js";
 
+const rechazo = (status: number) => Object.assign(new Error(`HTTP ${status}`), { response: { status } });
+
 const T = "tenant-1";
 const CASILLA = "facturas@rochester.example";
 const AHORA = new Date("2026-03-10T12:00:00.000Z");
@@ -238,16 +240,16 @@ describe("procesarMensaje: envío en vivo", () => {
     expect(e.eventos).toEqual(["marcar:rebotado", "enviar"]);
   });
 
-  it("si el envío falla: revierte a pendiente (y limpia reboteEnviadoEn) y relanza para que el poller cuente el intento", async () => {
-    const e = montar({ falloEnvio: new Error("Gmail 500") });
-    await expect(correr(e, msg("m1", "eve@otro.com"))).rejects.toThrow("Gmail 500");
+  it("si Gmail RECHAZA el envío (400): revierte a pendiente (y limpia reboteEnviadoEn) y relanza para que el poller cuente el intento", async () => {
+    const e = montar({ falloEnvio: rechazo(400) });
+    await expect(correr(e, msg("m1", "eve@otro.com"))).rejects.toThrow("HTTP 400");
     expect(e.eventos).toEqual(["marcar:rebotado", "enviar", "marcar:pendiente"]);
     expect(e.repo.fila("m1")).toMatchObject({ estado: "pendiente", reboteEnviadoEn: null });
     expect(await e.repo.ultimoReboteA(T, "eve@otro.com")).toBeNull();
   });
 
   it("tras un envío fallido, el reintento NO queda bloqueado por su propio cooldown", async () => {
-    const e = montar({ falloEnvio: new Error("Gmail 500") });
+    const e = montar({ falloEnvio: rechazo(400) });
     await expect(correr(e, msg("m1", "eve@otro.com"))).rejects.toThrow();
     const ok = montar();
     // mismo repo, envío sano
@@ -257,7 +259,7 @@ describe("procesarMensaje: envío en vivo", () => {
   });
 
   it("si además falla el revert, igual relanza el error ORIGINAL del envío y loguea error", async () => {
-    const e = montar({ falloEnvio: new Error("Gmail 500") });
+    const e = montar({ falloEnvio: rechazo(400) });
     let n = 0;
     const base = e.deps.repo.marcar;
     e.deps.repo = {
@@ -267,8 +269,33 @@ describe("procesarMensaje: envío en vivo", () => {
         return base(id, c);
       },
     };
-    await expect(correr(e, msg("m1", "eve@otro.com"))).rejects.toThrow("Gmail 500");
+    await expect(correr(e, msg("m1", "eve@otro.com"))).rejects.toThrow("HTTP 400");
     expect(e.logs.some((l) => l.nivel === "error")).toBe(true);
+  });
+});
+
+describe("procesarMensaje: fallos de envío ambiguos", () => {
+  const ambiguos: [string, Error][] = [
+    ["timeout", Object.assign(new Error("timeout of 30000ms exceeded"), { code: "TimeoutError" })],
+    ["reset de red", Object.assign(new Error("socket hang up"), { code: "ECONNRESET" })],
+    ["5xx", rechazo(503)],
+    ["desconocido (p. ej. Gmail aceptó pero no devolvió id)", new Error("Gmail no devolvió id al enviar el mensaje")],
+  ];
+  it.each(ambiguos)("%s: se CONSERVA rebotado + reboteEnviadoEn, se loguea envio_ambiguo y NO se reintenta", async (_n, err) => {
+    const e = montar({ falloEnvio: err });
+    const r = await correr(e, msg("m1", "eve@otro.com"));
+    expect(r).toEqual({ accion: "rebotado", causal: "remitente_no_autorizado" });
+    expect(e.repo.fila("m1")).toMatchObject({ estado: "rebotado", reboteEnviadoEn: AHORA });
+    expect(e.eventos).toEqual(["marcar:rebotado", "enviar"]); // sin revert
+    expect(e.logs.some((l) => l.nivel === "warn" && l.obj.envio_ambiguo === true)).toBe(true);
+    expect(await correr(e, msg("m1", "eve@otro.com"))).toEqual({ accion: "ya_procesado" });
+    expect(e.eventos.filter((x) => x === "enviar")).toHaveLength(1);
+  });
+
+  it.each([400, 401, 403, 404, 429])("rechazo explícito %i de Gmail: revierte a pendiente y relanza", async (status) => {
+    const e = montar({ falloEnvio: rechazo(status) });
+    await expect(correr(e, msg("m1", "eve@otro.com"))).rejects.toThrow(`HTTP ${status}`);
+    expect(e.repo.fila("m1")).toMatchObject({ estado: "pendiente", reboteEnviadoEn: null });
   });
 });
 

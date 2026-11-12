@@ -1,4 +1,4 @@
-import { sanitizarError } from "../errores.js";
+import { esRechazoExplicitoHttp, sanitizarError } from "../errores.js";
 import { DestinatarioNoRespondibleError, componerRebote } from "../gmail/componer-rebote.js";
 import type { MensajeGmail, RespuestaSaliente } from "../gmail/port.js";
 import { esTerminal, type MensajesRepo } from "../mensajes/repo.js";
@@ -15,10 +15,13 @@ import { evaluarReglasPrevias } from "./reglas-previas.js";
  * esas filas son terminales y el poller no las vuelve a mirar. Solo afecta a los mensajes que lleguen después.
  *
  * SEMÁNTICA DE ENVÍO = AT-MOST-ONCE. En vivo, primero se marca `rebotado` (+ reboteEnviadoEn) y DESPUÉS se envía.
- * Tradeoff: si el proceso muere entre la marca y el envío se pierde UNA notificación de rebote (el mensaje queda
- * `rebotado` sin haber salido nada), pero jamás se duplica un rebote a un tercero. Se eligió así porque un rebote
- * enviado no se deshace y duplicarlo a un tercero es peor que no avisar. Si `enviar` lanza, se revierte a
- * `pendiente` (limpiando reboteEnviadoEn para no auto-bloquearse con el cooldown) y se relanza: el poller cuenta el intento.
+ * Garantía exacta: un rebote se reintenta SOLO si sabemos que no salió:
+ *  - crash entre la marca y el envío: se pierde UNA notificación (queda `rebotado` sin envío), nunca se duplica;
+ *  - `enviar` falla con rechazo EXPLÍCITO de Gmail (400/401/403/404/429): no salió -> se revierte a `pendiente`
+ *    (limpiando reboteEnviadoEn para no auto-bloquearse con el cooldown) y se relanza (el poller decide);
+ *  - `enviar` falla de forma AMBIGUA (timeout, reset de red, 5xx, forma desconocida): pudo haber salido -> se conserva
+ *    `rebotado` + reboteEnviadoEn, se loguea warn `envio_ambiguo` y NO se reintenta.
+ * Un rebote enviado no se deshace y duplicarlo a un tercero es peor que no avisar.
  *
  * Privacidad: se loguean ids, dominio del remitente y decisión; nunca headers, cuerpos, asunto ni mails completos.
  */
@@ -122,6 +125,15 @@ export async function procesarMensaje(msg: MensajeGmail, deps: DepsProcesar): Pr
   try {
     await deps.enviar(aviso);
   } catch (e) {
+    if (!esRechazoExplicitoHttp(e)) {
+      // AMBIGUO (timeout, reset, 5xx, forma desconocida): Gmail pudo haber aceptado el mensaje. Se CONSERVA
+      // `rebotado` + reboteEnviadoEn y NO se reintenta: preferimos perder un aviso a duplicarlo a un tercero.
+      log.warn(
+        { gmailMessageId: msg.id, dominio, accion: "rebotado", causal, envio_ambiguo: true, err: sanitizarError(e) },
+        "el envío del rebote falló de forma ambigua: se conserva 'rebotado' y no se reintenta",
+      );
+      return { accion: "rebotado", causal };
+    }
     try {
       await repo.marcar(fila.id, { estado: "pendiente", reboteEnviadoEn: null });
     } catch (revertir) {

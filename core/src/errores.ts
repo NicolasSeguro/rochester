@@ -97,3 +97,14 @@ export function detalleError(e: unknown): DetalleError {
 }
 
 export const clasificarError = (e: unknown): ClaseError => detalleError(e).clase;
+
+const RECHAZOS_DEFINITIVOS = new Set([400, 401, 403, 404, 429]);
+
+/**
+ * ¿Gmail contestó con un rechazo explícito (400/401/403/404/429)? Solo así sabemos que el mensaje NO salió.
+ * Timeouts, resets, 5xx y formas desconocidas son ambiguos: pudo haber salido.
+ */
+export function esRechazoExplicitoHttp(e: unknown): boolean {
+  const p = pistas(e);
+  return !p.timeout && p.status.some((s) => RECHAZOS_DEFINITIVOS.has(s));
+}
