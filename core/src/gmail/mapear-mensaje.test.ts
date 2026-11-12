@@ -50,7 +50,15 @@ describe("mapearMensaje", () => {
     expect(m.asunto).toBe("Factura 0001-00001234");
     expect(m.from).toBe("Proveedor SA <facturas@prov.com>");
     expect(m.adjuntos).toEqual([
-      { nombre: "factura.pdf", mimeType: "application/pdf", attachmentId: "ANGjdJ_att1", tamano: 45123 },
+      {
+        nombre: "factura.pdf",
+        mimeType: "application/pdf",
+        attachmentId: "ANGjdJ_att1",
+        data: null,
+        contentId: null,
+        inline: false,
+        tamano: 45123,
+      },
     ]);
   });
 
@@ -84,7 +92,7 @@ describe("mapearMensaje", () => {
     expect(m.adjuntos.map((a) => a.attachmentId)).toEqual(["att-logo", "att-a", "att-b"]);
   });
 
-  it("ignora partes con filename pero sin attachmentId (adjunto inline en body.data)", () => {
+  it("adjunto chico con filename y body.data (sin attachmentId) se conserva con su data", () => {
     const m = mapearMensaje({
       id: "m3",
       threadId: "t3",
@@ -95,7 +103,130 @@ describe("mapearMensaje", () => {
         parts: [{ mimeType: "text/plain", filename: "nota.txt", body: { size: 3, data: "YWJj" } }],
       },
     });
+    expect(m.adjuntos).toEqual([
+      { nombre: "nota.txt", mimeType: "text/plain", attachmentId: null, data: "YWJj", contentId: null, inline: false, tamano: 3 },
+    ]);
+  });
+
+  it("PDF con attachmentId pero filename vacío se conserva (nombre desde Content-Type name=)", () => {
+    const m = mapearMensaje({
+      id: "m9",
+      threadId: "t9",
+      internalDate: "1",
+      payload: {
+        mimeType: "multipart/mixed",
+        headers: HEADERS_BASE,
+        parts: [
+          {
+            mimeType: "application/pdf",
+            filename: "",
+            headers: [{ name: "Content-Type", value: "application/pdf; name=\"Factura A.pdf\"" }],
+            body: { attachmentId: "att-pdf", size: 500 },
+          },
+          {
+            mimeType: "application/pdf",
+            filename: "",
+            headers: [{ name: "Content-Disposition", value: "attachment; filename=otra.pdf" }],
+            body: { attachmentId: "att-pdf2", size: 1 },
+          },
+          { mimeType: "application/pdf", filename: "", body: { attachmentId: "att-pdf3", size: 1 } },
+        ],
+      },
+    });
+    expect(m.adjuntos.map((a) => [a.attachmentId, a.nombre])).toEqual([
+      ["att-pdf", "Factura A.pdf"],
+      ["att-pdf2", "otra.pdf"],
+      ["att-pdf3", "sin-nombre"],
+    ]);
+    expect(m.omitidas).toBe(0);
+  });
+
+  it("logo de firma con Content-ID: se conserva pero marcado inline con su contentId", () => {
+    const m = mapearMensaje({
+      id: "m10",
+      threadId: "t10",
+      internalDate: "1",
+      payload: {
+        mimeType: "multipart/related",
+        headers: HEADERS_BASE,
+        parts: [
+          {
+            mimeType: "image/png",
+            filename: "logo.png",
+            headers: [
+              { name: "Content-Disposition", value: "inline; filename=\"logo.png\"" },
+              { name: "content-id", value: "<logo123@firma>" },
+            ],
+            body: { attachmentId: "att-logo", size: 2000 },
+          },
+        ],
+      },
+    });
+    expect(m.adjuntos).toEqual([
+      {
+        nombre: "logo.png",
+        mimeType: "image/png",
+        attachmentId: "att-logo",
+        data: null,
+        contentId: "<logo123@firma>",
+        inline: true,
+        tamano: 2000,
+      },
+    ]);
+  });
+
+  it("imagen sin filename ni Content-ID (foto de factura) se conserva, no inline", () => {
+    const m = mapearMensaje({
+      id: "m11",
+      threadId: "t11",
+      internalDate: "1",
+      payload: { parts: [{ mimeType: "image/jpeg", filename: "", body: { attachmentId: "att-img", size: 9 } }] },
+    });
+    expect(m.adjuntos).toHaveLength(1);
+    expect(m.adjuntos[0]).toMatchObject({ nombre: "sin-nombre", mimeType: "image/jpeg", inline: false });
+  });
+
+  it("parte message/rfc822 con filename se conserva y se recorre su contenido", () => {
+    const m = mapearMensaje({
+      id: "m12",
+      threadId: "t12",
+      internalDate: "1",
+      payload: {
+        mimeType: "multipart/mixed",
+        headers: HEADERS_BASE,
+        parts: [
+          {
+            mimeType: "message/rfc822",
+            filename: "reenviado.eml",
+            body: { attachmentId: "att-eml", size: 70000 },
+            parts: [{ mimeType: "application/pdf", filename: "adentro.pdf", body: { attachmentId: "att-in", size: 5 } }],
+          },
+        ],
+      },
+    });
+    expect(m.adjuntos.map((a) => [a.nombre, a.mimeType])).toEqual([
+      ["reenviado.eml", "message/rfc822"],
+      ["adentro.pdf", "application/pdf"],
+    ]);
+  });
+
+  it("cuerpos de texto y partes multipart no son adjuntos; un binario sin nombre con attachmentId se cuenta en omitidas", () => {
+    const m = mapearMensaje({
+      id: "m13",
+      threadId: "t13",
+      internalDate: "1",
+      payload: {
+        mimeType: "multipart/mixed",
+        headers: HEADERS_BASE,
+        parts: [
+          { mimeType: "text/plain", filename: "", body: { size: 3, data: "YWJj" } },
+          { mimeType: "text/html", filename: "", body: { size: 3, data: "YWJj" } },
+          { mimeType: "application/zip", filename: "", body: { attachmentId: "att-zip", size: 7 } },
+        ],
+      },
+    });
     expect(m.adjuntos).toEqual([]);
+    expect(m.omitidas).toBe(1);
   });
 
   it("mensaje simple sin partes ni adjuntos", () => {
@@ -121,7 +252,15 @@ describe("mapearMensaje", () => {
       },
     });
     expect(m.adjuntos).toEqual([
-      { nombre: "solo.pdf", mimeType: "application/pdf", attachmentId: "att-solo", tamano: 99 },
+      {
+        nombre: "solo.pdf",
+        mimeType: "application/pdf",
+        attachmentId: "att-solo",
+        data: null,
+        contentId: null,
+        inline: false,
+        tamano: 99,
+      },
     ]);
   });
 
@@ -157,7 +296,15 @@ describe("mapearMensaje", () => {
       payload: { parts: [{ filename: "x.bin", body: { attachmentId: "att-x" } }] },
     });
     expect(m.adjuntos).toEqual([
-      { nombre: "x.bin", mimeType: "application/octet-stream", attachmentId: "att-x", tamano: 0 },
+      {
+        nombre: "x.bin",
+        mimeType: "application/octet-stream",
+        attachmentId: "att-x",
+        data: null,
+        contentId: null,
+        inline: false,
+        tamano: 0,
+      },
     ]);
   });
 

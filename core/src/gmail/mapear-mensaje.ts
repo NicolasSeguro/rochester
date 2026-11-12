@@ -18,15 +18,53 @@ export type MensajeApi = {
   payload?: PartePayloadApi | null;
 };
 
-function juntarAdjuntos(parte: PartePayloadApi, acc: AdjuntoGmail[]): void {
-  const attachmentId = parte.body?.attachmentId;
-  if (parte.filename && attachmentId) {
-    acc.push({
-      nombre: parte.filename,
-      mimeType: parte.mimeType ?? "application/octet-stream",
-      attachmentId,
-      tamano: parte.body?.size ?? 0,
-    });
+function paramDe(valor: string | undefined, nombre: string): string | null {
+  if (!valor) return null;
+  const m = new RegExp(`(?:^|;)\\s*${nombre}\\s*=\\s*(?:"([^"]*)"|([^;\\s]+))`, "i").exec(valor);
+  const v = (m?.[1] ?? m?.[2])?.trim();
+  return v ? v : null;
+}
+
+function headersDe(parte: PartePayloadApi): Header[] {
+  return (parte.headers ?? [])
+    .filter((h): h is { name: string; value?: string | null } => typeof h.name === "string")
+    .map((h) => ({ name: h.name, value: h.value ?? "" }));
+}
+
+type Acumulador = { adjuntos: AdjuntoGmail[]; omitidas: number };
+
+/**
+ * Una parte NO multipart con attachmentId o data es adjunto si tiene filename, o es PDF, o es imagen.
+ * Un binario con attachmentId que no cumple se cuenta en `omitidas` (nunca se descarta sin rastro).
+ */
+function juntarAdjuntos(parte: PartePayloadApi, acc: Acumulador): void {
+  const mimeType = parte.mimeType ?? "application/octet-stream";
+  const attachmentId = parte.body?.attachmentId || null;
+  const data = parte.body?.data || null;
+
+  if (!mimeType.toLowerCase().startsWith("multipart/") && (attachmentId || data)) {
+    const hs = headersDe(parte);
+    const disposicion = getHeader(hs, "Content-Disposition");
+    const nombre =
+      parte.filename ||
+      paramDe(getHeader(hs, "Content-Type"), "name") ||
+      paramDe(disposicion, "filename") ||
+      null;
+    const tipo = mimeType.toLowerCase();
+    if (nombre || tipo === "application/pdf" || tipo.startsWith("image/")) {
+      const contentId = getHeader(hs, "Content-ID")?.trim() || null;
+      acc.adjuntos.push({
+        nombre: nombre ?? "sin-nombre",
+        mimeType,
+        attachmentId,
+        data,
+        contentId,
+        inline: /^\s*inline/i.test(disposicion ?? "") || contentId !== null,
+        tamano: parte.body?.size ?? 0,
+      });
+    } else if (attachmentId) {
+      acc.omitidas += 1;
+    }
   }
   for (const hija of parte.parts ?? []) juntarAdjuntos(hija, acc);
 }
@@ -42,8 +80,8 @@ export function mapearMensaje(api: MensajeApi): MensajeGmail {
     .filter((h): h is { name: string; value?: string | null } => typeof h.name === "string")
     .map((h) => ({ name: h.name, value: h.value ?? "" }));
 
-  const adjuntos: AdjuntoGmail[] = [];
-  if (api.payload) juntarAdjuntos(api.payload, adjuntos);
+  const acc: Acumulador = { adjuntos: [], omitidas: 0 };
+  if (api.payload) juntarAdjuntos(api.payload, acc);
 
   return {
     id: api.id,
@@ -51,7 +89,8 @@ export function mapearMensaje(api: MensajeApi): MensajeGmail {
     headers,
     asunto: getHeader(headers, "Subject") ?? null,
     from: getHeader(headers, "From") ?? null,
-    adjuntos,
+    adjuntos: acc.adjuntos,
     fechaInterna: new Date(ms),
+    omitidas: acc.omitidas,
   };
 }

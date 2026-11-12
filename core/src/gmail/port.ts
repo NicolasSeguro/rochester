@@ -1,9 +1,17 @@
 import type { Header } from "../gate/headers.js";
 
+/** Metadata de una parte adjunta. El contenido NO se descarga acá. */
 export type AdjuntoGmail = {
   nombre: string;
   mimeType: string;
-  attachmentId: string;
+  /** Id para descargar por attachments.get. Null si Gmail inlineó el contenido en `data`. */
+  attachmentId: string | null;
+  /** Contenido base64url cuando Gmail lo inlineó (adjuntos chicos). */
+  data: string | null;
+  /** Header Content-ID (ej. "<logo@firma>"): permite ignorar logos de firma aguas abajo. */
+  contentId: string | null;
+  /** Content-Disposition inline o con contentId. */
+  inline: boolean;
   tamano: number;
 };
 
@@ -17,6 +25,8 @@ export type MensajeGmail = {
   from: string | null;
   adjuntos: AdjuntoGmail[];
   fechaInterna: Date;
+  /** Partes con attachmentId que parecían adjuntos pero no cumplen el criterio (binario sin nombre ni tipo PDF/imagen). */
+  omitidas: number;
 };
 
 /** `raw` es el mensaje RFC 2822 codificado en base64url. */
