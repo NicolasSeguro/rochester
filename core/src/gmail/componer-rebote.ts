@@ -26,7 +26,10 @@ const MAX_REFERENCIAS = 10;
 const MAX_LARGO_ID = 250;
 const MAX_BYTES_PALABRA = 45; // 45 bytes -> 60 chars base64 -> encoded-word de 72 (<= 75, RFC 2047)
 const EMAIL_ESTRICTO = /^[^\s<>,"';()]+@[^\s<>,"';()]+\.[^\s<>,"';()]+$/;
-const ID_MENSAJE = /^<[^<>\s]+>$/;
+const ASCII_IMPRIMIBLE = /^[\x21-\x7e]+$/;
+const ID_MENSAJE = /^<[\x21-\x3b\x3d\x3f-\x7e]+>$/; // ASCII imprimible sin espacios ni < >
+const LOCAL_AUTOMATICO = /mailer-daemon|postmaster|no-?reply|do-?not-?reply/i;
+const MAX_LINEA = 78;
 const CONTROL = new RegExp("[\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]", "g");
 
 const colapsar = (s: string) => s.replace(CONTROL, " ").replace(/\s+/g, " ").trim();
@@ -54,12 +57,32 @@ function cuerpoPorCausal(causal: CausalRebotable): string[] {
   }
 }
 
+/** Decodifica encoded-words RFC 2047 (B/Q). Las inválidas quedan literales. */
+function decodificarPalabras(texto: string): string {
+  const palabra = "=\\?[^?\\s]+\\?[BbQq]\\?[^?\\s]*\\?=";
+  const unido = texto.replace(new RegExp(`(${palabra})\\s+(?=${palabra})`, "g"), "$1");
+  return unido.replace(/=\?([^?\s]+)\?([BbQq])\?([^?\s]*)\?=/g, (m, charset: string, enc: string, txt: string) => {
+    try {
+      const bytes =
+        enc.toUpperCase() === "B"
+          ? Buffer.from(txt, "base64")
+          : Buffer.from(
+              txt.replace(/_/g, " ").replace(/=([0-9A-Fa-f]{2})/g, (_x, hex: string) => String.fromCharCode(parseInt(hex, 16))),
+              "latin1",
+            );
+      return new TextDecoder(charset, { fatal: true }).decode(bytes);
+    } catch {
+      return m;
+    }
+  });
+}
+
 /** Asunto de la respuesta: sin CR/LF ni control, truncado, y encoded-word UTF-8 si no es ASCII. */
 function codificarAsunto(original: string | null): string {
-  const limpio = Array.from(colapsar(original ?? "")).slice(0, MAX_ASUNTO).join("").trim();
+  const limpio = Array.from(colapsar(decodificarPalabras(original ?? ""))).slice(0, MAX_ASUNTO).join("").trim();
   const base = limpio === "" ? "(sin asunto)" : limpio;
   const completo = /^re:/i.test(base) ? base : `Re: ${base}`;
-  if (/^[\x20-\x7e]*$/.test(completo)) return completo;
+  if (/^[\x20-\x7e]*$/.test(completo)) return plegarAscii(completo);
 
   // RFC 2047: palabras de <= 75 chars, partidas por code point (nunca en medio de un carácter multibyte).
   const palabras: string[] = [];
@@ -73,6 +96,23 @@ function codificarAsunto(original: string | null): string {
   }
   if (actual) palabras.push(actual);
   return palabras.map((p) => `=?UTF-8?B?${Buffer.from(p, "utf8").toString("base64")}?=`).join("\r\n ");
+}
+
+/** Pliega un asunto ASCII en espacios para que ninguna línea del header pase de ~78 columnas. */
+function plegarAscii(valor: string): string {
+  const [primera = "", ...resto] = valor.split(" ");
+  const lineas: string[] = [];
+  let linea = `Subject: ${primera}`;
+  for (const w of resto) {
+    if (linea.length + 1 + w.length > MAX_LINEA) {
+      lineas.push(linea);
+      linea = ` ${w}`;
+    } else {
+      linea += ` ${w}`;
+    }
+  }
+  lineas.push(linea);
+  return lineas.join("\r\n").slice("Subject: ".length);
 }
 
 function idValido(s: string): boolean {
@@ -95,6 +135,11 @@ function base64En76(texto: string): string {
 /**
  * Compone el rebote como mensaje RFC 2822 de texto plano, en base64url. Pura: no envía nada.
  * El cuerpo no cita el original, no menciona reglas internas ni el contenido del maestro.
+ *
+ * Defensa en profundidad (además del Gate):
+ *  - Destino y Message-ID/References deben ser ASCII imprimible (`[\x21-\x7e]`); NUL, controles, U+0085 y no-ASCII se rechazan (destino) u omiten (ids).
+ *  - Se lanza si el destino es la propia casilla o una dirección automática (mailer-daemon, postmaster, no-reply, do-not-reply).
+ *  - El asunto entrante se decodifica (RFC 2047), se sanea, se trunca y se re-codifica; los ASCII largos se pliegan a ~78 columnas.
  */
 export function componerRebote(e: EntradaRebote): RespuestaSaliente {
   const causal: string = e.causal;
@@ -104,11 +149,15 @@ export function componerRebote(e: EntradaRebote): RespuestaSaliente {
   const lineasCuerpo = cuerpoPorCausal(e.causal);
 
   const para = extraerEmail(e.from);
-  if (!para || !EMAIL_ESTRICTO.test(para)) {
+  if (!para || !ASCII_IMPRIMIBLE.test(para) || !EMAIL_ESTRICTO.test(para)) {
     throw new Error("No se pudo determinar un destinatario único y válido desde el From original");
   }
   const desde = e.casillaPropia.trim();
   if (!EMAIL_ESTRICTO.test(desde)) throw new Error("casillaPropia inválida");
+  if (para === desde.toLowerCase()) throw new Error("No se responde a la propia casilla (riesgo de loop)");
+  if (LOCAL_AUTOMATICO.test(para.slice(0, para.lastIndexOf("@")))) {
+    throw new Error("No se responde a direcciones automáticas (mailer-daemon, postmaster, no-reply)");
+  }
 
   const contacto = colapsar(e.contactoSoporte ?? "").slice(0, 200);
   const cuerpo = [

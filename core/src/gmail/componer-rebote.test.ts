@@ -253,3 +253,85 @@ describe("componerRebote - asunto", () => {
     expect(v.startsWith("Re: AAAA")).toBe(true);
   });
 });
+
+describe("componerRebote - endurecimiento de destinatario y tokens", () => {
+  it("rechaza destinatario con caracteres fuera de ASCII imprimible (NUL, U+0085, no ASCII)", () => {
+    for (const from of ["a\u0000b@prov.com", "a\u0085b@prov.com", "ñandú@prov.com", "x@prové.com"]) {
+      expect(() => componerRebote({ ...base, from })).toThrow(/destinatario/i);
+    }
+  });
+
+  it("rechaza responder a la propia casilla (case-insensitive)", () => {
+    expect(() => componerRebote({ ...base, from: "Recepcion@Rochester.example" })).toThrow(/propia|loop/i);
+  });
+
+  it("rechaza responder a direcciones automáticas", () => {
+    for (const from of [
+      "mailer-daemon@prov.com",
+      "MAILER-DAEMON@googlemail.com",
+      "postmaster@prov.com",
+      "no-reply@prov.com",
+      "noreply@prov.com",
+      "do-not-reply@prov.com",
+      "no-reply-facturas@prov.com",
+    ]) {
+      expect(() => componerRebote({ ...base, from })).toThrow(/autom/i);
+    }
+  });
+
+  it("no rechaza direcciones normales parecidas", () => {
+    expect(() => componerRebote({ ...base, from: "reply@prov.com" })).not.toThrow();
+    expect(() => componerRebote({ ...base, from: "noelia@prov.com" })).not.toThrow();
+  });
+
+  it("Message-ID con caracteres no imprimibles o no ASCII se omite", () => {
+    for (const mid of ["<a\u0000b@x.com>", "<a\u0085b@x.com>", "<ñ@x.com>"]) {
+      const p = parsear(componerRebote({ ...base, messageIdOriginal: mid }).raw);
+      expect(h(p, "In-Reply-To")).toHaveLength(0);
+    }
+  });
+
+  it("References descarta tokens con NUL, U+0085 o no ASCII", () => {
+    const p = parsear(componerRebote({ ...base, referencesOriginal: "<a\u0000@x.com> <b\u0085@x.com> <ñ@x.com> <ok@x.com>" }).raw);
+    expect(h(p, "References")[0]?.value).toBe("<ok@x.com> <abc123@proveedor.com>");
+  });
+});
+
+describe("componerRebote - asunto: folding y encoded-words entrantes", () => {
+  it("asunto ASCII con espacios se pliega a <= 78 columnas y se desplega al original", () => {
+    const original = Array.from({ length: 14 }, (_, i) => `palabra${i}`).join(" ");
+    const p = parsear(componerRebote({ ...base, asunto: original }).raw);
+    const lineas = p.rawMsg.split("\r\n\r\n")[0]!.split("\r\n");
+    const i = lineas.findIndex((l) => l.startsWith("Subject:"));
+    let n = i;
+    expect(lineas[n]!.length).toBeLessThanOrEqual(78);
+    while (/^[ \t]/.test(lineas[n + 1] ?? "")) {
+      n++;
+      expect(lineas[n]!.length).toBeLessThanOrEqual(78);
+    }
+    expect(n).toBeGreaterThan(i);
+    expect(h(p, "Subject")[0]?.value.replace(/\s+/g, " ")).toBe(`Re: ${original}`);
+  });
+
+  it("decodifica encoded-words B entrantes antes de agregar Re: (sin doble codificación)", () => {
+    const enc = "=?UTF-8?B?" + Buffer.from("Factura Nº 5", "utf8").toString("base64") + "?=";
+    const p = parsear(componerRebote({ ...base, asunto: enc }).raw);
+    expect(decodificarAsunto(h(p, "Subject")[0]!.value)).toBe("Re: Factura Nº 5");
+  });
+
+  it("decodifica encoded-words Q y une palabras adyacentes", () => {
+    const p = parsear(componerRebote({ ...base, asunto: "=?UTF-8?Q?Factura_N=C2=BA?= =?UTF-8?Q?_7?=" }).raw);
+    expect(decodificarAsunto(h(p, "Subject")[0]!.value)).toBe("Re: Factura Nº 7");
+  });
+
+  it("encoded-word con CRLF decodificado no inyecta headers", () => {
+    const enc = "=?UTF-8?B?" + Buffer.from("x\r\nBcc: a@b.com", "utf8").toString("base64") + "?=";
+    const p = parsear(componerRebote({ ...base, asunto: enc }).raw);
+    expect(h(p, "Bcc")).toHaveLength(0);
+  });
+
+  it("encoded-word inválido queda como texto literal sin romper", () => {
+    const p = parsear(componerRebote({ ...base, asunto: "=?UTF-8?X?zzz?=" }).raw);
+    expect(h(p, "Subject")[0]?.value).toBe("Re: =?UTF-8?X?zzz?=");
+  });
+});
