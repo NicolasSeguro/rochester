@@ -1,10 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { readFile } from "node:fs/promises";
-import { extname } from "node:path";
+import { basename, extname } from "node:path";
 import { loteSchema, type LoteExtraido } from "./schema.js";
 
-const SYSTEM = `Sos un extractor de datos de comprobantes fiscales argentinos (facturas, notas de crédito/débito).
+export const PROMPT_SISTEMA = `Sos un extractor de datos de comprobantes fiscales argentinos (facturas, notas de crédito/débito).
 Tu única tarea es TRANSCRIBIR lo que está impreso en el documento. No decidís nada: otra capa valida y autoriza.
 
 Reglas:
@@ -33,30 +33,67 @@ export type ResultadoExtraccion = {
   tokensSalida: number;
 };
 
-async function bloqueArchivo(ruta: string): Promise<Anthropic.ContentBlockParam> {
-  const ext = extname(ruta).toLowerCase();
-  const data = (await readFile(ruta)).toString("base64");
-  if (ext === ".pdf") {
+export const TEXTO_USUARIO = "Extraé los comprobantes de este archivo.";
+
+export type MediaTypeExtraible = "application/pdf" | (typeof MEDIA)[keyof typeof MEDIA];
+
+/**
+ * Cliente mínimo: solo `messages.parse`. Se usa `Pick<Anthropic, "messages">` y no una interfaz propia porque
+ * `parse` es genérico (infiere `parsed_output` desde `output_config.format`); reescribir esa firma a mano
+ * obligaría a casts en producción. Los tests inyectan un fake con un cast acotado en el propio test.
+ */
+export type ClienteExtraccion = Pick<Anthropic, "messages">;
+
+/** Pura. PDF => `document`; imágenes => `image` con su media_type. Base64 estándar (no base64url). */
+export function construirBloqueArchivo({
+  bytes,
+  mediaType,
+}: {
+  bytes: Buffer;
+  mediaType: MediaTypeExtraible;
+}): Anthropic.ContentBlockParam {
+  const data = bytes.toString("base64");
+  if (mediaType === "application/pdf") {
     return { type: "document", source: { type: "base64", media_type: "application/pdf", data } };
   }
+  if (!Object.values(MEDIA).includes(mediaType)) throw new Error(`Media type no soportado: ${String(mediaType)}`);
+  return { type: "image", source: { type: "base64", media_type: mediaType, data } };
+}
+
+function mediaTypeDeRuta(ruta: string): MediaTypeExtraible {
+  const ext = extname(ruta).toLowerCase();
+  if (ext === ".pdf") return "application/pdf";
   const media = MEDIA[ext];
   if (!media) throw new Error(`Extensión no soportada: ${ext}`);
-  return { type: "image", source: { type: "base64", media_type: media, data } };
+  return media;
 }
 
 export async function extraerFacturas(
-  client: Anthropic,
+  client: ClienteExtraccion,
   modelo: string,
   ruta: string,
+): Promise<ResultadoExtraccion> {
+  const mediaType = mediaTypeDeRuta(ruta);
+  return extraerFacturasDeBytes(client, modelo, { bytes: await readFile(ruta), mediaType, nombre: basename(ruta) });
+}
+
+/**
+ * `nombre` es informativo para quien llama (logs propios); NO se manda a la IA ni se usa en mensajes de error
+ * (los nombres de archivo son contenido del proveedor).
+ */
+export async function extraerFacturasDeBytes(
+  client: ClienteExtraccion,
+  modelo: string,
+  { bytes, mediaType }: { bytes: Buffer; mediaType: MediaTypeExtraible; nombre?: string },
 ): Promise<ResultadoExtraccion> {
   const response = await client.messages.parse({
     model: modelo,
     max_tokens: 16000,
-    system: SYSTEM,
+    system: PROMPT_SISTEMA,
     messages: [
       {
         role: "user",
-        content: [await bloqueArchivo(ruta), { type: "text", text: "Extraé los comprobantes de este archivo." }],
+        content: [construirBloqueArchivo({ bytes, mediaType }), { type: "text", text: TEXTO_USUARIO }],
       },
     ],
     output_config: { format: zodOutputFormat(loteSchema) },
