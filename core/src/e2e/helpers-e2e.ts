@@ -3,6 +3,10 @@ import type { EntradaMaestro } from "../gate/evaluar-remitente.js";
 import { crearGmailPort, type GmailClientMinimo } from "../gmail/adapter.js";
 import type { MensajeApi, PartePayloadApi } from "../gmail/mapear-mensaje.js";
 import type { MensajeGmail } from "../gmail/port.js";
+import { crearExtraccion } from "../extraccion/crear-extraccion.js";
+import type { ClienteExtraccion } from "../extraccion/extraer.js";
+import type { FacturaExtraida } from "../extraccion/schema.js";
+import { crearFacturasRepoMemoria } from "../facturas/repo-memoria.js";
 import { crearMensajesRepoMemoria } from "../mensajes/repo-memoria.js";
 import { crearPoller, type Agenda, type ResultadoCiclo } from "../poller/poller.js";
 
@@ -41,6 +45,8 @@ export type EspecMensaje = {
   extra?: [string, string][];
   /** Agrega una parte PDF con attachmentId. */
   pdf?: { nombre: string; attachmentId: string; tamano?: number };
+  /** Agrega varias partes PDF (además de `pdf`). */
+  pdfs?: { nombre: string; attachmentId: string; tamano?: number }[];
 };
 
 const mailDe = (from: string): string => /<([^>]+)>/.exec(from)?.[1] ?? from.trim();
@@ -80,20 +86,20 @@ export function mensajeApi(e: EspecMensaje): MensajeApi {
       parts: [texto("text/plain", "Adjunto la factura.\r\n"), texto("text/html", "<div>Adjunto la factura.</div>")],
     },
   ];
-  if (e.pdf) {
+  [...(e.pdf ? [e.pdf] : []), ...(e.pdfs ?? [])].forEach((pdf, i) => {
     partes.push({
-      partId: "1",
+      partId: String(i + 1),
       mimeType: "application/pdf",
-      filename: e.pdf.nombre,
+      filename: pdf.nombre,
       headers: [
-        { name: "Content-Type", value: `application/pdf; name="${e.pdf.nombre}"` },
-        { name: "Content-Disposition", value: `attachment; filename="${e.pdf.nombre}"` },
+        { name: "Content-Type", value: `application/pdf; name="${pdf.nombre}"` },
+        { name: "Content-Disposition", value: `attachment; filename="${pdf.nombre}"` },
         { name: "Content-Transfer-Encoding", value: "base64" },
         { name: "X-Attachment-Id", value: "f_abc" },
       ],
-      body: { attachmentId: e.pdf.attachmentId, size: e.pdf.tamano ?? 48_213 },
+      body: { attachmentId: pdf.attachmentId, size: pdf.tamano ?? 48_213 },
     });
-  }
+  });
   return {
     id: e.id,
     threadId: `th-${e.id}`,
@@ -119,6 +125,9 @@ export function crearGmailFalso() {
   const getCalls = new Map<string, number>();
   let listCalls = 0;
   let intentosEnvio = 0;
+  let descargasAdjuntos = 0;
+  /** Contenido de los adjuntos por attachmentId (lo que devuelve `attachments.get`). */
+  const archivos = new Map<string, Buffer>();
   const control = {
     /** Si está seteado, `list` lanza esto (persistente hasta que se limpie). */
     errorList: null as unknown,
@@ -157,7 +166,14 @@ export function crearGmailFalso() {
           enviados.push({ threadId: p.requestBody.threadId, raw: p.requestBody.raw });
           return { data: { id: `sent-${enviados.length}` } };
         },
-        attachments: { get: async () => ({ data: {} }) },
+        attachments: {
+          async get(p) {
+            descargasAdjuntos++;
+            const b = archivos.get(p.id);
+            if (!b) return { data: {} };
+            return { data: { data: b.toString("base64url") } };
+          },
+        },
       },
     },
   };
@@ -169,6 +185,9 @@ export function crearGmailFalso() {
     getCalls,
     listCalls: () => listCalls,
     intentosEnvio: () => intentosEnvio,
+    archivos,
+    /** Cuántas veces se llamó a `attachments.get` (descargas reales de adjuntos). */
+    descargasAdjuntos: () => descargasAdjuntos,
     /** Deposita un mensaje en INBOX. */
     recibir: (e: EspecMensaje) => buzon.push({ ms: e.ms, api: mensajeApi(e) }),
   };
@@ -202,7 +221,73 @@ export function decodificarRaw(raw: string) {
 
 // ─── Harness: Gmail falso -> crearGmailPort -> crearPoller -> procesarMensaje -> repo en memoria ─────
 
+// ─── IA falsa + facturas para la extracción ──────────────────────────────────────────────────────────
+
+const conDv = (b: string) => {
+  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const s = pesos.reduce((a, p, i) => a + p * Number(b[i]), 0);
+  const dv = 11 - (s % 11);
+  return `${b}${dv === 11 ? 0 : dv}`;
+};
+export const CUIT_EMISOR = conDv("2012345678");
+export const CUIT_RECEPTOR = conDv("3071234567");
+
+/** Factura extraída plausible (sumas cerradas, CUIT válidos). `n` diferencia número y CAE (clave de dedup). */
+export function facturaFake(n: number, o: { total?: number; es?: boolean } = {}): FacturaExtraida {
+  return {
+    es_comprobante: o.es ?? true,
+    tipo: "factura",
+    letra: "A",
+    punto_venta: "00004",
+    numero: String(n).padStart(8, "0"),
+    fecha_emision: "2026-03-05",
+    fecha_vencimiento_pago: null,
+    emisor: { cuit: CUIT_EMISOR, razon_social: "Proveedor Acme SA" },
+    receptor: { cuit: CUIT_RECEPTOR, razon_social: "Rochester" },
+    cae: String(n).padStart(14, "7"),
+    cae_vencimiento: null,
+    moneda: "ARS",
+    importes: { neto_gravado: 100, no_gravado: null, exento: null, iva_total: 21, otros_tributos: null, total: o.total ?? 121 },
+    alicuotas: [],
+    observaciones: [],
+  };
+}
+
+/** Error con la forma del SDK de Anthropic (nombre de clase + status), como lo clasifica `clasificarError`. */
+export const errorAnthropic = (status: number, name: string) => Object.assign(new Error("error del proveedor (cuerpo con datos)"), { name, status });
+
+/**
+ * Cliente de Anthropic falso: `messages.parse` decodifica el archivo que recibe (el PDF falso es `%PDF-<tag>`) y responde
+ * lo configurado para ese tag: facturas (respuesta válida con `usage`) o un Error para lanzar. Cuenta las llamadas.
+ */
+export function crearIaFalsa() {
+  const respuestas = new Map<string, FacturaExtraida[] | Error>();
+  const llamadas: string[] = [];
+  const client = {
+    messages: {
+      async parse(params: { messages: { content: { type: string; source?: { data: string } }[] }[] }) {
+        const bloque = params.messages[0]!.content.find((c) => c.source);
+        const tag = Buffer.from(bloque!.source!.data, "base64").toString("latin1").replace(/^%PDF-/, "");
+        llamadas.push(tag);
+        const r = respuestas.get(tag);
+        if (r instanceof Error) throw r;
+        if (!r) throw new Error(`IA falsa: sin respuesta para ${tag}`);
+        return {
+          stop_reason: "end_turn",
+          stop_details: null,
+          parsed_output: { facturas: r },
+          model: "modelo-falso",
+          usage: { input_tokens: 100, output_tokens: 20 },
+        };
+      },
+    },
+  } as unknown as ClienteExtraccion;
+  return { client, respuestas, llamadas };
+}
+
 export type OpcionesFlujo = {
+  /** Enciende la extracción (equivale a EXTRACCION_ENABLED=true) con IA y repo de facturas falsos. */
+  extraccion?: { maxAdjuntos?: number; maxBytes?: number } | true;
   maestro?: EntradaMaestro[];
   dryRun?: boolean;
   tamanoLote?: number;
@@ -226,6 +311,9 @@ export function montarFlujo(o: OpcionesFlujo = {}) {
     maestro: { [TENANT]: o.maestro ?? MAESTRO_DEFAULT },
   });
 
+  const ia = crearIaFalsa();
+  const facturas = crearFacturasRepoMemoria({ empresas: { [TENANT]: [] } });
+
   const logs = { info: [] as object[], warn: [] as object[], error: [] as object[] };
   const log = {
     info: (x: object, msg?: string) => void logs.info.push({ ...x, msg }),
@@ -236,6 +324,18 @@ export function montarFlujo(o: OpcionesFlujo = {}) {
   /** Lo que realmente llegó al Gate (ya mapeado por el adapter), en orden. */
   const vistos: MensajeGmail[] = [];
   const agenda: Agenda = { programar: () => () => {} }; // sin timers reales: los ciclos se disparan a mano
+  const ext =
+    o.extraccion === undefined
+      ? undefined
+      : crearExtraccion({
+          client: ia.client,
+          modelo: "modelo-falso",
+          limites: { maxAdjuntos: (o.extraccion === true ? undefined : o.extraccion.maxAdjuntos) ?? 10, maxBytes: (o.extraccion === true ? undefined : o.extraccion.maxBytes) ?? 10_485_760 },
+          gmail,
+          facturas,
+          ahora,
+          log,
+        });
 
   const poller = crearPoller({
     gmail,
@@ -259,6 +359,7 @@ export function montarFlujo(o: OpcionesFlujo = {}) {
         dryRun: o.dryRun ?? false,
         repo,
         enviar: (r) => gmail.enviar(r),
+        ...(ext ? { extraccion: ext } : {}),
         log,
       });
     },
@@ -268,6 +369,14 @@ export function montarFlujo(o: OpcionesFlujo = {}) {
     poller,
     repo,
     gmail: gmailFalso,
+    ia,
+    facturas,
+    /** Adjunta un PDF falso al buzón: su contenido es `%PDF-<attachmentId>` y la IA responde `facturasIa` (o lanza el Error). */
+    pdf(attachmentId: string, facturasIa: FacturaExtraida[] | Error) {
+      gmailFalso.archivos.set(attachmentId, Buffer.from(`%PDF-${attachmentId}`));
+      ia.respuestas.set(attachmentId, facturasIa);
+      return { nombre: `${attachmentId}.pdf`, attachmentId };
+    },
     logs,
     vistos,
     avanzar: (ms: number) => void (reloj += ms),

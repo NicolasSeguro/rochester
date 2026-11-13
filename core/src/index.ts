@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { sql } from "drizzle-orm";
@@ -5,6 +6,8 @@ import { crearApagado } from "./apagado.js";
 import { cargarConfig } from "./config.js";
 import { crearDb } from "./db/index.js";
 import { cargarEnvOpcional } from "./env.js";
+import { crearExtraccion } from "./extraccion/crear-extraccion.js";
+import { crearFacturasRepoDrizzle } from "./facturas/repo-drizzle.js";
 import { crearContadorAmbiguos } from "./gate/ambiguos.js";
 import { procesarMensaje } from "./gate/procesar-mensaje.js";
 import { crearGmailClientDesdeConfig, crearGmailPort } from "./gmail/adapter.js";
@@ -15,6 +18,9 @@ import { healthRoutes } from "./routes/health.js";
 // Antes de leer la config: `npm run dev/start` no carga .env por sí solo (los imports no leen env al evaluarse).
 cargarEnvOpcional((ruta) => process.loadEnvFile(ruta));
 
+/** Con extracción un ciclo puede procesar varios mails con varios adjuntos (hasta ~2 min por llamada a la IA): 15 min en vez de 5. */
+const CICLO_TIMEOUT_EXTRACCION_MS = 15 * 60_000;
+
 const config = cargarConfig(process.env);
 const { db, cerrar } = crearDb(config.databaseUrl);
 
@@ -24,6 +30,9 @@ let poller: Poller | null = null;
 
 if (config.gmail === null) {
   app.log.info("polling desactivado (GMAIL_POLLING_ENABLED=false): no se lee Gmail ni se envían rebotes");
+  if (config.extraccion !== null) {
+    app.log.warn("EXTRACCION_ENABLED=true pero GMAIL_POLLING_ENABLED=false: la extracción no hace nada sin el polling");
+  }
 } else {
   const gmailConfig = config.gmail;
   const repo = crearMensajesRepoDrizzle({ execute: (q) => db.execute(q) });
@@ -39,7 +48,36 @@ if (config.gmail === null) {
 
   const ambiguos = crearContadorAmbiguos();
 
+  // Extracción de facturas (opcional, EXTRACCION_ENABLED). Apagada: el Gate se comporta exactamente como antes.
+  let extraccion: ReturnType<typeof crearExtraccion> | undefined;
+  if (config.extraccion !== null) {
+    const ex = config.extraccion;
+    // Timeout explícito de 120 s por request. maxRetries queda en el default del SDK (2 reintentos ante 429/5xx/conexión):
+    // son baratos y el poller además reintenta el mensaje entero sin contar intentos si igual falla.
+    const client = new Anthropic({ apiKey: ex.apiKey, timeout: 120_000 });
+    // Mismo estilo de adaptación que el repo de mensajes: solo se expone `execute` (y la transacción de drizzle).
+    const facturas = crearFacturasRepoDrizzle({
+      execute: (q) => db.execute(q),
+      transaction: (fn) => db.transaction((tx) => fn({ execute: (q) => tx.execute(q) })),
+    });
+    extraccion = crearExtraccion({
+      client,
+      modelo: ex.modelo,
+      limites: { maxAdjuntos: ex.maxAdjuntos, maxBytes: ex.maxBytes },
+      gmail,
+      facturas,
+      ahora: () => new Date(),
+      log: app.log,
+    });
+    // Sin la API key en el log.
+    app.log.info(`extraccion: ON (modelo ${ex.modelo}, maxAdjuntos ${ex.maxAdjuntos}, maxBytes ${ex.maxBytes})`);
+    app.log.info(`extraccion: cicloTimeoutMs subido a ${CICLO_TIMEOUT_EXTRACCION_MS} ms (un mail con varios adjuntos puede tardar varios minutos)`);
+  } else {
+    app.log.info("extraccion: OFF (EXTRACCION_ENABLED!=true): los mails aceptados no se leen con IA");
+  }
+
   poller = crearPoller({
+    cicloTimeoutMs: extraccion ? CICLO_TIMEOUT_EXTRACCION_MS : undefined,
     gmail,
     repo,
     tenantId,
@@ -60,6 +98,7 @@ if (config.gmail === null) {
         repo,
         enviar: (r) => gmail.enviar(r),
         ambiguos,
+        ...(extraccion ? { extraccion } : {}),
         log: app.log,
       }),
   });

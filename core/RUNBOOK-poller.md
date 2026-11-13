@@ -11,7 +11,9 @@ Todo se corre desde `core/`. Los comandos y las variables de este documento est�
   - **ignorado**: no se responde nada (auto-respuestas, listas, nuestra propia casilla, From no verificable, cooldown, dry-run).
 - **Rebote:** respuesta en el mismo hilo, con `Auto-Submitted: auto-replied`, y como máximo uno por remitente cada `BOUNCE_COOLDOWN_HOURS`.
 
-**Todavía NO hace:** extraer datos de los PDF de los mails aceptados (Bloque E) ni nada contra CQR. Un mail aceptado queda en estado `aceptado` y ahí termina.
+- **Extracción (opcional, apagada por defecto):** con `EXTRACCION_ENABLED=true`, a cada mail **aceptado** se le leen los adjuntos con IA, se corren los controles determinísticos y se guardan las facturas con su checklist. Ver la sección "Extracción de facturas" más abajo. Con `false` todo funciona exactamente como antes.
+
+**Todavía NO hace:** nada contra CQR (ni lectura ni carga). Ninguna factura pasa a `autorizada`: como máximo queda `en_espera` (pendiente de validación en CQR) o `rechazada`.
 
 ## 2. Prerrequisitos
 
@@ -114,7 +116,7 @@ Todo se corre desde `core/`. Los comandos y las variables de este documento est�
 | `POLL_BATCH_SIZE` | No | `50` | Mensajes por ciclo (1 a 500). |
 | `BOUNCE_COOLDOWN_HOURS` | No | `24` | Horas mínimas entre dos rebotes al mismo remitente (número > 0). |
 | `BOUNCE_DRY_RUN` | No | `true` | `true` decide y registra pero NO envía. Solo `false` (exacto) envía de verdad. Igual que `GMAIL_POLLING_ENABLED`, solo acepta `true` o `false`: otro valor hace fallar el arranque. |
-| `EXTRACCION_ENABLED` | No | `false` | `true` activa la extracción con IA de los adjuntos. Con `false` no se llama a Anthropic y no hace falta clave, así que la demo con Gmail anda sin ella. Solo acepta `true` o `false`. Todavía no está conectada al poller: hoy solo se valida la configuración. |
+| `EXTRACCION_ENABLED` | No | `false` | `true` activa la extracción con IA de los adjuntos. Con `false` no se llama a Anthropic y no hace falta clave, así que la demo con Gmail anda sin ella. Solo acepta `true` o `false`. Necesita `GMAIL_POLLING_ENABLED=true` para hacer algo (sin polling, el arranque loguea un warn y no pasa nada). Al activarla el ciclo del poller puede durar hasta 15 min (en vez de 5) antes de marcarse `colgado`. |
 | `ANTHROPIC_API_KEY` | Solo si `EXTRACCION_ENABLED=true` | n/a | Clave de la API de Anthropic. Es un secreto: va solo en el entorno, nunca se loguea. Vacía equivale a no definida. |
 | `ANTHROPIC_MODEL` | No | `claude-sonnet-5-5` | Modelo que extrae los datos de las facturas. |
 | `EXTRACCION_MAX_ADJUNTOS` | No | `10` | Máximo de adjuntos que se extraen por mail (1 a 20). Antes de aplicar el tope se ordenan (ver "Qué adjuntos se extraen" abajo). Los que sobran se registran como omitidos (`tope_adjuntos`), no se descartan en silencio. |
@@ -152,7 +154,7 @@ EXTRACCION_MAX_BYTES=10485760
 
 ### Qué adjuntos se extraen
 
-Cuando la extracción esté conectada, de cada mail se eligen los adjuntos así. Nada se descarta en silencio: todo lo que queda afuera se registra con una razón.
+De cada mail aceptado se eligen los adjuntos así. Nada se descarta en silencio: todo lo que queda afuera se registra con una razón.
 
 - **Tipos soportados:** PDF, JPEG, PNG, WEBP y GIF. Se aceptan alias: `image/jpg` e `image/pjpeg` valen como JPEG; `application/x-pdf`, `application/acrobat` y `applications/pdf` valen como PDF.
 - **Tipos genéricos** (`application/octet-stream`, `binary/octet-stream`, `application/force-download`, `application/download`, `application/x-download` o tipo vacío): decide la extensión del nombre (`.pdf`, `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`, sin importar mayúsculas). Si la extensión es otra (`.heic`, `.zip`, `.xml`, `.html`...), se omite como `tipo_no_soportado`.
@@ -167,6 +169,49 @@ Cuando la extracción esté conectada, de cada mail se eligen los adjuntos así.
   - `tope_adjuntos`: quedó afuera por `EXTRACCION_MAX_ADJUNTOS`.
 - **Orden antes del tope:** primero los PDF (y los adjuntos a sniffear), después las imágenes sueltas y al final las imágenes inline; dentro de cada grupo se respeta el orden del mail. Así un PDF de términos y condiciones no desplaza a la factura. Cuando hay tope, lo primero que cae son las imágenes inline.
 - **Errores por adjunto:** `AdjuntoDemasiadoGrandeError` (supera el máximo al descargar) y `AdjuntoCorruptoError` (la descarga vino vacía o más corta de lo que declara Gmail) son permanentes para ese adjunto: reintentar no lo arregla.
+- **Después de descargar** se vuelven a chequear las imágenes (también las que se resolvieron por sniff): si pasan el tope o quedan bajo el piso se omiten como `imagen_demasiado_grande` / `imagen_muy_chica`, y si el sniff no reconoce el contenido, como `tipo_no_soportado`.
+
+## 4b. Extracción de facturas
+
+**Cuándo corre:** solo con `EXTRACCION_ENABLED=true`, y SOLO para mails que el Gate 0 ya **aceptó**. Rebotados, ignorados, en cooldown, con `dmarc` distinto de pass o auto-respuestas no descargan ningún adjunto ni llaman a la IA (hay tests que cuentan las llamadas).
+
+**Qué hace, en este orden:**
+1. Si el mensaje ya tiene facturas guardadas (una pasada anterior persistió y se cayó antes de marcarlo), no descarga ni llama a la IA: solo registra el resultado y lo marca `aceptado`.
+2. Elige los adjuntos extraíbles (sección anterior). Los descarga y los lee con la IA **de a uno**, en secuencia.
+3. Corre los controles determinísticos sobre lo que la IA propuso (la IA solo transcribe: nunca decide montos ni pagos) y guarda TODAS las facturas del mail en una sola transacción, con su checklist en `controles`.
+4. Recién ahí marca el mensaje `aceptado` y guarda `extraccion_resultado` + `extraccion_resumen`. Mientras tanto la fila sigue `pendiente`: si algo falla, el poller la reintenta.
+
+**Qué le pasa a cada factura:** `en_espera` (causal `pendiente_validacion_cqr`: pasó los controles, falta CQR) o `rechazada` (causal = nombres de los controles que fallaron, por ejemplo `sumas` o `cuit_emisor,cae`). Nunca `autorizada`. Un comprobante que ya existe (misma clave CUIT + tipo + letra + PV + número) no se duplica: se cuenta en `duplicadas`.
+
+**`extraccion_resultado` (columna de `mensajes_entrantes`):**
+
+| Valor | Cuándo |
+|---|---|
+| `ok` | Todos los adjuntos leídos y al menos un comprobante (o el mensaje ya tenía facturas de una pasada anterior: `yaPersistido: true`). |
+| `parcial` | Algunos adjuntos se leyeron y otros fallaron definitivamente. Lo bueno se guardó. |
+| `sin_adjuntos` | No había ningún adjunto extraíble (o todos se omitieron al descargarlos). |
+| `sin_comprobantes` | Se leyó todo pero ningún documento era un comprobante (`es_comprobante=false`). |
+| `extraccion_invalida` | Todos los adjuntos fallaron definitivamente. |
+| `omitida` | Reservado: hoy la extracción apagada deja la columna en `NULL`, no escribe este valor. |
+| `NULL` | La extracción estaba apagada, o el mensaje no fue aceptado. |
+
+Ninguno termina en `error`: un adjunto ilegible **no envenena el mail**.
+
+**Fallos por adjunto (`fallosPorRazon`), finales a la primera:** `extraccion_invalida` (la IA devolvió algo inutilizable: rechazo, truncado, salida inválida, ningún comprobante), `proveedor_rechazo` (Anthropic respondió 400/413/422...), `adjunto_demasiado_grande`, `adjunto_corrupto`. No se reintentan: se registran y se sigue con el resto.
+
+**Fallos que SÍ se reintentan** (el mensaje queda `pendiente`, no cuentan intentos): 429, 5xx/529, cortes de red y timeouts, 401/403 (clave), 402 (saldo), 404 (modelo) y errores de la DB. Los errores permanentes sin forma de proveedor (un bug nuestro) sí cuentan intentos y, tras 10, el mail queda en `error`.
+
+**`extraccion_resumen` (jsonb, solo contadores):** `adjuntos`, `elegidos`, `omitidosPorRazon`, `fallosPorRazon`, `comprobantes`, `noComprobantes`, `facturasInsertadas`, `duplicadas`, `yaPersistido`, `tokensEntrada`, `tokensSalida`. Nunca nombres de archivo ni datos de la factura.
+
+**Costo:** cada mail aceptado con N adjuntos extraíbles cuesta hasta N llamadas a la IA (los tokens quedan en el resumen). Si un adjunto falla de forma transitoria, el reintento reutiliza en memoria lo ya pagado de los otros adjuntos del mismo mail (caché de 100 entradas, 1 hora). **Esa caché vive en el proceso**: si se reinicia el servidor, un mail que quedó a medias vuelve a pagar sus adjuntos. Si el mail ya había guardado facturas, no paga nada.
+
+**Límites (honestos):**
+- Los archivos NO se guardan: `facturas.archivo_r2_key` queda `NULL` (falta el almacenamiento en R2). Solo se guarda lo que leyó la IA (`raw_json`).
+- No se avisa a nadie de las facturas `rechazadas`: no hay mail saliente por rechazo de factura (solo los rebotes del Gate 0).
+- La empresa se resuelve por el CUIT receptor, pero los CUIT reales de las 5 razones sociales todavía no están cargados: hasta entonces el control `empresa_por_cuit` sale `warn` y `empresa_id` queda `NULL`.
+- Nada se carga en CQR ni se lee de CQR: ninguna factura es `autorizada`, no se controlan topes ni se verifica que el proveedor exista.
+- Si el mensaje ya tenía facturas, el resultado se reporta como `ok` aunque la primera pasada haya sido parcial (el detalle original no se conserva).
+- Con la extracción activa un ciclo largo puede hacer que `/health` marque `obsoleto` (pasaron más de 5 min desde el último ciclo OK) mientras el ciclo sigue trabajando; `colgado` recién salta a los 15 min.
 
 ## 5. Test local paso a paso (tres cuentas)
 
@@ -228,6 +273,34 @@ from mensajes_entrantes where estado = 'pendiente' order by creado_en;
 select id, gmail_message_id, remitente, intentos, error, actualizado_en
 from mensajes_entrantes where estado = 'error' order by actualizado_en desc;
 ```
+**Resultado de la extracción por mensaje (solo con `EXTRACCION_ENABLED=true`):**
+```sql
+select creado_en, remitente, estado, extraccion_resultado, extraccion_resumen
+from mensajes_entrantes
+where extraccion_resultado is not null
+order by creado_en desc
+limit 20;
+```
+**Facturas guardadas, con su estado y causal:**
+```sql
+select f.creado_en, m.gmail_message_id, f.tipo, f.estado, f.causal, f.total, f.moneda, f.empresa_id
+from facturas f join mensajes_entrantes m on m.id = f.mensaje_id
+order by f.creado_en desc
+limit 20;
+```
+**Checklist de controles de una factura (los que no dieron `ok`):**
+```sql
+select f.id, c.nombre, c.resultado, c.detalle
+from facturas f join controles c on c.factura_id = f.id
+where c.resultado <> 'ok'
+order by f.creado_en desc, c.nombre
+limit 50;
+```
+**Tokens gastados hoy (aprox.):**
+```sql
+select sum((extraccion_resumen->>'tokensEntrada')::int) as entrada, sum((extraccion_resumen->>'tokensSalida')::int) as salida
+from mensajes_entrantes where actualizado_en > now() at time zone 'utc' - interval '1 day';
+```
 **Cursor del poller:**
 ```sql
 select fuente, ultimo_poll_ok_en, actualizado_en from sync_state;
@@ -242,7 +315,7 @@ select fuente, ultimo_poll_ok_en, actualizado_en from sync_state;
 | `ultimoCicloOkEn` | Fin del último ciclo exitoso. |
 | `cursor` | Hasta dónde se procesó. |
 | `hayError` | Hay un error vigente (el texto no se expone; está en los logs). |
-| `colgado` | Un ciclo lleva más de 5 min sin terminar. |
+| `colgado` | Un ciclo lleva más de 5 min sin terminar (15 min con la extracción activa). |
 | `obsoleto` | Sin ciclo OK hace más de `max(3 x POLL_INTERVAL_MS, 5 min)`. |
 
 **Logs a buscar** (JSON de Fastify/pino; filtrá por `requiere_atencion`):
@@ -250,6 +323,10 @@ select fuente, ultimo_poll_ok_en, actualizado_en from sync_state;
 - `requiere_atencion: true` + `evento: "anthropic_auth_invalida"`: Anthropic respondió 401/403 (clave inválida, revocada o sin permiso). Es distinto de `gmail_auth_invalida`. Es transitorio: no cuenta intentos y se reintenta hasta que corrijas `ANTHROPIC_API_KEY`.
 - `requiere_atencion: true` + `evento: "anthropic_cuenta_invalida"`: Anthropic informó un problema de facturación (402 / `billing_error`, o un 400 que avisa de saldo insuficiente). También transitorio: cargá crédito y se reintenta solo.
 - `requiere_atencion: true` + `evento: "anthropic_config_invalida"`: Anthropic respondió 404 (casi siempre un `ANTHROPIC_MODEL` inexistente o sin acceso). Transitorio: no quema intentos de los mails; corregí la variable y reiniciá.
+- `requiere_atencion: true` + `evento: "anthropic_request_invalida"`: 5 o más adjuntos de mails DISTINTOS rechazados por Anthropic con un error permanente (400/413/422...) en 15 min (se avisa una vez cada 15 min). Un documento malo es normal; varios seguidos apuntan a un bug en la forma del request o en la config, no a los documentos. Mirá los warn `extraccion_adjunto_fallido` (solo traen `gmailMessageId` y `razon`).
+- Info `evento: "extraccion_resumen"` (uno por mail aceptado con extracción activa): `{ gmailMessageId, resultado, adjuntos, elegidos, omitidosPorRazon, fallosPorRazon, comprobantes, noComprobantes, facturasInsertadas, duplicadas, yaPersistido, tokensEntrada, tokensSalida }`. Solo contadores.
+- Warn `extraccion_adjunto_fallido`: un adjunto falló de forma definitiva (`razon` estable). El mail sigue su camino.
+- Al arrancar: info `extraccion: ON (modelo X, maxAdjuntos N, maxBytes M)` (sin la clave) u `extraccion: OFF`; y un warn si `EXTRACCION_ENABLED=true` con `GMAIL_POLLING_ENABLED=false`.
 - `requiere_atencion: true` + `evento: "db_config_invalida"`: Postgres devolvió un error de schema/permisos/auth/config (SQLSTATE 28, 3D, 3F, 42, 0A, 55, 58, XX, F0: por ejemplo tabla inexistente porque falta migrar). Es transitorio: no cuenta intentos y se reintenta hasta que se arregle.
 - `requiere_atencion: true` + `evento: "tls_invalido"`: error de certificado/TLS (`CERT_*`, `SELF_SIGNED_CERT_IN_CHAIN`, `ERR_TLS_*`, `ERR_SSL_*`...). Transitorio con aviso fuerte (proxy corporativo, reloj o CA del contenedor).
 - `requiere_atencion: true`, `evento: "envio_ambiguo_reiterado"`: 5 o más rebotes con envío ambiguo en 15 min (se avisa una vez cada 15 min).
@@ -267,7 +344,7 @@ select fuente, ultimo_poll_ok_en, actualizado_en from sync_state;
 3. **Mail autorizado.** Mandá desde la cuenta emisora autorizada. En la tabla `mensajes_entrantes`: `aceptado`, sin respuesta.
 4. **Mail no autorizado, dry-run.** Mandá desde la tercera cuenta (la emisora NO autorizada; con dos cuentas, sacala antes del maestro con el `delete` de la sección 5). Mostrá `ignorado / dry_run / remitente_no_autorizado`: "decidió rebotar pero no envió".
 5. **Modo vivo.** Cambiá a `BOUNCE_DRY_RUN=false`, reiniciá, mandá otro no autorizado: mostrá el rebote llegando en el mismo hilo y la fila `rebotado`. Mandá un segundo mail: `cooldown_rebote`, no se vuelve a contestar. El caso de spoofing (`remitente_no_verificado`, jamás se contesta) no se muestra en vivo: se menciona y se señalan los tests.
-6. **Cierre y alcance.** Mostrá `GET /health`. Decí explícitamente, y con honestidad: **no hay conexión a CQR**. CQR todavía no nos entregó las credenciales de la réplica: las IPs se enviaron el 28/9 y CQR se comprometió a activar la réplica entre el 27 y el 28/10; seguimos esperando. Mientras tanto el conector se desarrolla contra mocks y este flujo no depende de CQR, porque el control de identidad se resuelve antes de leer ninguna factura. Lo próximo: extraer los PDF de los mails aceptados.
+6. **Cierre y alcance.** Mostrá `GET /health`. Decí explícitamente, y con honestidad: **no hay conexión a CQR**. CQR todavía no nos entregó las credenciales de la réplica: las IPs se enviaron el 28/9 y CQR se comprometió a activar la réplica entre el 27 y el 28/10; seguimos esperando. Mientras tanto el conector se desarrolla contra mocks y este flujo no depende de CQR, porque el control de identidad se resuelve antes de leer ninguna factura. Si activaste la extracción, mostrá la query de facturas de la sección 6: cada PDF de un mail aceptado terminó como `en_espera` o `rechazada` con su checklist, y ninguna como `autorizada` porque eso requiere CQR. Lo próximo: la lectura de CQR (proveedores, topes) y la carga.
 
 ## 8. Límites conocidos y troubleshooting
 
