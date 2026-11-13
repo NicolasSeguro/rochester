@@ -198,10 +198,10 @@ describe("cargarConfig", () => {
       }
     });
 
-    it("EXTRACCION_MAX_BYTES: entero 10240..33554432", () => {
+    it("EXTRACCION_MAX_BYTES: entero 10240..24000000 (base64 infla 4/3 y el request de Anthropic tope 32 MB)", () => {
       expect(cargarConfig({ ...on, EXTRACCION_MAX_BYTES: "10240" }).extraccion?.maxBytes).toBe(10_240);
-      expect(cargarConfig({ ...on, EXTRACCION_MAX_BYTES: "33554432" }).extraccion?.maxBytes).toBe(33_554_432);
-      for (const v of ["10239", "33554433", "1.5", "abc"]) {
+      expect(cargarConfig({ ...on, EXTRACCION_MAX_BYTES: "24000000" }).extraccion?.maxBytes).toBe(24_000_000);
+      for (const v of ["10239", "24000001", "33554432", "1.5", "abc"]) {
         expect(() => cargarConfig({ ...on, EXTRACCION_MAX_BYTES: v }), v).toThrow(/EXTRACCION_MAX_BYTES/);
       }
     });

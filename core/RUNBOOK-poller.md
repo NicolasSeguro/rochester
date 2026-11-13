@@ -118,7 +118,7 @@ Todo se corre desde `core/`. Los comandos y las variables de este documento est�
 | `ANTHROPIC_API_KEY` | Solo si `EXTRACCION_ENABLED=true` | n/a | Clave de la API de Anthropic. Es un secreto: va solo en el entorno, nunca se loguea. Vacía equivale a no definida. |
 | `ANTHROPIC_MODEL` | No | `claude-sonnet-5-5` | Modelo que extrae los datos de las facturas. |
 | `EXTRACCION_MAX_ADJUNTOS` | No | `10` | Máximo de adjuntos que se extraen por mail (1 a 20). Los que sobran se registran como omitidos, no se descartan en silencio. |
-| `EXTRACCION_MAX_BYTES` | No | `10485760` | Tamaño máximo por adjunto, en bytes (10240 a 33554432). Uno más grande se omite. |
+| `EXTRACCION_MAX_BYTES` | No | `10485760` | Tamaño máximo por adjunto, en bytes (10240 a 24000000: base64 agranda 4/3 y el request a Anthropic tiene tope de 32 MB). Uno más grande se omite. Además, las imágenes de más de 5 MB se omiten siempre (límite de Anthropic), con razón `imagen_demasiado_grande`. |
 
 Una variable en blanco (`KEY=` sin valor, o solo espacios) se trata como no definida: aplica el default o queda sin setear. Por eso podés dejar `GMAIL_*=` vacías hasta hacer el paso de OAuth y correr `npm run seed` sin problema.
 

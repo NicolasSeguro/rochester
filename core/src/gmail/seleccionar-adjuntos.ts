@@ -27,6 +27,9 @@ const POR_EXTENSION: Record<string, TipoMedioExtraible> = {
 /** Imágenes por debajo de esto (con tamaño conocido) son píxeles de tracking o logos, no comprobantes. */
 export const UMBRAL_IMAGEN_CHICA_BYTES = 10 * 1024;
 
+/** Anthropic rechaza (400) imágenes de más de 5 MB: se omiten acá, visibles, en vez de envenenar el mensaje. */
+export const MAX_BYTES_IMAGEN = 5 * 1024 * 1024;
+
 export type Omitido = { adjunto: AdjuntoGmail; razon: string };
 
 /**
@@ -72,6 +75,10 @@ export function seleccionarAdjuntosExtraibles(
     }
     if (esImagen && a.tamano > 0 && a.tamano < UMBRAL_IMAGEN_CHICA_BYTES) {
       omitidos.push({ adjunto: a, razon: "imagen_muy_chica" });
+      continue;
+    }
+    if (esImagen && a.tamano > MAX_BYTES_IMAGEN) {
+      omitidos.push({ adjunto: a, razon: "imagen_demasiado_grande" });
       continue;
     }
     if (a.tamano > limites.maxBytes) {

@@ -109,6 +109,20 @@ describe("seleccionarAdjuntosExtraibles", () => {
     expect(r.omitidos).toEqual([{ adjunto: grande, razon: "demasiado_grande" }]);
   });
 
+  it("imagen: exactamente 5 MB se conserva; 5 MB + 1 => imagen_demasiado_grande (aunque maxBytes lo permita)", () => {
+    const lim = { maxAdjuntos: 10, maxBytes: 20_000_000 };
+    const justo = adj({ mimeType: "image/jpeg", nombre: "a.jpg", tamano: 5_242_880 });
+    const grande = adj({ mimeType: "image/jpeg", nombre: "b.jpg", tamano: 5_242_881 });
+    const r = seleccionarAdjuntosExtraibles([justo, grande], lim);
+    expect(r.elegidos).toEqual([justo]);
+    expect(r.omitidos).toEqual([{ adjunto: grande, razon: "imagen_demasiado_grande" }]);
+  });
+
+  it("un PDF de más de 5 MB usa solo maxBytes", () => {
+    const pdf = adj({ tamano: 9_000_000 });
+    expect(seleccionarAdjuntosExtraibles([pdf], { maxAdjuntos: 10, maxBytes: 20_000_000 }).elegidos).toEqual([pdf]);
+  });
+
   it("tope: exactamente maxAdjuntos entra completo; uno más se omite con tope_adjuntos (los primeros N, en orden)", () => {
     const todos = Array.from({ length: 4 }, (_, i) => adj({ nombre: `${i}.pdf` }));
     const exacto = seleccionarAdjuntosExtraibles(todos.slice(0, 3), { maxAdjuntos: 3, maxBytes: 1e6 });

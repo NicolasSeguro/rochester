@@ -23,7 +23,7 @@ const esquema = z.object({
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
   ANTHROPIC_MODEL: z.string().min(1).default("claude-sonnet-5-5"),
   EXTRACCION_MAX_ADJUNTOS: z.coerce.number().int().min(1).max(20).default(10),
-  EXTRACCION_MAX_BYTES: z.coerce.number().int().min(10_240).max(33_554_432).default(10_485_760),
+  EXTRACCION_MAX_BYTES: z.coerce.number().int().min(10_240).max(24_000_000).default(10_485_760),
 });
 
 export type Config = {
