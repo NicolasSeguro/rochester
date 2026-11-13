@@ -117,8 +117,8 @@ Todo se corre desde `core/`. Los comandos y las variables de este documento est�
 | `EXTRACCION_ENABLED` | No | `false` | `true` activa la extracción con IA de los adjuntos. Con `false` no se llama a Anthropic y no hace falta clave, así que la demo con Gmail anda sin ella. Solo acepta `true` o `false`. Todavía no está conectada al poller: hoy solo se valida la configuración. |
 | `ANTHROPIC_API_KEY` | Solo si `EXTRACCION_ENABLED=true` | n/a | Clave de la API de Anthropic. Es un secreto: va solo en el entorno, nunca se loguea. Vacía equivale a no definida. |
 | `ANTHROPIC_MODEL` | No | `claude-sonnet-5-5` | Modelo que extrae los datos de las facturas. |
-| `EXTRACCION_MAX_ADJUNTOS` | No | `10` | Máximo de adjuntos que se extraen por mail (1 a 20). Antes de aplicar el tope se ordenan: primero PDFs, después imágenes sueltas y al final imágenes inline (logos de firma). Los que sobran se registran como omitidos (`tope_adjuntos`), no se descartan en silencio. |
-| `EXTRACCION_MAX_BYTES` | No | `10485760` | Tamaño máximo por adjunto, en bytes (10240 a 24000000: base64 agranda 4/3 y el request a Anthropic tiene tope de 32 MB). Uno más grande se omite. Además, las imágenes de más de 5 MB se omiten siempre (límite de Anthropic), con razón `imagen_demasiado_grande`. |
+| `EXTRACCION_MAX_ADJUNTOS` | No | `10` | Máximo de adjuntos que se extraen por mail (1 a 20). Antes de aplicar el tope se ordenan (ver "Qué adjuntos se extraen" abajo). Los que sobran se registran como omitidos (`tope_adjuntos`), no se descartan en silencio. |
+| `EXTRACCION_MAX_BYTES` | No | `10485760` | Tamaño máximo por adjunto, en bytes (10240 a 24000000: base64 agranda 4/3 y el request a Anthropic tiene tope de 32 MB). Uno más grande se omite. Además, las imágenes tienen su propio tope de 3932160 bytes (5 MB medidos en base64, que es lo que acepta Anthropic), con razón `imagen_demasiado_grande`. |
 
 Una variable en blanco (`KEY=` sin valor, o solo espacios) se trata como no definida: aplica el default o queda sin setear. Por eso podés dejar `GMAIL_*=` vacías hasta hacer el paso de OAuth y correr `npm run seed` sin problema.
 
@@ -149,6 +149,24 @@ ANTHROPIC_MODEL=claude-sonnet-5-5
 EXTRACCION_MAX_ADJUNTOS=10
 EXTRACCION_MAX_BYTES=10485760
 ```
+
+### Qué adjuntos se extraen
+
+Cuando la extracción esté conectada, de cada mail se eligen los adjuntos así. Nada se descarta en silencio: todo lo que queda afuera se registra con una razón.
+
+- **Tipos soportados:** PDF, JPEG, PNG, WEBP y GIF. Se aceptan alias: `image/jpg` e `image/pjpeg` valen como JPEG; `application/x-pdf`, `application/acrobat` y `applications/pdf` valen como PDF.
+- **Tipos genéricos** (`application/octet-stream`, `binary/octet-stream`, `application/force-download`, `application/download`, `application/x-download` o tipo vacío): decide la extensión del nombre (`.pdf`, `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`, sin importar mayúsculas). Si la extensión es otra (`.heic`, `.zip`, `.xml`, `.html`...), se omite como `tipo_no_soportado`.
+- **Genérico sin extensión** (por ejemplo un PDF que se llama `factura`): no se descarta. Queda marcado `requiereSniff` y el tipo se decide después de descargarlo, mirando los primeros bytes del archivo. Si ahí tampoco se reconoce, se registra como `tipo_no_soportado`.
+- **HEIC, ZIP, XML, HTML y cualquier otro tipo** no están soportados: se omiten como `tipo_no_soportado`, visibles.
+- **Razones de omisión:**
+  - `tipo_no_soportado`: ver arriba.
+  - `imagen_muy_chica`: imagen de menos de 10240 bytes (píxeles de tracking, íconos). Los PDF no tienen este piso.
+  - `imagen_inline`: imagen embebida en el cuerpo (inline o con `Content-ID`) de tamaño conocido menor a 51200 bytes, casi seguro un logo de firma. Una imagen inline más grande, o de tamaño desconocido, se conserva: puede ser una foto de la factura pegada en el mail.
+  - `imagen_demasiado_grande`: imagen de más de 3932160 bytes.
+  - `demasiado_grande`: adjunto que supera `EXTRACCION_MAX_BYTES`.
+  - `tope_adjuntos`: quedó afuera por `EXTRACCION_MAX_ADJUNTOS`.
+- **Orden antes del tope:** primero los PDF (y los adjuntos a sniffear), después las imágenes sueltas y al final las imágenes inline; dentro de cada grupo se respeta el orden del mail. Así un PDF de términos y condiciones no desplaza a la factura. Cuando hay tope, lo primero que cae son las imágenes inline.
+- **Errores por adjunto:** `AdjuntoDemasiadoGrandeError` (supera el máximo al descargar) y `AdjuntoCorruptoError` (la descarga vino vacía o más corta de lo que declara Gmail) son permanentes para ese adjunto: reintentar no lo arregla.
 
 ## 5. Test local paso a paso (tres cuentas)
 
