@@ -180,7 +180,9 @@ export const proveedores = pgTable("proveedores", {
 
 // ─── Facturas ─────────────────────────────────────────────────────────────────
 
-export const facturas = pgTable("facturas", {
+export const facturas = pgTable(
+  "facturas",
+  {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id")
     .notNull()
@@ -191,6 +193,13 @@ export const facturas = pgTable("facturas", {
   // Origen
   canal: canalEnum("canal").notNull(),
   remitente: text("remitente").notNull(),   // email o número
+  // Mensaje del que salió la factura (null para cargas que no vienen de un mensaje).
+  mensajeId: uuid("mensaje_id").references(() => mensajesEntrantes.id),
+
+  // Clave de idempotencia (claveDedup de extraccion/verificar.ts). Null si el comprobante vino incompleto:
+  // sin clave no se puede deduplicar y el índice parcial no la restringe.
+  claveDedup: text("clave_dedup"),
+  moneda: text("moneda"),                    // código de la extracción (ARS, USD, ...)
 
   // Datos del comprobante
   tipo: text("tipo"),                        // FC A, FC B, etc.
@@ -220,18 +229,32 @@ export const facturas = pgTable("facturas", {
 
   creadoEn: timestamp("creado_en").notNull().defaultNow(),
   actualizadoEn: timestamp("actualizado_en").notNull().defaultNow(),
-});
+  },
+  (t) => [
+    // Dedup por tenant. Parcial: las facturas sin clave (incompletas) no chocan entre sí.
+    // El CAE NO es único a propósito: un dígito mal leído descartaría una factura legítima como duplicada.
+    uniqueIndex("facturas_tenant_clave_dedup_uq").on(t.tenantId, t.claveDedup).where(sql`${t.claveDedup} is not null`),
+    // Búsqueda del control cae_repetido.
+    index("facturas_tenant_cae_idx").on(t.tenantId, t.cae).where(sql`${t.cae} is not null`),
+    index("facturas_mensaje_id_idx").on(t.mensajeId),
+  ],
+);
 
 // ─── Controles ────────────────────────────────────────────────────────────────
 // Resultado de cada control para una factura. Arma el checklist del panel.
 
-export const controles = pgTable("controles", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  facturaId: uuid("factura_id")
-    .notNull()
-    .references(() => facturas.id),
-  nombre: text("nombre").notNull(),          // ej: "sumas_correctas", "tope_factura"
-  resultado: resultadoControlEnum("resultado").notNull(),
-  detalle: text("detalle"),
-  creadoEn: timestamp("creado_en").notNull().defaultNow(),
-});
+export const controles = pgTable(
+  "controles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    facturaId: uuid("factura_id")
+      .notNull()
+      .references(() => facturas.id),
+    nombre: text("nombre").notNull(),          // ej: "sumas", "empresa_por_cuit" (ver extraccion/decidir-factura.ts)
+    resultado: resultadoControlEnum("resultado").notNull(),
+    detalle: text("detalle"),
+    creadoEn: timestamp("creado_en").notNull().defaultNow(),
+  },
+  // Un control se guarda una sola vez por factura.
+  (t) => [uniqueIndex("controles_factura_nombre_uq").on(t.facturaId, t.nombre)],
+);
