@@ -386,16 +386,27 @@ describe("Anthropic: config inválida (404), facturación (400) y errores sin st
 
   it.each([
     "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.",
-    "CREDIT BALANCE is low",
-    "There is a billing problem",
-    "Please purchase credits",
-    "see plans & billing",
-  ])("400 con texto de facturación => anthropic_cuenta_invalida: %s", (msg) => {
+    "YOUR CREDIT BALANCE IS TOO LOW",
+    "Please Purchase Credits",
+    "see Plans & Billing",
+  ])("400 con frase completa de facturación => anthropic_cuenta_invalida: %s", (msg) => {
     expect(detalleError(real(400, "invalid_request_error", msg))).toEqual({
       clase: "transitorio",
       requiereAtencion: true,
       motivo: "anthropic_cuenta_invalida",
     });
+  });
+
+  it.each([
+    "messages.0.content.1.pdf: The PDF specified was not valid. billing statement",
+    "the document mentions a credit balance report",
+    "invoice billing address missing",
+  ])("400 de un documento que solo menciona 'billing'/'credit balance' sigue PERMANENTE: %s", (msg) => {
+    expect(detalleError(real(400, "invalid_request_error", msg))).toEqual({ clase: "permanente", requiereAtencion: false });
+  });
+
+  it("la frase de facturación exige error.type invalid_request_error cuando el campo está presente", () => {
+    expect(detalleError(real(400, "api_error", "Your credit balance is too low")).motivo).not.toBe("anthropic_cuenta_invalida");
   });
 
   it("400 de PDF con contraseña o corrupto sigue PERMANENTE", () => {
@@ -404,7 +415,7 @@ describe("Anthropic: config inválida (404), facturación (400) y errores sin st
   });
 
   it("el texto de facturación solo cuenta en un 400 (un 413 con esas palabras es permanente)", () => {
-    expect(detalleError(real(413, "invalid_request_error", "credit balance too large")).clase).toBe("permanente");
+    expect(detalleError(real(413, "invalid_request_error", "Your credit balance is too low; purchase credits")).clase).toBe("permanente");
   });
 
   it("sanitizarError no muestra el texto del cuerpo de un 400 de facturación", () => {

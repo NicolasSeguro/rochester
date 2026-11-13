@@ -139,11 +139,13 @@ type PistaAnthropic = { status: number[]; tipos: string[]; nombres: string[]; fa
  * Fragmentos (en minúsculas) con los que Anthropic informa falta de crédito en un 400 `invalid_request_error`.
  * Solo se COMPARA contra el texto del cuerpo: nunca se loguea ni se guarda.
  */
-const TEXTOS_FACTURACION = ["credit balance is too low", "credit balance", "billing", "purchase credits", "plans & billing"];
+const TEXTOS_FACTURACION = ["credit balance is too low", "purchase credits", "plans & billing"];
 /** Errores del SDK sin status que son de red/timeout/abort: transitorios. Un AnthropicError pelado NO lo es. */
 const NOMBRES_CONEXION = new Set(["APIConnectionError", "APIConnectionTimeoutError", "APIUserAbortError"]);
 
 function esTextoFacturacion(o: Record<string, any>): boolean {
+  const tipo = o.error?.error?.type;
+  if (tipo !== undefined && tipo !== "invalid_request_error") return false;
   const m = o.error?.error?.message;
   if (typeof m !== "string") return false;
   const bajo = m.toLowerCase();
