@@ -45,6 +45,16 @@ function clienteFalso(respuesta: Record<string, unknown> = {}) {
 
 const BYTES = Buffer.from([0x25, 0x50, 0x44, 0x46, 0xfb, 0xff, 0xfe, 0x00, 0x80, 0x3e, 0x3f]);
 
+describe("extraerFacturasDeBytes: caracteres de control", () => {
+  it("limpia NUL y controles de TODAS las cadenas de la salida parseada", async () => {
+    const { client } = clienteFalso({
+      parsed_output: { facturas: [{ es_comprobante: true, cae: "12\u000034", emisor: { cuit: "20\u00001", razon_social: "A\u0000" }, observaciones: ["x\u0001"], importes: { total: 5 } }] },
+    });
+    const r = await extraerFacturasDeBytes(client, "m", { bytes: BYTES, mediaType: "application/pdf" });
+    expect(r.lote.facturas[0]).toMatchObject({ cae: "1234", emisor: { cuit: "201", razon_social: "A" }, observaciones: ["x"], importes: { total: 5 } });
+  });
+});
+
 describe("construirBloqueArchivo", () => {
   it("PDF => bloque document con source base64 application/pdf", () => {
     expect(construirBloqueArchivo({ bytes: BYTES, mediaType: "application/pdf" })).toEqual({

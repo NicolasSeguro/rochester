@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { construirFilaFactura, type ControlFila, type FilaFacturaConControles } from "../extraccion/decidir-factura.js";
+import { construirFilaFactura, normalizarCae, type ControlFila, type FilaFacturaConControles } from "../extraccion/decidir-factura.js";
 import type { FacturaExtraida } from "../extraccion/schema.js";
 import { verificarFactura } from "../extraccion/verificar.js";
 import type { FacturasRepo } from "./repo.js";
@@ -277,6 +277,23 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
       expect(r.insertadas).toHaveLength(2);
       const l = await e.repo.facturasDeMensaje(e.tenantA, e.mensajeA1);
       expect(l.map((x) => x.estado).sort()).toEqual(["en_espera", "rechazada"]);
+    });
+
+    it("NUL en cadenas del modelo (CAE, CUIT, razón social, moneda): se guarda saneada y no tumba la transacción (SQLSTATE 22021 en PG)", async () => {
+      const e = await crear();
+      const ctx = { empresas: [], caeRepetido: false, ahora: new Date("2026-10-05T12:00:00.000Z") };
+      const meta = { tenantId: e.tenantA, mensajeId: e.mensajeA1, remitente: "ana@prov.com", canal: "email" as const };
+      const x = facturaExtraida({
+        cae: "1234\u00005678901234",
+        moneda: "AR\u0000S",
+        emisor: { cuit: "30-71234\u0000567-1", razon_social: "Proveedor\u0000 SA" },
+        observaciones: ["ilegible\u0000"],
+      });
+      const fila = construirFilaFactura(x, verificarFactura(x), ctx, meta)!;
+      const r = await e.repo.guardarFacturasDeMensaje(e.tenantA, e.mensajeA1, [fila]);
+      expect(r.insertadas).toHaveLength(1);
+      expect(await e.repo.existeCae(e.tenantA, normalizarCae(x.cae)!)).toBe(true);
+      expect(fila.cae).toBe("12345678901234");
     });
   });
 }

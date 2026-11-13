@@ -1,3 +1,4 @@
+import { limpiarCadenas, limpiarTexto } from "./limpiar-cadenas.js";
 import type { FacturaExtraida } from "./schema.js";
 import { claveDedup, normalizarCuit, type Control, type Verificacion } from "./verificar.js";
 
@@ -96,7 +97,7 @@ export function aFechaIso(s: string): Date | null {
 /** CAE sin espacios; null si queda vacío. Misma normalización para guardar y para buscar repetidos. */
 export function normalizarCae(cae: string | null): string | null {
   if (cae === null) return null;
-  const t = cae.replace(/\s/g, "");
+  const t = limpiarTexto(cae).replace(/\s/g, "");
   return t === "" ? null : t;
 }
 
@@ -106,7 +107,11 @@ const aMoneda = (m: string | null): string | null => {
   return /^[A-Z]{3}$/.test(t) ? t : null;
 };
 
-const recortar = (s: string) => (s.length > MAX_DETALLE ? `${s.slice(0, MAX_DETALLE - 1)}…` : s);
+// Defensa en profundidad: el detalle de los controles se arma con texto del modelo (p. ej. el CAE crudo) y va a una columna text.
+const recortar = (s0: string) => {
+  const s = limpiarTexto(s0);
+  return s.length > MAX_DETALLE ? `${s.slice(0, MAX_DETALLE - 1)}…` : s;
+};
 
 // ─── Controles ────────────────────────────────────────────────────────────────
 
@@ -226,10 +231,11 @@ function resolverEmpresa(f: FacturaExtraida, empresas: EmpresaRef[]): { control:
 }
 
 export function controlesDeFactura(
-  f: FacturaExtraida,
+  f0: FacturaExtraida,
   v: Verificacion,
   ctx: CtxControles,
 ): { controles: ControlFila[]; empresaId: string | null } {
+  const f = limpiarCadenas(f0);
   const { valores, invalidos } = convertirImportes(f);
   const empresa = resolverEmpresa(f, ctx.empresas);
   const controles: ControlFila[] = [
@@ -293,12 +299,14 @@ export type FilaFacturaConControles = FilaFactura & { controles: ControlFila[] }
 
 /** null si el documento no es un comprobante (no se persiste). No lanza ante campos faltantes: quedan null + control. */
 export function construirFilaFactura(
-  f: FacturaExtraida,
+  f0: FacturaExtraida,
   v: Verificacion,
   ctx: CtxControles,
   meta: MetaFactura,
 ): FilaFacturaConControles | null {
-  if (!f.es_comprobante) return null;
+  if (!f0.es_comprobante) return null;
+  // Defensa en profundidad: aunque quien llame se saltee extraerFacturasDeBytes, nada con NUL llega a la DB.
+  const f = limpiarCadenas(f0);
   const { controles, empresaId } = controlesDeFactura(f, v, ctx);
   const { estado, causal } = decidirEstado(controles);
   const { valores } = convertirImportes(f);

@@ -447,6 +447,45 @@ describe("procesarAdjuntosDeMensaje: errores transitorios, caché e idempotencia
   });
 });
 
+describe("procesarAdjuntosDeMensaje: caracteres de control en lo que devuelve la IA (NUL envenenaba el mail en Postgres)", () => {
+  const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+  const casos: [string, (f: FacturaExtraida) => FacturaExtraida][] = [
+    ["cae = NUL", (f) => ({ ...f, cae: "\u0000" })],
+    ["NUL en medio del CAE", (f) => ({ ...f, cae: "1234\u00005678901234" })],
+    ["NUL en el CUIT del emisor", (f) => ({ ...f, emisor: { ...f.emisor, cuit: `${CUIT_EMISOR.slice(0, 5)}\u0000${CUIT_EMISOR.slice(5)}` } })],
+    ["NUL en la razón social", (f) => ({ ...f, emisor: { ...f.emisor, razon_social: "Acme\u0000 SA" } })],
+    ["NUL en observaciones", (f) => ({ ...f, observaciones: ["ilegible\u0000", "ok"] })],
+    ["NUL en la moneda", (f) => ({ ...f, moneda: "AR\u0000S" })],
+    ["sustituto suelto en el CAE", (f) => ({ ...f, cae: "1234\ud8005678901234" })],
+  ];
+
+  it.each(casos)("%s: la factura se persiste y nada llega a la DB con caracteres de control", async (_n, mutar) => {
+    const m = montar();
+    m.dar("a1", resultado([mutar(factura())]));
+    const r = await m.correr(mensaje("g1", [adjunto("a1")]));
+    expect(r.resultado).toBe("ok");
+    expect(r.resumen.facturasInsertadas).toBe(1);
+    const fila = m.repo.filas()[0]!;
+    expect(["en_espera", "rechazada"]).toContain(fila.estado);
+    for (const c of fila.controles) expect(c.detalle, c.nombre).not.toMatch(CONTROL);
+    for (const v of [fila.cae, fila.claveDedup, fila.moneda, fila.remitente, fila.causal]) if (v !== null) expect(v).not.toMatch(CONTROL);
+    for (const c of fila.controles) expect(c.detalle.isWellFormed(), c.nombre).toBe(true);
+    for (const v of [fila.cae, fila.claveDedup, fila.moneda]) if (v !== null) expect(v.isWellFormed()).toBe(true);
+    expect(fila.rawJson).not.toContain("\\u0000");
+    expect(fila.rawJson).not.toMatch(CONTROL);
+  });
+
+  it("existeCae se consulta con el CAE ya limpio", async () => {
+    const m = montar();
+    const consultados: string[] = [];
+    const real = m.deps.facturas.existeCae;
+    m.deps.facturas.existeCae = async (t, cae) => (consultados.push(cae), real(t, cae));
+    m.dar("a1", resultado([factura({ cae: "1234\u00005678901234" })]));
+    await m.correr(mensaje("g1", [adjunto("a1")]));
+    expect(consultados).toEqual(["12345678901234"]);
+  });
+});
+
 describe("procesarAdjuntosDeMensaje: escalado y privacidad de logs", () => {
   it("5 adjuntos de mensajes DISTINTOS rechazados con 400 => UN solo log error anthropic_request_invalida", async () => {
     const m = montar();

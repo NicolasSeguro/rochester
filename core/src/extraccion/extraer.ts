@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { readFile } from "node:fs/promises";
 import { basename, extname } from "node:path";
+import { limpiarCadenas } from "./limpiar-cadenas.js";
 import { loteSchema, type LoteExtraido } from "./schema.js";
 
 export const PROMPT_SISTEMA = `Sos un extractor de datos de comprobantes fiscales argentinos (facturas, notas de crédito/débito).
@@ -141,7 +142,8 @@ export async function extraerFacturasDeBytes(
   }
 
   return {
-    lote: response.parsed_output,
+    // Todo string del modelo se sanea acá (NUL y controles envenenarían la transacción de Postgres; ver limpiar-cadenas.ts).
+    lote: limpiarCadenas(response.parsed_output),
     modelo: response.model,
     tokensEntrada: response.usage.input_tokens,
     tokensSalida: response.usage.output_tokens,
