@@ -1,8 +1,11 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { AnthropicError, APIConnectionError, APIError } from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
+import { clasificarError } from "../errores.js";
 import {
+  ExtraccionInvalidaError,
   construirBloqueArchivo,
   extraerFacturas,
   extraerFacturasDeBytes,
@@ -25,7 +28,7 @@ function clienteFalso(respuesta: Record<string, unknown> = {}) {
   const base = {
     stop_reason: "end_turn",
     stop_details: null,
-    parsed_output: { facturas: [] },
+    parsed_output: { facturas: [{ es_comprobante: false }] },
     model: "modelo-respondido",
     usage: { input_tokens: 123, output_tokens: 45 },
   };
@@ -110,7 +113,7 @@ describe("extraerFacturasDeBytes", () => {
   });
 
   it("devuelve lote, modelo de la respuesta y tokens de uso", async () => {
-    const lote = { facturas: [] };
+    const lote = { facturas: [{ es_comprobante: false }] };
     const f = clienteFalso({ parsed_output: lote });
     const r = await extraerFacturasDeBytes(f.client, "pedido", { bytes: BYTES, mediaType: "application/pdf", nombre: "x.pdf" });
     expect(r).toEqual({ lote, modelo: "modelo-respondido", tokensEntrada: 123, tokensSalida: 45 });
@@ -150,6 +153,44 @@ describe("extraerFacturasDeBytes", () => {
     await expect(
       extraerFacturasDeBytes(client, "m", { bytes: BYTES, mediaType: "application/pdf", nombre: "x.pdf" }),
     ).rejects.toBe(boom);
+  });
+});
+
+describe("fallos de structured output => ExtraccionInvalidaError (permanente, sin PII)", () => {
+  const entrada = { bytes: BYTES, mediaType: "application/pdf" as const, nombre: "x.pdf" };
+  const conError = (e: unknown) => ({ messages: { parse: async () => { throw e; } } }) as unknown as ClienteExtraccion;
+
+  it.each([
+    ["AnthropicError pelado (JSON inválido / zod)", () => new AnthropicError("Failed to parse structured output: ana@secreto.com")],
+    ["APIError sin status", () => new APIError(undefined, undefined, "ana@secreto.com", undefined)],
+    ["SyntaxError", () => new SyntaxError("Unexpected token ana@secreto.com")],
+  ])("%s se envuelve", async (_n, mk) => {
+    const e = await extraerFacturasDeBytes(conError(mk()), "m", entrada).catch((x) => x);
+    expect(e).toBeInstanceOf(ExtraccionInvalidaError);
+    expect(e.message).not.toContain("secreto");
+    expect(clasificarError(e)).toBe("permanente");
+  });
+
+  it("errores genuinos de la API / conexión NO se envuelven y conservan su clasificación", async () => {
+    const reales = [
+      APIError.generate(401, { type: "error", error: { type: "authentication_error", message: "x" } }, undefined, new Headers()),
+      APIError.generate(529, { type: "error", error: { type: "overloaded_error", message: "x" } }, undefined, new Headers()),
+      new APIConnectionError({}),
+    ];
+    for (const r of reales) {
+      await expect(extraerFacturasDeBytes(conError(r), "m", entrada)).rejects.toBe(r);
+    }
+  });
+
+  it("lote con facturas vacías => ExtraccionInvalidaError", async () => {
+    const f = clienteFalso({ parsed_output: { facturas: [] } });
+    await expect(extraerFacturasDeBytes(f.client, "m", entrada)).rejects.toBeInstanceOf(ExtraccionInvalidaError);
+  });
+
+  it("refusal, max_tokens y salida nula también son ExtraccionInvalidaError", async () => {
+    for (const r of [{ stop_reason: "refusal", parsed_output: null }, { stop_reason: "max_tokens", parsed_output: null }, { parsed_output: null }]) {
+      await expect(extraerFacturasDeBytes(clienteFalso(r).client, "m", entrada)).rejects.toBeInstanceOf(ExtraccionInvalidaError);
+    }
   });
 });
 

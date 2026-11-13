@@ -78,6 +78,29 @@ export async function extraerFacturas(
 }
 
 /**
+ * La extracción devolvió algo inutilizable para ESE documento (rechazo, truncado, salida inválida o vacía).
+ * PERMANENTE (sin `code` ni `status`) y sin PII en el mensaje: reintentar gastaría otra llamada paga igual.
+ */
+export class ExtraccionInvalidaError extends Error {
+  constructor(mensaje: string) {
+    super(mensaje);
+    this.name = "ExtraccionInvalidaError";
+  }
+}
+
+/**
+ * Fallos de structured output del SDK (JSON inválido o que no cumple el schema): un `AnthropicError` o `APIError`
+ * pelado SIN status, o un SyntaxError/ZodError. Los errores genuinos de API (con status) y de conexión no entran.
+ */
+function esFalloDeEstructura(e: unknown): boolean {
+  if (!(e instanceof Error)) return false;
+  const status = (e as { status?: unknown }).status;
+  if (e.name === "AnthropicError") return true;
+  if (e.name === "APIError") return typeof status !== "number";
+  return e.name === "SyntaxError" || e.name === "ZodError";
+}
+
+/**
  * `nombre` es informativo para quien llama (logs propios); NO se manda a la IA ni se usa en mensajes de error
  * (los nombres de archivo son contenido del proveedor).
  */
@@ -86,27 +109,35 @@ export async function extraerFacturasDeBytes(
   modelo: string,
   { bytes, mediaType }: { bytes: Buffer; mediaType: MediaTypeExtraible; nombre?: string },
 ): Promise<ResultadoExtraccion> {
-  const response = await client.messages.parse({
-    model: modelo,
-    max_tokens: 16000,
-    system: PROMPT_SISTEMA,
-    messages: [
-      {
-        role: "user",
-        content: [construirBloqueArchivo({ bytes, mediaType }), { type: "text", text: TEXTO_USUARIO }],
-      },
-    ],
-    output_config: { format: zodOutputFormat(loteSchema) },
-  });
+  const response = await client.messages
+    .parse({
+      model: modelo,
+      max_tokens: 16000,
+      system: PROMPT_SISTEMA,
+      messages: [
+        {
+          role: "user",
+          content: [construirBloqueArchivo({ bytes, mediaType }), { type: "text", text: TEXTO_USUARIO }],
+        },
+      ],
+      output_config: { format: zodOutputFormat(loteSchema) },
+    })
+    .catch((e: unknown) => {
+      if (esFalloDeEstructura(e)) throw new ExtraccionInvalidaError("La IA devolvió una salida que no se pudo interpretar.");
+      throw e;
+    });
 
   if (response.stop_reason === "refusal") {
-    throw new Error(`La IA rechazó la solicitud (${response.stop_details?.category ?? "sin categoría"}).`);
+    throw new ExtraccionInvalidaError(`La IA rechazó la solicitud (${response.stop_details?.category ?? "sin categoría"}).`);
   }
   if (response.stop_reason === "max_tokens") {
-    throw new Error("Respuesta truncada por max_tokens: el archivo trae demasiados comprobantes.");
+    throw new ExtraccionInvalidaError("Respuesta truncada por max_tokens: el archivo trae demasiados comprobantes.");
   }
   if (response.parsed_output === null) {
-    throw new Error("La IA devolvió una salida que no cumple el schema.");
+    throw new ExtraccionInvalidaError("La IA devolvió una salida que no cumple el schema.");
+  }
+  if (response.parsed_output.facturas.length === 0) {
+    throw new ExtraccionInvalidaError("La IA no devolvió ningún comprobante.");
   }
 
   return {

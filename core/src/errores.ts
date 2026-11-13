@@ -131,8 +131,24 @@ type Pista = {
   oauth: boolean;
   ilegible: boolean;
   /** Pistas de errores del SDK de Anthropic (sus status/tipos NO se mezclan con los de Gmail). */
-  anthropic: null | { status: number[]; tipos: string[] };
+  anthropic: null | PistaAnthropic;
 };
+type PistaAnthropic = { status: number[]; tipos: string[]; nombres: string[]; facturacion: boolean };
+
+/**
+ * Fragmentos (en minúsculas) con los que Anthropic informa falta de crédito en un 400 `invalid_request_error`.
+ * Solo se COMPARA contra el texto del cuerpo: nunca se loguea ni se guarda.
+ */
+const TEXTOS_FACTURACION = ["credit balance is too low", "credit balance", "billing", "purchase credits", "plans & billing"];
+/** Errores del SDK sin status que son de red/timeout/abort: transitorios. Un AnthropicError pelado NO lo es. */
+const NOMBRES_CONEXION = new Set(["APIConnectionError", "APIConnectionTimeoutError", "APIUserAbortError"]);
+
+function esTextoFacturacion(o: Record<string, any>): boolean {
+  const m = o.error?.error?.message;
+  if (typeof m !== "string") return false;
+  const bajo = m.toLowerCase();
+  return TEXTOS_FACTURACION.some((t) => bajo.includes(t));
+}
 
 const RE_OAUTH = /\b(invalid_grant|unauthorized_client|invalid_client)\b/;
 const PROFUNDIDAD_MAX = 10;
@@ -161,9 +177,11 @@ function visitar(e: unknown, p: Pista, vistos: WeakSet<object>, prof: number): v
   const o = e as Record<string, any>;
   if (esErrorAnthropic(o)) {
     // Su message puede repetir el request (y no decide nada): no se lee. Solo status y tipo estructurados.
-    const a = (p.anthropic ??= { status: [], tipos: [] });
+    const a = (p.anthropic ??= { status: [], tipos: [], nombres: [], facturacion: false });
     const s = aStatus(o.status);
     if (s !== null) a.status.push(s);
+    if (typeof o.name === "string") a.nombres.push(o.name);
+    if (s === 400 && esTextoFacturacion(o)) a.facturacion = true;
     a.tipos.push(...tiposAnthropic(o));
     visitar(o.cause, p, vistos, prof + 1);
     return;
@@ -202,7 +220,8 @@ export type MotivoAtencion =
   | "db_config_invalida"
   | "tls_invalido"
   | "anthropic_auth_invalida"
-  | "anthropic_cuenta_invalida";
+  | "anthropic_cuenta_invalida"
+  | "anthropic_config_invalida";
 export type DetalleError = { clase: ClaseError; requiereAtencion: boolean; motivo?: MotivoAtencion };
 
 /**
@@ -237,30 +256,35 @@ const TIPOS_ANTHROPIC_TRANSITORIOS = new Set(["rate_limit_error", "overloaded_er
  * Anthropic, por status y por tipo del cuerpo (el tipo cubre errores sin status):
  *  - 401/403 (authentication_error/permission_error): clave inválida o sin permiso -> transitorio + atención
  *    `anthropic_auth_invalida` (NUNCA `gmail_auth_invalida`).
- *  - 402 / billing_error: cuenta sin crédito -> transitorio + atención `anthropic_cuenta_invalida` (no es culpa del documento).
- *  - 408, 429, 499, >=500 (incluye 529 overloaded), api_error/timeout_error, y errores de conexión/timeout del SDK
- *    (sin status ni tipo): transitorio.
- *  - Resto (400, 404, 413, 422, invalid_request_error...): PERMANENTE, el documento es el problema (PDF corrupto o con
- *    contraseña, demasiadas páginas, request demasiado grande); cuenta intentos y termina como veneno.
+ *  - 402 / billing_error, o un 400 cuyo cuerpo menciona falta de crédito (lista fija de fragmentos): cuenta sin crédito
+ *    -> transitorio + atención `anthropic_cuenta_invalida` (no es culpa del documento).
+ *  - 404 / not_found_error (modelo mal configurado): transitorio + atención `anthropic_config_invalida`.
+ *  - 408, 429, 499, >=500 (incluye 529 overloaded), api_error/timeout_error, y APIConnectionError / timeout / abort
+ *    del SDK (sin status ni tipo): transitorio.
+ *  - Resto (400, 413, 422, invalid_request_error, y un AnthropicError/APIError pelado como los de structured output
+ *    inválido): PERMANENTE, el documento es el problema; cuenta intentos y termina como veneno.
  */
-function detalleAnthropic(a: { status: number[]; tipos: string[] }): DetalleError {
+function detalleAnthropic(a: PistaAnthropic): DetalleError {
   if (a.tipos.some((t) => t === "authentication_error" || t === "permission_error") || a.status.some((s) => s === 401 || s === 403)) {
     return { clase: "transitorio", requiereAtencion: true, motivo: "anthropic_auth_invalida" };
   }
-  if (a.tipos.includes("billing_error") || a.status.includes(402)) {
+  if (a.tipos.includes("billing_error") || a.status.includes(402) || a.facturacion) {
     return { clase: "transitorio", requiereAtencion: true, motivo: "anthropic_cuenta_invalida" };
+  }
+  if (a.tipos.includes("not_found_error") || a.status.includes(404)) {
+    return { clase: "transitorio", requiereAtencion: true, motivo: "anthropic_config_invalida" };
   }
   if (
     a.status.some((s) => s === 408 || s === 429 || s === 499 || s >= 500) ||
     a.tipos.some((t) => TIPOS_ANTHROPIC_TRANSITORIOS.has(t)) ||
-    (a.status.length === 0 && a.tipos.length === 0)
+    (a.status.length === 0 && a.tipos.length === 0 && a.nombres.some((n) => NOMBRES_CONEXION.has(n)))
   ) {
     return { clase: "transitorio", requiereAtencion: false };
   }
   return { clase: "permanente", requiereAtencion: false };
 }
 
-export const clasificarError =(e: unknown): ClaseError => detalleError(e).clase;
+export const clasificarError = (e: unknown): ClaseError => detalleError(e).clase;
 
 const RECHAZOS_DEFINITIVOS = new Set([400, 401, 403, 404, 429]);
 

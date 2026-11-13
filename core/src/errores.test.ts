@@ -1,4 +1,4 @@
-import { APIConnectionError, APIConnectionTimeoutError, APIError } from "@anthropic-ai/sdk";
+import { AnthropicError, APIConnectionError, APIConnectionTimeoutError, APIError, APIUserAbortError } from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 import { clasificarError, detalleError, ErrorTimeout, esFalloPreRed, esHttp404, esRechazoExplicitoHttp, sanitizarError, sinSenales } from "./errores.js";
 import { FalsoDrizzleQueryError } from "./errores-falsos.js";
@@ -355,7 +355,6 @@ describe("errores de Anthropic (NO se confunden con Gmail)", () => {
   const permanentes: [string, unknown][] = [
     ["400 PDF corrupto o con contraseña", real(400, "invalid_request_error", "The PDF specified was not valid")],
     ["400 demasiadas páginas", real(400, "invalid_request_error", "document exceeds 100 pages")],
-    ["404 NotFoundError", real(404, "not_found_error")],
     ["413 request demasiado grande", real(413, "invalid_request_error", "Request exceeds the maximum allowed size")],
     ["422", real(422, "invalid_request_error")],
     ["invalid_request_error sin status", sinStatus("invalid_request_error")],
@@ -372,6 +371,56 @@ describe("errores de Anthropic (NO se confunden con Gmail)", () => {
 
   it("un error de gaxios con name 'AuthenticationError' pero sin forma de Anthropic no se toma como tal si no tiene status ni cuerpo", () => {
     expect(clasificarError(Object.assign(new Error("x"), { name: "AuthenticationError" }))).toBe("permanente");
+  });
+});
+
+describe("Anthropic: config inválida (404), facturación (400) y errores sin status", () => {
+  const cuerpo = (type: string, message: string) => ({ type: "error", error: { type, message } });
+  const real = (status: number, type: string, message: string) => APIError.generate(status, cuerpo(type, message), undefined, new Headers());
+
+  it("404 / not_found_error (modelo mal configurado) => transitorio + atención anthropic_config_invalida", () => {
+    const esperado = { clase: "transitorio", requiereAtencion: true, motivo: "anthropic_config_invalida" };
+    expect(detalleError(real(404, "not_found_error", "model: claude-x"))).toEqual(esperado);
+    expect(detalleError(Object.assign(new Error("x"), { error: cuerpo("not_found_error", "m") }))).toEqual(esperado);
+  });
+
+  it.each([
+    "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.",
+    "CREDIT BALANCE is low",
+    "There is a billing problem",
+    "Please purchase credits",
+    "see plans & billing",
+  ])("400 con texto de facturación => anthropic_cuenta_invalida: %s", (msg) => {
+    expect(detalleError(real(400, "invalid_request_error", msg))).toEqual({
+      clase: "transitorio",
+      requiereAtencion: true,
+      motivo: "anthropic_cuenta_invalida",
+    });
+  });
+
+  it("400 de PDF con contraseña o corrupto sigue PERMANENTE", () => {
+    expect(detalleError(real(400, "invalid_request_error", "The PDF specified is password protected."))).toEqual({ clase: "permanente", requiereAtencion: false });
+    expect(detalleError(real(400, "invalid_request_error", "The PDF specified was not valid."))).toEqual({ clase: "permanente", requiereAtencion: false });
+  });
+
+  it("el texto de facturación solo cuenta en un 400 (un 413 con esas palabras es permanente)", () => {
+    expect(detalleError(real(413, "invalid_request_error", "credit balance too large")).clase).toBe("permanente");
+  });
+
+  it("sanitizarError no muestra el texto del cuerpo de un 400 de facturación", () => {
+    const e = real(400, "invalid_request_error", "Your credit balance is too low ... ana@secreto.com");
+    expect(sanitizarError(e)).toBe("BadRequestError[400]: error del proveedor");
+  });
+
+  it("AnthropicError / APIError SIN status ni tipo (fallo de structured output) => PERMANENTE", () => {
+    expect(detalleError(new AnthropicError("Failed to parse structured output: x"))).toEqual({ clase: "permanente", requiereAtencion: false });
+    expect(detalleError(new APIError(undefined, undefined, "x", undefined))).toEqual({ clase: "permanente", requiereAtencion: false });
+  });
+
+  it("conexión, timeout y abort del SDK siguen transitorios", () => {
+    for (const e of [new APIConnectionError({}), new APIConnectionTimeoutError(), new APIUserAbortError()]) {
+      expect(detalleError(e)).toEqual({ clase: "transitorio", requiereAtencion: false });
+    }
   });
 });
 
