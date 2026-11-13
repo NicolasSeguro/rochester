@@ -332,6 +332,92 @@ describe("procesarMensaje: fallos de envío ambiguos", () => {
   });
 });
 
+describe("procesarMensaje: extracción de facturas (opcional)", () => {
+  const RES = { adjuntos: 1, elegidos: 1, comprobantes: 1, tokensEntrada: 7 };
+  const conExtraccion = (e: Entorno, procesar?: NonNullable<DepsProcesar["extraccion"]>["procesar"]) => {
+    const llamadas: { tenantId: string; mensajeId: string; msgId: string }[] = [];
+    e.deps.extraccion = {
+      procesar:
+        procesar ??
+        (async (a) => {
+          llamadas.push({ tenantId: a.tenantId, mensajeId: a.mensajeId, msgId: a.msg.id });
+          return { resultado: "ok", resumen: RES };
+        }),
+    };
+    return llamadas;
+  };
+
+  it("sin extracción configurada: aceptado como siempre y las columnas de extracción quedan en NULL", async () => {
+    const e = montar();
+    await correr(e, msg("m1", "Ana <ana@prov.com>"));
+    expect(e.repo.fila("m1")).toMatchObject({ estado: "aceptado", extraccionResultado: null, extraccionResumen: null });
+  });
+
+  it("aceptado + extracción: extrae ANTES de marcar y guarda resultado y resumen junto con el estado", async () => {
+    const e = montar();
+    const orden: string[] = [];
+    conExtraccion(e, async () => {
+      orden.push(`extraer(estado=${e.repo.fila("m1")!.estado})`);
+      return { resultado: "ok", resumen: RES };
+    });
+    const r = await correr(e, msg("m1", "Ana <ana@prov.com>"));
+    expect(r).toEqual({ accion: "aceptado" });
+    expect(orden).toEqual(["extraer(estado=pendiente)"]);
+    expect(e.repo.fila("m1")).toMatchObject({ estado: "aceptado", extraccionResultado: "ok", extraccionResumen: RES });
+    expect(e.eventos).toEqual(["marcar:aceptado"]);
+  });
+
+  it("le pasa tenantId, el id de la FILA del mensaje y el mensaje", async () => {
+    const e = montar();
+    const llamadas = conExtraccion(e);
+    await correr(e, msg("m1", "Ana <ana@prov.com>"));
+    expect(llamadas).toEqual([{ tenantId: T, mensajeId: e.repo.fila("m1")!.id, msgId: "m1" }]);
+  });
+
+  it("si la extracción lanza, el error se propaga y el mensaje sigue pendiente (el poller reintenta)", async () => {
+    const e = montar();
+    conExtraccion(e, async () => {
+      throw new Error("529");
+    });
+    await expect(correr(e, msg("m1", "Ana <ana@prov.com>"))).rejects.toThrow("529");
+    expect(e.repo.fila("m1")).toMatchObject({ estado: "pendiente", extraccionResultado: null });
+    expect(e.eventos).toEqual([]);
+  });
+
+  it("loguea extraccion_resumen (info) con contadores y sin datos del mensaje", async () => {
+    const e = montar();
+    conExtraccion(e);
+    await correr(e, msg("m1", "Ana <ana@prov.com>"));
+    const l = e.logs.find((x) => x.obj.evento === "extraccion_resumen");
+    expect(l).toMatchObject({ nivel: "info", obj: { gmailMessageId: "m1", resultado: "ok", comprobantes: 1, tokensEntrada: 7 } });
+    expect(JSON.stringify(e.logs)).not.toContain("ana@prov.com");
+  });
+
+  it("SEGURIDAD: ignorado, rebotado, cooldown, dry-run y reglas previas NUNCA invocan la extracción", async () => {
+    const e = montar({ dryRun: false });
+    const llamadas = conExtraccion(e);
+    await correr(e, msg("a", "Eve <eve@otro.com>")); // rebote real
+    await correr(e, msg("b", "Eve <eve@otro.com>")); // cooldown
+    await correr(e, msg("c", "Ana <ana@prov.com>", [{ name: "Auto-Submitted", value: "auto-generated" }]));
+    await correr(e, msg("d", "Ana <ana@prov.com>", [], "fail")); // spoof
+    await correr(e, msg("f", "Inactivo <inactivo@prov.com>"));
+    await correr(e, msg("g", null));
+    expect(llamadas).toEqual([]);
+    const dry = montar({ dryRun: true });
+    const llamadasDry = conExtraccion(dry);
+    await correr(dry, msg("a", "Eve <eve@otro.com>"));
+    expect(llamadasDry).toEqual([]);
+  });
+
+  it("un mensaje ya terminal no vuelve a extraerse", async () => {
+    const e = montar();
+    const llamadas = conExtraccion(e);
+    await correr(e, msg("m1", "Ana <ana@prov.com>"));
+    expect(await correr(e, msg("m1", "Ana <ana@prov.com>"))).toEqual({ accion: "ya_procesado" });
+    expect(llamadas).toHaveLength(1);
+  });
+});
+
 describe("procesarMensaje: privacidad de logs", () => {
   it("loguea id y dominio, nunca el mail completo, el asunto ni los headers", async () => {
     const e = montar({ dryRun: true });

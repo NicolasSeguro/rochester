@@ -46,6 +46,13 @@ export type DepsProcesar = {
   enviar(r: RespuestaSaliente): Promise<{ id: string }>;
   /** Opcional: detector de envíos ambiguos repetidos (ver ambiguos.ts). */
   ambiguos?: { registrar(ahora: Date): boolean };
+  /**
+   * Opcional: extracción de facturas de los adjuntos de un mail ACEPTADO (ver extraccion/procesar-adjuntos.ts).
+   * Si se omite, el comportamiento es el de siempre. `mensajeId` es el id de la FILA de mensajes_entrantes.
+   */
+  extraccion?: {
+    procesar(args: { tenantId: string; mensajeId: string; msg: MensajeGmail }): Promise<{ resultado: string; resumen: Record<string, unknown> }>;
+  };
   log: LogMinimo;
 };
 
@@ -84,8 +91,18 @@ export async function procesarMensaje(msg: MensajeGmail, deps: DepsProcesar): Pr
   if (decision.decision === "ignorar") return ignorar({ causal: decision.causal });
 
   if (decision.decision === "aceptar") {
-    // EXTENSION POINT (Bloque E): acá se descargan adjuntos, se extraen facturas y se persisten.
-    await repo.marcar(deps.tenantId, fila.id, { estado: "aceptado" });
+    // Extracción (opcional, solo si EXTRACCION_ENABLED): ÚNICO punto donde se descargan adjuntos y se llama a la IA, y solo
+    // para mails que el Gate ya aceptó. Corre ANTES de marcar `aceptado`: mientras tanto la fila sigue `pendiente`, así un
+    // crash o un error transitorio se reintenta por la maquinaria normal del poller (los errores se propagan sin tocarlos).
+    // Apagada, la fila queda con las columnas de extracción en NULL.
+    let extraccion: { extraccionResultado: string; extraccionResumen: Record<string, unknown> } | undefined;
+    if (deps.extraccion) {
+      const r = await deps.extraccion.procesar({ tenantId: deps.tenantId, mensajeId: fila.id, msg });
+      extraccion = { extraccionResultado: r.resultado, extraccionResumen: r.resumen };
+      // Solo contadores y razones estables: nunca nombres de archivo ni datos extraídos.
+      log.info({ gmailMessageId: msg.id, evento: "extraccion_resumen", resultado: r.resultado, ...r.resumen });
+    }
+    await repo.marcar(deps.tenantId, fila.id, { estado: "aceptado", ...extraccion });
     log.info({ gmailMessageId: msg.id, dominio, accion: "aceptado" });
     return { accion: "aceptado" };
   }
