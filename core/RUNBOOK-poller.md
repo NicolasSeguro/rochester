@@ -201,9 +201,11 @@ Ninguno termina en `error`: un adjunto ilegible **no envenena el mail**.
 
 **Fallos que SÍ se reintentan** (el mensaje queda `pendiente`, no cuentan intentos): 429, 5xx/529, cortes de red y timeouts, 401/403 (clave), 402 (saldo), 404 (modelo) y errores de la DB. Los errores permanentes sin forma de proveedor (un bug nuestro) sí cuentan intentos y, tras 10, el mail queda en `error`.
 
-**`extraccion_resumen` (jsonb, solo contadores):** `adjuntos`, `elegidos`, `omitidosPorRazon`, `fallosPorRazon`, `comprobantes`, `noComprobantes`, `facturasInsertadas`, `duplicadas`, `yaPersistido`, `tokensEntrada`, `tokensSalida`. Nunca nombres de archivo ni datos de la factura.
+**`extraccion_resumen` (jsonb, solo contadores):** `adjuntos`, `elegidos`, `omitidosPorRazon`, `fallosPorRazon`, `comprobantes`, `noComprobantes`, `facturasInsertadas`, `duplicadas`, `yaPersistido`, `cacheHits`, `tokensEntrada`, `tokensSalida`. Nunca nombres de archivo ni datos de la factura.
 
-**Costo:** cada mail aceptado con N adjuntos extraíbles cuesta hasta N llamadas a la IA (los tokens quedan en el resumen). Si un adjunto falla de forma transitoria, el reintento reutiliza en memoria lo ya pagado de los otros adjuntos del mismo mail (caché de 100 entradas, 1 hora). **Esa caché vive en el proceso**: si se reinicia el servidor, un mail que quedó a medias vuelve a pagar sus adjuntos. Si el mail ya había guardado facturas, no paga nada.
+**Costo:** cada mail aceptado con N adjuntos extraíbles cuesta hasta N llamadas a la IA (los tokens quedan en el resumen). Se descarga cada adjunto (barato) y recién entonces se mira una caché en memoria cuya clave es el hash SHA-256 del contenido más el tipo: si un adjunto falla de forma transitoria, el reintento no vuelve a pagar los que ya se leyeron, aunque Gmail les cambie el id; y el mismo PDF que llega en varios mails dentro de la hora se paga una sola vez (100 entradas, 1 hora, se guardan hashes, nunca los archivos). **Esa caché vive en el proceso**: si se reinicia el servidor, un mail que quedó a medias vuelve a pagar sus adjuntos. Si el mail ya había guardado facturas, no paga nada. Una guarda persistente entre mails (tabla de hashes) sería una optimización futura de costo; hoy no existe.
+
+**Lote chico con extracción:** con `EXTRACCION_ENABLED=true`, el lote por ciclo se topea en 10 mails aunque `POLL_BATCH_SIZE` sea mayor (el arranque loguea el valor efectivo). Si quedan más, el poller encadena el siguiente ciclo sin esperar el intervalo.
 
 **Límites (honestos):**
 - Los archivos NO se guardan: `facturas.archivo_r2_key` queda `NULL` (falta el almacenamiento en R2). Solo se guarda lo que leyó la IA (`raw_json`).
@@ -211,7 +213,43 @@ Ninguno termina en `error`: un adjunto ilegible **no envenena el mail**.
 - La empresa se resuelve por el CUIT receptor, pero los CUIT reales de las 5 razones sociales todavía no están cargados: hasta entonces el control `empresa_por_cuit` sale `warn` y `empresa_id` queda `NULL`.
 - Nada se carga en CQR ni se lee de CQR: ninguna factura es `autorizada`, no se controlan topes ni se verifica que el proveedor exista.
 - Si el mensaje ya tenía facturas, el resultado se reporta como `ok` aunque la primera pasada haya sido parcial (el detalle original no se conserva).
+- `facturas.raw_json` es `text` (no `jsonb`) y guarda lo que escribió el modelo: el panel futuro DEBE escapar esas cadenas al mostrarlas (son texto no confiable que vino de un PDF). Antes de guardar se les quitan los caracteres de control (incluido NUL, que Postgres no acepta) y se reemplazan los sustitutos UTF-16 sueltos.
 - Con la extracción activa un ciclo largo puede hacer que `/health` marque `obsoleto` (pasaron más de 5 min desde el último ciclo OK) mientras el ciclo sigue trabajando; `colgado` recién salta a los 15 min.
+
+## 4c. Operar con la extracción activa
+
+- **`BOUNCE_DRY_RUN=true` NO frena la extracción.** El dry-run solo evita enviar rebotes. Un mail aceptado se lee con IA y cuesta plata igual.
+- **El Gate pasa a depender de Anthropic.** Con la extracción activa, un mail aceptado no se marca hasta que la IA terminó. Si Anthropic falla de forma transitoria (401 clave, 402 saldo, 404 modelo, 5xx largos), el lote se frena en ese mail ("head-of-line") y los mails que vienen detrás (rebotes e ignorados incluidos) esperan hasta que se arregle. Nada se pierde, pero se demora. Cómo te enterás: logs `requiere_atencion` con `anthropic_auth_invalida`, `anthropic_cuenta_invalida` o `anthropic_config_invalida` (sección 6), y en `/health` el bloque `poller` con `hayError: true`, `fallosConsecutivos` creciendo y, pasados 5 min sin ciclo OK, `obsoleto: true`.
+- **Salida de emergencia:** poné `EXTRACCION_ENABLED=false` y reiniciá. Los mails pendientes siguen como `aceptado` común, con `extraccion_resultado` en `NULL`, y la cola se destraba. **No hay re-extracción automática** de esos mails todavía: para encontrarlos (incluye también los aceptados antes de que existiera la extracción):
+  ```sql
+  select m.id, m.gmail_message_id, m.remitente, m.creado_en
+  from mensajes_entrantes m
+  where m.estado = 'aceptado' and m.extraccion_resultado is null
+    and not exists (select 1 from facturas f where f.mensaje_id = m.id)
+  order by m.creado_en;
+  ```
+  Reprocesarlos es el procedimiento de más abajo (necesita que el mail siga en el INBOX).
+- **Reprocesar un mail que terminó en `error` (o `aceptado` sin extracción).** El poller solo lista mails desde el cursor menos 300 s y descarta los que ya están en estado terminal (`aceptado`, `rebotado`, `ignorado`, `error`). Entonces hay que (1) devolver el mail a `pendiente` y (2) mover el cursor hacia atrás. Antes, mirá el mail y respaldá (`select * from mensajes_entrantes where id = '<id>'`) y anotá el cursor actual (`select * from sync_state`). Pasos:
+  1. Fecha real del mail: en Gmail, "Mostrar original" > `Date`, o la fecha interna. `creado_en` NO sirve como fecha del mail (es cuando lo registramos; es posterior).
+  2. Devolverlo a pendiente:
+     ```sql
+     update mensajes_entrantes
+     set estado = 'pendiente', intentos = 0, error = null, causal = null, motivo_ignorado = null,
+         extraccion_resultado = null, extraccion_resumen = null,
+         actualizado_en = (now() at time zone 'utc')
+     where id = '<id>' and tenant_id = '<tenant>';
+     ```
+  3. Mover el cursor antes de la fecha del mail, con margen (el timestamp es UTC y sin zona; el poller ya resta otros 300 s):
+     ```sql
+     update sync_state
+     set ultimo_poll_ok_en = '<fecha del mail en UTC>'::timestamp - interval '10 minutes',
+         actualizado_en = (now() at time zone 'utc')
+     where fuente = 'gmail' and tenant_id = '<tenant>';
+     ```
+     El `update` directo sí puede retroceder el cursor (la monotonía vive solo en el código del poller). Los mails de ese tramo que ya están en estado terminal se saltean solos; los pendientes se procesan.
+  4. Esperá al próximo ciclo. Si el mail ya tenía facturas guardadas, no se paga IA de nuevo. Si no, se vuelve a pagar. El cursor vuelve a avanzar solo.
+- **Reinicio con un mail en vuelo:** al recibir SIGTERM el servidor espera como máximo 5 s al ciclo en curso y luego cierra. Un mail que estaba leyéndose pierde en memoria lo que ya había pagado y vuelve a pagarlo en el próximo arranque (queda `pendiente`; no se duplica nada en la DB).
+- **El gasto de tokens es una cota inferior.** La query de tokens de la sección 6 solo suma `extraccion_resumen` de mails que terminaron: no incluye adjuntos que fallaron, mails que terminaron en `error`, ni intentos perdidos por un corte. Para el gasto real mirá la consola de Anthropic.
 
 ## 5. Test local paso a paso (tres cuentas)
 
@@ -296,7 +334,7 @@ where c.resultado <> 'ok'
 order by f.creado_en desc, c.nombre
 limit 50;
 ```
-**Tokens gastados hoy (aprox.):**
+**Tokens registrados en las últimas 24 h (cota inferior, ver sección 4c):**
 ```sql
 select sum((extraccion_resumen->>'tokensEntrada')::int) as entrada, sum((extraccion_resumen->>'tokensSalida')::int) as salida
 from mensajes_entrantes where actualizado_en > now() at time zone 'utc' - interval '1 day';
