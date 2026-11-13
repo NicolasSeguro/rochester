@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   detectarTipoPorContenido,
+  excedeLimiteImagen,
+  MAX_BYTES_IMAGEN,
   seleccionarAdjuntosExtraibles,
   tipoMedioDe,
   UMBRAL_IMAGEN_CHICA_BYTES,
@@ -171,10 +173,11 @@ describe("seleccionarAdjuntosExtraibles: tipos y tamaños", () => {
     expect(r.omitidos).toEqual([{ adjunto: grande, razon: "demasiado_grande" }]);
   });
 
-  it("imagen: exactamente 5 MB se conserva; 5 MB + 1 => imagen_demasiado_grande (aunque maxBytes lo permita)", () => {
+  it("imagen: exactamente 3_932_160 bytes (5 MB en base64) se conserva; +1 => imagen_demasiado_grande (aunque maxBytes lo permita)", () => {
+    expect(MAX_BYTES_IMAGEN).toBe(3_932_160);
     const lim = { maxAdjuntos: 10, maxBytes: 20_000_000 };
-    const justo = img({ tamano: 5_242_880 });
-    const grande = img({ nombre: "b.jpg", tamano: 5_242_881 });
+    const justo = img({ tamano: 3_932_160 });
+    const grande = img({ nombre: "b.jpg", tamano: 3_932_161 });
     const r = seleccionarAdjuntosExtraibles([justo, grande], lim);
     expect(adjuntosDe(r)).toEqual([justo]);
     expect(r.omitidos).toEqual([{ adjunto: grande, razon: "imagen_demasiado_grande" }]);
@@ -204,38 +207,47 @@ describe("seleccionarAdjuntosExtraibles: imágenes inline", () => {
     expect(adjuntosDe(seleccionarAdjuntosExtraibles([f], LIM))).toEqual([f]);
   });
 
-  it("inline grande pero hay un PDF => se omite", () => {
-    const f = inlineImg({ tamano: 300_000 });
-    const p = adj();
+  it("contraejemplo: foto inline de 800 KB + PDF de 90 KB (términos) => se conservan AMBOS, PDF primero", () => {
+    const f = inlineImg({ tamano: 800_000 });
+    const p = adj({ tamano: 90_000 });
     const r = seleccionarAdjuntosExtraibles([f, p], LIM);
-    expect(adjuntosDe(r)).toEqual([p]);
-    expect(r.omitidos).toEqual([{ adjunto: f, razon: "imagen_inline" }]);
+    expect(adjuntosDe(r)).toEqual([p, f]);
+    expect(r.omitidos).toEqual([]);
   });
 
-  it("inline grande pero hay una imagen NO inline => se omite", () => {
-    const f = inlineImg({ tamano: 300_000 });
-    const i = img({ tamano: 80_000 });
-    expect(adjuntosDe(seleccionarAdjuntosExtraibles([f, i], LIM))).toEqual([i]);
+  it("contraejemplo: foto inline de tamaño desconocido (0) + PDF => se conservan ambos", () => {
+    const f = inlineImg({ tamano: 0 });
+    const p = adj();
+    expect(adjuntosDe(seleccionarAdjuntosExtraibles([f, p], LIM))).toEqual([p, f]);
   });
 
-  it("inline grande pero hay una parte a sniffear => se omite", () => {
+  it("contraejemplo: dos fotos inline de 800 KB + un logo NO inline de 12 KB => se conservan las tres", () => {
+    const a = inlineImg({ tamano: 800_000, nombre: "a.jpg" });
+    const b = inlineImg({ tamano: 800_000, nombre: "b.jpg" });
+    const logo = img({ tamano: 12_000, nombre: "logo.jpg" });
+    const r = seleccionarAdjuntosExtraibles([a, b, logo], LIM);
+    expect(adjuntosDe(r)).toEqual([logo, a, b]);
+    expect(r.omitidos).toEqual([]);
+  });
+
+  it("inline grande + parte a sniffear => se conservan ambas", () => {
     const f = inlineImg({ tamano: 300_000 });
     const s = adj({ mimeType: "application/octet-stream", nombre: "factura" });
-    expect(adjuntosDe(seleccionarAdjuntosExtraibles([f, s], LIM))).toEqual([s]);
+    expect(adjuntosDe(seleccionarAdjuntosExtraibles([f, s], LIM))).toEqual([s, f]);
+  });
+
+  it("con el tope, las inline grandes son las primeras en caer (van al final del orden)", () => {
+    const f = inlineImg({ tamano: 300_000 });
+    const p = adj();
+    const r = seleccionarAdjuntosExtraibles([f, p], { maxAdjuntos: 1, maxBytes: 1e6 });
+    expect(adjuntosDe(r)).toEqual([p]);
+    expect(r.omitidos).toEqual([{ adjunto: f, razon: "tope_adjuntos" }]);
   });
 
   it("dos inline grandes y nada más => se conservan ambas", () => {
     const a = inlineImg({ tamano: 300_000, nombre: "a.jpg" });
     const b = inlineImg({ tamano: 400_000, nombre: "b.jpg" });
     expect(adjuntosDe(seleccionarAdjuntosExtraibles([a, b], LIM))).toEqual([a, b]);
-  });
-
-  it("otro candidato que fue omitido (ej. PDF demasiado grande) NO cuenta como 'otro extraíble'", () => {
-    const f = inlineImg({ tamano: 300_000 });
-    const grande = adj({ tamano: 5_000_000 });
-    const r = seleccionarAdjuntosExtraibles([f, grande], LIM);
-    expect(adjuntosDe(r)).toEqual([f]);
-    expect(r.omitidos).toEqual([{ adjunto: grande, razon: "demasiado_grande" }]);
   });
 
   it("contentId solo (inline=false) también cuenta como inline", () => {
@@ -251,8 +263,7 @@ describe("seleccionarAdjuntosExtraibles: orden y tope", () => {
     const l = inlineImg({ tamano: 300_000 });
     const p2 = adj({ nombre: "p2.pdf" });
     const i2 = img({ nombre: "i2.jpg" });
-    // la inline se omite por haber otros candidatos: se prueba el orden de los demás
-    expect(adjuntosDe(seleccionarAdjuntosExtraibles([i1, p1, l, p2, i2], LIM))).toEqual([p1, p2, i1, i2]);
+    expect(adjuntosDe(seleccionarAdjuntosExtraibles([i1, p1, l, p2, i2], LIM))).toEqual([p1, p2, i1, i2, l]);
   });
 
   it("orden de inline retenidas (sin otro candidato): estable", () => {
@@ -289,6 +300,56 @@ describe("seleccionarAdjuntosExtraibles: orden y tope", () => {
       { adjunto: logo, razon: "imagen_inline" },
       { adjunto: c, razon: "tope_adjuntos" },
     ]);
+  });
+});
+
+describe("excedeLimiteImagen", () => {
+  it("imágenes: true por encima del tope base64 o por debajo del piso de 10 KB; false en el rango", () => {
+    for (const tipo of ["image/jpeg", "image/png", "image/webp", "image/gif"] as const) {
+      expect(excedeLimiteImagen(tipo, 3_932_160)).toBe(false);
+      expect(excedeLimiteImagen(tipo, 3_932_161)).toBe(true);
+      expect(excedeLimiteImagen(tipo, 10_240)).toBe(false);
+      expect(excedeLimiteImagen(tipo, 10_239)).toBe(true);
+    }
+  });
+  it("PDF: siempre false (solo lo limita maxBytes)", () => {
+    expect(excedeLimiteImagen("application/pdf", 50_000_000)).toBe(false);
+    expect(excedeLimiteImagen("application/pdf", 1)).toBe(false);
+  });
+});
+
+describe("seleccionarAdjuntosExtraibles: invariantes (property check)", () => {
+  it("2000 listas aleatorias: cada entrada cae en exactamente una lista, hay a lo sumo maxAdjuntos y el orden por grupo se respeta", () => {
+    let seed = 12345;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    const pick = <T,>(xs: T[]) => xs[Math.floor(rnd() * xs.length)]!;
+    for (let n = 0; n < 2000; n++) {
+      const lista = Array.from({ length: Math.floor(rnd() * 12) }, (_, i) =>
+        adj({
+          nombre: `${i}${pick([".pdf", ".jpg", ".zip", "", ".png"])}`,
+          mimeType: pick(["application/pdf", "image/jpeg", "image/png", "application/octet-stream", "", "application/zip", "image/jpg"]),
+          inline: rnd() < 0.3,
+          contentId: rnd() < 0.2 ? "<c@x>" : null,
+          tamano: pick([0, 100, 10_239, 10_240, 51_199, 51_200, 800_000, 3_932_161, 2_000_000]),
+        }),
+      );
+      const max = 1 + Math.floor(rnd() * 5);
+      const r = seleccionarAdjuntosExtraibles(lista, { maxAdjuntos: max, maxBytes: 1_000_000 });
+      const vistos = [...r.elegidos.map((e) => e.adjunto), ...r.omitidos.map((o) => o.adjunto)];
+      expect(vistos).toHaveLength(lista.length);
+      expect(new Set(vistos).size).toBe(lista.length);
+      expect(r.elegidos.length).toBeLessThanOrEqual(max);
+      expect(r.resumen.total).toBe(lista.length);
+      const grupo = (e: (typeof r.elegidos)[number]) =>
+        e.tipoMedio?.startsWith("image/") ? (e.adjunto.inline || e.adjunto.contentId ? 2 : 1) : 0;
+      const grupos = r.elegidos.map(grupo);
+      expect(grupos).toEqual([...grupos].sort((a, b) => a - b));
+      for (const e of r.elegidos) {
+        if (e.tipoMedio?.startsWith("image/") && (e.adjunto.inline || e.adjunto.contentId)) {
+          expect(e.adjunto.tamano === 0 || e.adjunto.tamano >= 51_200).toBe(true);
+        }
+      }
+    }
   });
 });
 

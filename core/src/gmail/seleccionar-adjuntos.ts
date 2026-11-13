@@ -47,8 +47,21 @@ const POR_EXTENSION: Record<string, TipoMedioExtraible> = {
 export const UMBRAL_IMAGEN_CHICA_BYTES = 10 * 1024;
 /** Una imagen inline por debajo de esto es casi seguro un logo de firma; por encima puede ser una foto de la factura. */
 export const UMBRAL_INLINE_LOGO_BYTES = 51_200;
-/** Anthropic rechaza (400) imágenes de más de 5 MB: se omiten acá, visibles, en vez de envenenar el mensaje. */
-export const MAX_BYTES_IMAGEN = 5 * 1024 * 1024;
+/**
+ * Anthropic rechaza (400) imágenes de más de 5 MB, que probablemente se mide sobre el payload en BASE64. Base64
+ * agranda 4/3, así que el tope sobre bytes crudos es 5 MB x 3/4 = 3_932_160. Las que lo superan se omiten, visibles,
+ * en vez de envenenar el mensaje con un 400 permanente.
+ */
+export const MAX_BYTES_IMAGEN = Math.floor((5 * 1024 * 1024 * 3) / 4);
+
+/**
+ * Pura. Límites de imagen para re-aplicar tras el sniff (las partes `requiereSniff` no tienen chequeos de imagen en
+ * la selección): true si es imagen y supera `MAX_BYTES_IMAGEN` o queda bajo `UMBRAL_IMAGEN_CHICA_BYTES`. PDF: false.
+ */
+export function excedeLimiteImagen(tipoMedio: TipoMedioExtraible, bytes: number): boolean {
+  if (!tipoMedio.startsWith("image/")) return false;
+  return bytes > MAX_BYTES_IMAGEN || bytes < UMBRAL_IMAGEN_CHICA_BYTES;
+}
 
 export type Omitido = { adjunto: AdjuntoGmail; razon: string };
 
@@ -115,8 +128,8 @@ type Candidato = Elegido & { indice: number; grupo: 0 | 1 | 2 };
  *
  * - Tipo genérico sin extensión (ej. un PDF llamado "factura"): se conserva con `requiereSniff` para decidir tras
  *   descargar con `detectarTipoPorContenido`.
- * - Imagen inline: se omite si es chica (< 51200 bytes, tamaño conocido) o si el mail tiene OTRO candidato
- *   extraíble (PDF, imagen no inline o parte a sniffear); si no, se conserva (foto de factura pegada en el cuerpo).
+ * - Imagen inline: se omite SOLO si su tamaño es conocido y < 51200 bytes (logo de firma); si es mayor o de tamaño
+ *   desconocido se conserva (foto de factura pegada en el cuerpo), vaya o no con otros adjuntos.
  * - Orden antes del tope: PDFs (y partes a sniffear), imágenes no inline, imágenes inline; estable dentro de cada
  *   grupo. Lo que el tope deja afuera se reporta como `tope_adjuntos`.
  * - `omitidos` queda en el orden original del mail, con los de `tope_adjuntos` al final.
@@ -143,12 +156,11 @@ export function seleccionarAdjuntosExtraibles(
     candidatos.push({ adjunto: a, tipoMedio: tipo, requiereSniff: sniff, indice, grupo: esImagen ? (inline ? 2 : 1) : 0 });
   });
 
-  // Imagen inline: solo se conserva si es grande o es lo único extraíble del mail.
-  const hayOtro = candidatos.some((c) => c.grupo !== 2);
+  // Imagen inline: solo se descarta si su tamaño es CONOCIDO y menor que el umbral de logo. Las grandes o de tamaño
+  // desconocido se conservan (una foto de la factura pegada en el cuerpo no se pierde); el orden y el tope deciden.
   const vigentes = candidatos.filter((c) => {
     if (c.grupo !== 2) return true;
-    const chica = c.adjunto.tamano > 0 && c.adjunto.tamano < UMBRAL_INLINE_LOGO_BYTES;
-    if (chica || hayOtro) {
+    if (c.adjunto.tamano > 0 && c.adjunto.tamano < UMBRAL_INLINE_LOGO_BYTES) {
       filtrados.push({ indice: c.indice, omitido: { adjunto: c.adjunto, razon: "imagen_inline" } });
       return false;
     }
