@@ -744,6 +744,21 @@ describe("crearGmailPort.descargarAdjunto", () => {
     expect(e.message).toContain(String(bytes.length + 5));
   });
 
+  it("size declarado MENOR que lo decodificado se acepta (la semántica de size no está verificada en vivo); igual también", async () => {
+    const bytes = Buffer.from("contenido completo del adjunto");
+    for (const size of [bytes.length - 3, bytes.length]) {
+      const f = crearFake({ adjunto: { data: b64url(bytes), size } });
+      const r = await crearGmailPort(f.client).descargarAdjunto("m", adj(), { maxBytes: MAX });
+      expect(r.equals(bytes)).toBe(true);
+    }
+  });
+
+  it("size declarado positivo y MAYOR que lo decodificado (truncado) => AdjuntoCorruptoError", async () => {
+    const bytes = Buffer.from("truncado");
+    const f = crearFake({ adjunto: { data: b64url(bytes), size: bytes.length + 1 } });
+    await expect(crearGmailPort(f.client).descargarAdjunto("m", adj(), { maxBytes: MAX })).rejects.toBeInstanceOf(AdjuntoCorruptoError);
+  });
+
   it("size 0 o ausente no se compara; base64url con y sin padding y base64 estándar (+/) siguen decodificando", async () => {
     const bytes = Buffer.from([0xfb, 0xff, 0xfe, 0x3e, 0x3f, 0x01, 0x02]);
     for (const data of [bytes.toString("base64url"), bytes.toString("base64"), bytes.toString("base64").replace(/=+$/, "")]) {

@@ -161,8 +161,9 @@ export function crearGmailPort(client: GmailClientMinimo, ahora: () => Date = ()
         throw new Error("el adjunto no tiene ni data ni attachmentId");
       }
       const bytes = Buffer.from(base64url, "base64url");
-      // Buffer.from con basura NO lanza: devuelve vacío o truncado. Se valida contra lo que declara Gmail.
-      if (bytes.length === 0 || (declarado !== null && declarado !== bytes.length)) {
+      // Buffer.from con basura NO lanza: devuelve vacío o truncado. Vacío, o más corto que lo declarado por Gmail
+      // (truncado), es corrupto; más largo que lo declarado se acepta (la semántica de `size` no está verificada en vivo).
+      if (bytes.length === 0 || (declarado !== null && bytes.length < declarado)) {
         throw new AdjuntoCorruptoError(bytes.length, declarado);
       }
       if (bytes.length > maxBytes) throw new AdjuntoDemasiadoGrandeError(bytes.length, maxBytes);

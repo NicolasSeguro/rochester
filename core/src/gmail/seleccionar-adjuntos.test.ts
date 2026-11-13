@@ -86,6 +86,21 @@ describe("detectarTipoPorContenido", () => {
     expect(detectarTipoPorContenido(Buffer.from("GIF87a...."))).toBe("image/gif");
     expect(detectarTipoPorContenido(Buffer.from("GIF89a...."))).toBe("image/gif");
   });
+  it("firmas de imagen ganan sobre %PDF- (EXIF/XMP/tEXt que mencionan PDF no convierten la imagen en PDF)", () => {
+    const jpeg = Buffer.concat([b(0xff, 0xd8, 0xff, 0xe1), Buffer.from("xxxxxxxx %PDF-1.4 xxxx")]);
+    expect(detectarTipoPorContenido(jpeg)).toBe("image/jpeg");
+    const png = Buffer.concat([b(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a), b(0, 0, 0, 20), Buffer.from("tEXtComment\0%PDF-1.7")]);
+    expect(detectarTipoPorContenido(png)).toBe("image/png");
+    const gif = Buffer.concat([Buffer.from("GIF89a"), Buffer.from(" %PDF- ")]);
+    expect(detectarTipoPorContenido(gif)).toBe("image/gif");
+    const webp = Buffer.concat([Buffer.from("RIFF"), b(1, 2, 3, 4), Buffer.from("WEBP %PDF-")]);
+    expect(detectarTipoPorContenido(webp)).toBe("image/webp");
+  });
+
+  it("GIF88a (versión inexistente) => null", () => {
+    expect(detectarTipoPorContenido(Buffer.from("GIF88a...."))).toBeNull();
+  });
+
   it("RIFF que no es WEBP (ej. WAVE), HEIC, ZIP, HTML, vacío y cortos => null", () => {
     expect(detectarTipoPorContenido(Buffer.concat([Buffer.from("RIFF"), b(1, 2, 3, 4), Buffer.from("WAVEfmt ")]))).toBeNull();
     expect(detectarTipoPorContenido(Buffer.from("PK\x03\x04zip"))).toBeNull();
