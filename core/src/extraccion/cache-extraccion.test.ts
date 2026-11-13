@@ -7,9 +7,11 @@ const res = (n: number): ResultadoExtraccion => ({ lote: { facturas: [] }, model
 describe("cache de extracción", () => {
   it("guarda y devuelve por clave; clave desconocida => undefined", () => {
     const c = crearCacheExtraccion({ ahora: () => new Date(0) });
-    c.set("a", res(1));
-    expect(c.get("a")?.tokensEntrada).toBe(1);
+    c.set("a", res(1), "g1");
+    expect(c.get("a")?.valor.tokensEntrada).toBe(1);
+    expect(c.get("a")?.origen).toBe("g1");
     expect(c.get("b")).toBeUndefined();
+    expect(c.claves()).toEqual(["a"]);
   });
 
   it("vence a la hora (TTL) según el reloj inyectado", () => {
@@ -40,7 +42,7 @@ describe("cache de extracción", () => {
     c.set("a", res(2));
     c.set("b", res(3));
     expect(c.size()).toBe(2);
-    expect(c.get("a")?.tokensEntrada).toBe(2);
+    expect(c.get("a")?.valor.tokensEntrada).toBe(2);
     c.set("c", res(4));
     expect(c.size()).toBe(2);
   });

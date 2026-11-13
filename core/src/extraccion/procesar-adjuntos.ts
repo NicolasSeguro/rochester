@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { clasificarError } from "../errores.js";
 import type { LogMinimo } from "../gate/procesar-mensaje.js";
 import { extraerEmail } from "../gate/evaluar-remitente.js";
@@ -31,8 +32,8 @@ import { verificarFactura } from "./verificar.js";
  *  1. `facturasDeMensaje`: si el mensaje ya tiene facturas (pasada anterior que persistió y murió antes de marcar
  *     `aceptado`) se corta acá: cero descargas, cero IA.
  *  2. Selección de adjuntos extraíbles (límites `maxAdjuntos`/`maxBytes`). Sin elegidos => `sin_adjuntos`.
- *  3. Por cada elegido, EN SECUENCIA (memoria y rate limit acotados): caché -> descarga (con `maxBytes`) -> sniff si
- *     hace falta -> límites de imagen -> IA. El buffer se suelta al terminar cada adjunto.
+ *  3. Por cada elegido, EN SECUENCIA (memoria y rate limit acotados): descarga (con `maxBytes`) -> sniff si hace falta ->
+ *     límites de imagen -> caché por sha256(bytes):tipo -> IA. El buffer se suelta al terminar cada adjunto.
  *  4. Se arman las filas (empresas una vez por mensaje, `existeCae` por factura, reloj inyectado) y se persisten TODAS
  *     en UNA llamada a `guardarFacturasDeMensaje` (solo si hay al menos una fila).
  *
@@ -58,6 +59,8 @@ export type ResumenExtraccion = {
   facturasInsertadas: number;
   duplicadas: number;
   yaPersistido: boolean;
+  /** Adjuntos resueltos desde el caché en proceso (sin llamar a la IA). */
+  cacheHits: number;
   tokensEntrada: number;
   tokensSalida: number;
 };
@@ -74,7 +77,7 @@ export type DepsProcesarAdjuntos = {
 };
 
 type Salida =
-  | { tipo: "ok"; resultado: ResultadoExtraccion }
+  | { tipo: "ok"; resultado: ResultadoExtraccion; hit: boolean; propio: boolean }
   | { tipo: "omitido"; razon: string }
   | { tipo: "fallo"; razon: string };
 
@@ -100,6 +103,7 @@ export async function procesarAdjuntosDeMensaje(
     facturasInsertadas: 0,
     duplicadas: 0,
     yaPersistido: false,
+    cacheHits: 0,
     tokensEntrada: 0,
     tokensSalida: 0,
   };
@@ -121,10 +125,6 @@ export async function procesarAdjuntosDeMensaje(
   // 3. Descarga + IA, adjunto por adjunto.
   const procesarUno = async (elegido: Elegido): Promise<Salida> => {
     const a: AdjuntoGmail = elegido.adjunto;
-    const clave = `${msg.id}:${a.attachmentId ?? `inline-${msg.adjuntos.indexOf(a)}`}`;
-    const cacheado = deps.cache.get(clave);
-    if (cacheado) return { tipo: "ok", resultado: cacheado };
-
     let bytes: Buffer;
     try {
       bytes = await deps.gmail.descargarAdjunto(msg.id, a, { maxBytes: deps.limites.maxBytes });
@@ -140,10 +140,15 @@ export async function procesarAdjuntosDeMensaje(
       return { tipo: "omitido", razon: bytes.length > MAX_BYTES_IMAGEN ? "imagen_demasiado_grande" : "imagen_muy_chica" };
     }
 
+    // Caché por contenido (no por attachmentId, que Gmail puede cambiar entre llamadas). La descarga es barata; la IA no.
+    const clave = `${createHash("sha256").update(bytes).digest("hex")}:${tipo}`;
+    const cacheado = deps.cache.get(clave);
+    if (cacheado) return { tipo: "ok", resultado: cacheado.valor, hit: true, propio: cacheado.origen === msg.id };
+
     try {
       const resultado = await deps.extraer(bytes, tipo);
-      deps.cache.set(clave, resultado);
-      return { tipo: "ok", resultado };
+      deps.cache.set(clave, resultado, msg.id);
+      return { tipo: "ok", resultado, hit: false, propio: true };
     } catch (e) {
       if (e instanceof ExtraccionInvalidaError) return { tipo: "fallo", razon: "extraccion_invalida" };
       if (esRechazoPermanenteProveedor(e)) {
@@ -165,8 +170,13 @@ export async function procesarAdjuntosDeMensaje(
     const s = await procesarUno(elegido);
     if (s.tipo === "ok") {
       extraidos.push(s.resultado);
-      resumen.tokensEntrada += s.resultado.tokensEntrada;
-      resumen.tokensSalida += s.resultado.tokensSalida;
+      if (s.hit) resumen.cacheHits++;
+      // Tokens: se cuentan si este mensaje pagó la llamada (en esta pasada o en un intento anterior del MISMO mensaje).
+      // Un hit de otro mensaje no gastó nada acá: suma 0.
+      if (s.propio) {
+        resumen.tokensEntrada += s.resultado.tokensEntrada;
+        resumen.tokensSalida += s.resultado.tokensSalida;
+      }
     } else if (s.tipo === "omitido") {
       sumar(resumen.omitidosPorRazon, s.razon);
     } else {

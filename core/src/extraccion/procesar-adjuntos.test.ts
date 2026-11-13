@@ -373,10 +373,44 @@ describe("procesarAdjuntosDeMensaje: errores transitorios, caché e idempotencia
     const r = await m.correr(msg);
     expect(r.resultado).toBe("ok");
     expect(m.llamadasIA).toEqual(["%PDF-a1", "%PDF-a2", "%PDF-a2", "%PDF-a3"]);
-    // el adjunto 1 salió del caché: ni se re-descargó
-    expect(m.descargas).toEqual(["g1:a1", "g1:a2", "g1:a2", "g1:a3"]);
+    // la descarga es barata y se repite; lo que no se repite es la IA (la clave del caché es el hash del contenido)
+    expect(m.descargas).toEqual(["g1:a1", "g1:a2", "g1:a1", "g1:a2", "g1:a3"]);
     expect(r.resumen.facturasInsertadas).toBe(3);
+    // los tokens del adjunto 1 (pagados en el intento anterior de ESTE mismo mensaje) se siguen contando una sola vez
     expect(r.resumen.tokensEntrada).toBe(30);
+    expect(r.resumen.cacheHits).toBe(1);
+  });
+
+  it("si Gmail cambia el attachmentId entre llamadas, el mismo contenido sigue saliendo del caché", async () => {
+    const m = montar();
+    m.dar("a1", resultado([factura()], 40));
+    m.dar("a2", err("InternalServerError", 529));
+    await expect(m.correr(mensaje("g1", [adjunto("a1"), adjunto("a2")]))).rejects.toMatchObject({ status: 529 });
+    m.bytesPorId.set("renombrado", pdf("a1")); // mismo PDF, otro id
+    m.ia.set("%PDF-a2", resultado([factura({ numero: "00000002", cae: "22222222222222" })], 10));
+    const r = await m.correr(mensaje("g1", [adjunto("renombrado"), adjunto("a2")]));
+    expect(m.llamadasIA.filter((t) => t === "%PDF-a1")).toHaveLength(1);
+    expect(r.resumen).toMatchObject({ cacheHits: 1, tokensEntrada: 50 });
+  });
+
+  it("el mismo PDF en OTRO mensaje reutiliza el caché sin gastar IA, y sus tokens cuentan 0 (los pagó el otro mensaje)", async () => {
+    const m = montar();
+    m.dar("a1", resultado([factura()], 100));
+    m.bytesPorId.set("copia", pdf("a1"));
+    const r1 = await m.correr(mensaje("g1", [adjunto("a1")]), "row-1");
+    const r2 = await m.correr(mensaje("g2", [adjunto("copia")]), "row-2");
+    expect(r1.resumen).toMatchObject({ tokensEntrada: 100, cacheHits: 0 });
+    expect(r2.resumen).toMatchObject({ tokensEntrada: 0, tokensSalida: 0, cacheHits: 1, duplicadas: 1 });
+    expect(m.llamadasIA).toHaveLength(1);
+  });
+
+  it("el caché guarda claves sha256:tipo (strings), nunca buffers", async () => {
+    const m = montar();
+    m.dar("a1", resultado([factura()]));
+    await m.correr(mensaje("g1", [adjunto("a1")]));
+    const claves = m.cache.claves();
+    expect(claves).toHaveLength(1);
+    expect(claves[0]).toMatch(/^[0-9a-f]{64}:application\/pdf$/);
   });
 
   it.each([
