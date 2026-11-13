@@ -66,6 +66,21 @@ describe("verificarFactura", () => {
     expect(r.sumas.resultado).toBe("pass");
   });
 
+  it("la tolerancia de 2 centavos se compara en centavos enteros, sin ruido de float", () => {
+    const sumas = (neto: number, total: number) =>
+      verificarFactura(
+        factura({ importes: { neto_gravado: neto, no_gravado: null, exento: null, iva_total: null, otros_tributos: null, total } }),
+      ).sumas.resultado;
+    expect(sumas(0.05, 0.07)).toBe("pass"); // dif exacta de 2 centavos
+    expect(sumas(100.01, 100.03)).toBe("pass");
+    expect(sumas(1.1, 1.12)).toBe("pass");
+    expect(sumas(0.05, 0.08)).toBe("fail"); // 3 centavos
+    expect(sumas(100.01, 100.04)).toBe("fail");
+    expect(sumas(1.1, 1.13)).toBe("fail");
+    expect(sumas(1.12, 1.1)).toBe("pass"); // simétrico
+    expect(sumas(0.1 + 0.2, 0.32)).toBe("pass");
+  });
+
   it("falla cuando las sumas no cierran", () => {
     const r = verificarFactura(
       factura({ importes: { neto_gravado: 100, no_gravado: null, exento: null, iva_total: 21, otros_tributos: null, total: 150 } }),

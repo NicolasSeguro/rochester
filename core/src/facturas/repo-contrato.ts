@@ -262,7 +262,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
 
     it("un importe fuera de rango (1e12) no tumba el lote: se guarda rechazada con el importe en NULL y la válida también", async () => {
       const e = await crear();
-      const ctx = { empresas: [], caeRepetido: false };
+      const ctx = { empresas: [], caeRepetido: false, ahora: new Date("2026-10-05T12:00:00.000Z") };
       const meta = { tenantId: e.tenantA, mensajeId: e.mensajeA1, remitente: "ana@prov.com", canal: "email" as const };
       const mala = facturaExtraida({
         numero: "00000002",

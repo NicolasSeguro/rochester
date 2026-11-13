@@ -17,7 +17,8 @@ export type Verificacion = {
   cae: Control;
 };
 
-const TOLERANCIA = 0.02; // redondeo: hasta 2 centavos
+const TOLERANCIA_CENTAVOS = 2; // redondeo: hasta 2 centavos
+const cent = (n: number) => Math.round(n * 100);
 
 export function normalizarCuit(cuit: string | null): string | null {
   if (cuit === null) return null;
@@ -51,21 +52,20 @@ export function claveDedup(f: FacturaExtraida): string | null {
   return [cuit, f.tipo, f.letra ?? "-", pv, nro].join("|");
 }
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
-
 function controlSumas(f: FacturaExtraida): Control {
   const i = f.importes;
   if (i.total === null) return { resultado: "warn", detalle: "Sin total legible: no se puede verificar la suma." };
   if (i.neto_gravado === null && i.no_gravado === null && i.exento === null) {
     return { resultado: "warn", detalle: "Sin neto/no gravado/exento legible: no se puede verificar la suma." };
   }
-  const esperado = r2(
-    (i.neto_gravado ?? 0) + (i.no_gravado ?? 0) + (i.exento ?? 0) + (i.iva_total ?? 0) + (i.otros_tributos ?? 0),
-  );
-  const diff = Math.abs(esperado - i.total);
-  return diff <= TOLERANCIA
+  // Se compara en centavos enteros: restar floats (0.07 - 0.05) cruza el borde de los 2 centavos por ruido binario.
+  const esperadoCent =
+    cent(i.neto_gravado ?? 0) + cent(i.no_gravado ?? 0) + cent(i.exento ?? 0) + cent(i.iva_total ?? 0) + cent(i.otros_tributos ?? 0);
+  const diffCent = Math.abs(esperadoCent - cent(i.total));
+  const esperado = esperadoCent / 100;
+  return diffCent <= TOLERANCIA_CENTAVOS
     ? { resultado: "pass", detalle: `Componentes suman ${esperado} = total ${i.total}.` }
-    : { resultado: "fail", detalle: `Componentes suman ${esperado} pero el total declarado es ${i.total} (dif ${r2(diff)}).` };
+    : { resultado: "fail", detalle: `Componentes suman ${esperado} pero el total declarado es ${i.total} (dif ${diffCent / 100}).` };
 }
 
 function controlCuit(cuit: string | null, rol: string): Control {

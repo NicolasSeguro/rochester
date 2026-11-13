@@ -37,7 +37,13 @@ function factura(over: Partial<FacturaExtraida> = {}): FacturaExtraida {
 
 const EMPRESA_A = { id: "e-a", cuit: "30-50001091-2" };
 const EMPRESA_B = { id: "e-b", cuit: "30-71234567-1" };
-const ctx = (over: Partial<CtxControles> = {}): CtxControles => ({ empresas: [EMPRESA_A, EMPRESA_B], caeRepetido: false, ...over });
+const AHORA = new Date("2026-10-05T12:00:00.000Z");
+const ctx = (over: Partial<CtxControles> = {}): CtxControles => ({
+  empresas: [EMPRESA_A, EMPRESA_B],
+  caeRepetido: false,
+  ahora: AHORA,
+  ...over,
+});
 const meta = { tenantId: "t1", mensajeId: "m1", remitente: "ana@prov.com", canal: "email" as const };
 const controlesDe = (f: FacturaExtraida, c: CtxControles = ctx()) => controlesDeFactura(f, verificarFactura(f), c);
 const porNombre = (f: FacturaExtraida, c?: CtxControles) =>
@@ -185,8 +191,32 @@ describe("importes_validos", () => {
   const con = (i: Partial<FacturaExtraida["importes"]>, tipo: FacturaExtraida["tipo"] = "factura") =>
     factura({ tipo, importes: { neto_gravado: 100, no_gravado: null, exento: null, iva_total: 21, otros_tributos: null, total: 121, ...i } });
 
-  it("ok con nulls y con montos válidos", () => {
-    expect(porNombre(con({ neto_gravado: null, total: null })).importes_validos!.resultado).toBe("ok");
+  it("ok con nulls en los componentes y con montos válidos", () => {
+    expect(porNombre(con({ neto_gravado: null, iva_total: null })).importes_validos!.resultado).toBe("ok");
+  });
+  it("total ausente o no positivo: fail para factura y nota de débito", () => {
+    for (const tipo of ["factura", "nota_debito"] as const) {
+      for (const total of [null, 0, -5]) {
+        const c = porNombre(con({ total }, tipo)).importes_validos!;
+        expect(c.resultado, `${tipo} ${total}`).toBe("fail");
+        expect(c.detalle).toContain("total");
+      }
+    }
+  });
+  it("nota de crédito: total null => fail; total 0 => warn; total distinto de cero => ok (con cualquier signo)", () => {
+    expect(porNombre(con({ total: null }, "nota_credito")).importes_validos!.resultado).toBe("fail");
+    expect(porNombre(con({ total: 0, neto_gravado: 0, iva_total: 0 }, "nota_credito")).importes_validos!.resultado).toBe("warn");
+    expect(porNombre(con({ total: -121 }, "nota_credito")).importes_validos!.resultado).toBe("ok");
+    expect(porNombre(con({ total: 121 }, "nota_credito")).importes_validos!.resultado).toBe("ok");
+  });
+  it("recibo y otro: sin exigencia sobre el total", () => {
+    for (const tipo of ["recibo", "otro"] as const) {
+      expect(porNombre(con({ total: null }, tipo)).importes_validos!.resultado).toBe("ok");
+      expect(porNombre(con({ total: 0 }, tipo)).importes_validos!.resultado).toBe("ok");
+    }
+  });
+  it("un importe inválido gana sobre el warn de total cero", () => {
+    expect(porNombre(con({ total: 0, iva_total: Number.NaN }, "nota_credito")).importes_validos!.resultado).toBe("fail");
   });
   it("fail con NaN, Infinity y fuera de rango, nombrando el campo", () => {
     for (const total of [Number.NaN, Infinity, 1e12, 1e15]) {
@@ -238,6 +268,36 @@ describe("datos_comprobante", () => {
   it("sin fecha de vencimiento de pago o sin moneda NO es problema: la moneda ausente es warn, el vencimiento ausente ok", () => {
     expect(porNombre(factura({ fecha_vencimiento_pago: null })).datos_comprobante!.resultado).toBe("ok");
     expect(porNombre(factura({ moneda: null })).datos_comprobante!.resultado).toBe("warn");
+  });
+});
+
+describe("datos_comprobante: plausibilidad de la fecha de emisión (reloj fijo 2026-10-05)", () => {
+  const fecha = (s: string) => porNombre(factura({ fecha_emision: s })).datos_comprobante!;
+
+  it("ok dentro de la ventana, incluidos los bordes (+7 días, -3 años)", () => {
+    expect(fecha("2026-10-05").resultado).toBe("ok");
+    expect(fecha("2026-10-12").resultado).toBe("ok");
+    expect(fecha("2023-10-05").resultado).toBe("ok");
+  });
+  it("warn si está más de 7 días en el futuro", () => {
+    const c = fecha("2026-10-13");
+    expect(c.resultado).toBe("warn");
+    expect(c.detalle).toContain("futuro");
+    expect(c.detalle).toContain("2026-10-13");
+  });
+  it("warn si es de hace más de 3 años", () => {
+    const c = fecha("2023-10-04");
+    expect(c.resultado).toBe("warn");
+    expect(c.detalle).toContain("antigua");
+  });
+  it("nunca falla ni rechaza por la fecha", () => {
+    const f = factura({ fecha_emision: "2099-01-01" });
+    const fila = construirFilaFactura(f, verificarFactura(f), ctx(), meta)!;
+    expect(fila.estado).toBe("en_espera");
+  });
+  it("la fecha usa el reloj inyectado, no el real", () => {
+    const c = porNombre(factura({ fecha_emision: "2026-10-01" }), ctx({ ahora: new Date("2031-01-01T00:00:00Z") })).datos_comprobante!;
+    expect(c.resultado).toBe("warn");
   });
 });
 
