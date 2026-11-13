@@ -6,6 +6,15 @@ import { claveDedup, normalizarCuit, type Control, type Verificacion } from "./v
  * persiste: controles con nombres estables, estado y causal. Sin I/O y sin IA.
  *
  * Regla de oro (AGENTS.md §3): este módulo NUNCA produce `autorizada`; autorizar requiere CQR (fases siguientes).
+ *
+ * SEMÁNTICA DE LO ALMACENADO (leer antes de consumir `facturas`):
+ * - Los importes guardados están REDONDEADOS a 2 decimales (strings decimales), mientras que el control `sumas`
+ *   (verificar.ts) corre sobre los números CRUDOS extraídos. Solo se guardan neto (neto_gravado), iva (iva_total) y
+ *   total: no_gravado, exento y otros_tributos viven únicamente en `raw_json`. Por eso NO se debe recalcular
+ *   controles (neto + iva = total) desde las tres columnas: darían falsos rechazos o falsos pasa.
+ * - Los importes están en la `moneda` de la factura, sin conversión de ningún tipo.
+ * - Las notas de crédito se guardan con el signo TAL CUAL fue extraído (pueden venir positivas o negativas):
+ *   quien consuma debe mirar `tipo` para interpretarlas, nunca el signo.
  */
 
 export type ResultadoDb = "ok" | "fail" | "warn";

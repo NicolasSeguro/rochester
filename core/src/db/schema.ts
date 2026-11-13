@@ -209,8 +209,11 @@ export const facturas = pgTable(
   fechaEmision: timestamp("fecha_emision"),
   fechaVencimiento: timestamp("fecha_vencimiento"),
 
-  // Montos
-  neto: numeric("neto", { precision: 14, scale: 2 }),
+  // Montos. Ver el encabezado de extraccion/decidir-factura.ts: están REDONDEADOS a 2 decimales (el control `sumas`
+  // corre sobre los números crudos), solo se guardan neto/iva/total (no_gravado, exento y otros_tributos están en
+  // raw_json: no recalcular controles desde estas columnas), son por `moneda` sin conversión, y las notas de
+  // crédito conservan el signo extraído (interpretar por `tipo`).
+  neto:numeric("neto", { precision: 14, scale: 2 }),
   iva: numeric("iva", { precision: 14, scale: 2 }),
   total: numeric("total", { precision: 14, scale: 2 }),
 
