@@ -1,7 +1,7 @@
 import { google } from "googleapis";
 import type { Config } from "../config.js";
 import { mapearMensaje, type MensajeApi } from "./mapear-mensaje.js";
-import { AdjuntoDemasiadoGrandeError, type GmailPort } from "./port.js";
+import { AdjuntoCorruptoError, AdjuntoDemasiadoGrandeError, type GmailPort } from "./port.js";
 
 /** Lo mínimo que usamos de `gmail.users.messages` (googleapis lo satisface estructuralmente). */
 export interface GmailClientMinimo {
@@ -149,16 +149,22 @@ export function crearGmailPort(client: GmailClientMinimo, ahora: () => Date = ()
     async descargarAdjunto(messageId, adjunto, { maxBytes }) {
       if (adjunto.tamano > 0 && adjunto.tamano > maxBytes) throw new AdjuntoDemasiadoGrandeError(adjunto.tamano, maxBytes);
       let base64url: string;
+      let declarado: number | null = null;
       if (adjunto.data) {
         base64url = adjunto.data;
       } else if (adjunto.attachmentId) {
         const { data } = await messages.attachments.get({ userId: "me", messageId, id: adjunto.attachmentId });
         if (!data.data) throw new Error("Gmail no devolvió data para el adjunto");
         base64url = data.data;
+        if (typeof data.size === "number" && data.size > 0) declarado = data.size;
       } else {
         throw new Error("el adjunto no tiene ni data ni attachmentId");
       }
       const bytes = Buffer.from(base64url, "base64url");
+      // Buffer.from con basura NO lanza: devuelve vacío o truncado. Se valida contra lo que declara Gmail.
+      if (bytes.length === 0 || (declarado !== null && declarado !== bytes.length)) {
+        throw new AdjuntoCorruptoError(bytes.length, declarado);
+      }
       if (bytes.length > maxBytes) throw new AdjuntoDemasiadoGrandeError(bytes.length, maxBytes);
       return bytes;
     },

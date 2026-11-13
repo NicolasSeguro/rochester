@@ -12,7 +12,7 @@ import {
 } from "./adapter.js";
 import type { MensajeApi } from "./mapear-mensaje.js";
 import { clasificarError } from "../errores.js";
-import { AdjuntoDemasiadoGrandeError, type AdjuntoGmail } from "./port.js";
+import { AdjuntoCorruptoError, AdjuntoDemasiadoGrandeError, type AdjuntoGmail } from "./port.js";
 
 type ParamsList = { userId: string; labelIds?: string[]; q?: string; maxResults?: number; pageToken?: string };
 
@@ -721,6 +721,38 @@ describe("crearGmailPort.descargarAdjunto", () => {
     expect(clasificarError(e)).toBe("permanente");
     expect(e.message).toContain("5000");
     expect(e.message).toContain("1000");
+  });
+
+  it("data basura que decodifica a 0 bytes => AdjuntoCorruptoError (permanente, sin PII)", async () => {
+    for (const basura of ["!!!", "$$$$"]) {
+      const f = crearFake({ adjunto: { data: basura } });
+      const e = await crearGmailPort(f.client).descargarAdjunto("m", adj(), { maxBytes: MAX }).catch((x) => x);
+      expect(e).toBeInstanceOf(AdjuntoCorruptoError);
+      expect(clasificarError(e)).toBe("permanente");
+      expect(e.message).not.toContain(basura);
+    }
+    const inline = crearGmailPort(crearFake({}).client).descargarAdjunto("m", adj({ attachmentId: null, data: "!!!" }), { maxBytes: MAX });
+    await expect(inline).rejects.toBeInstanceOf(AdjuntoCorruptoError);
+  });
+
+  it("size de la respuesta positivo y distinto de los bytes decodificados => AdjuntoCorruptoError con solo números", async () => {
+    const bytes = Buffer.from("contenido truncado");
+    const f = crearFake({ adjunto: { data: b64url(bytes), size: bytes.length + 5 } });
+    const e = await crearGmailPort(f.client).descargarAdjunto("m", adj(), { maxBytes: MAX }).catch((x) => x);
+    expect(e).toBeInstanceOf(AdjuntoCorruptoError);
+    expect(e.message).toContain(String(bytes.length));
+    expect(e.message).toContain(String(bytes.length + 5));
+  });
+
+  it("size 0 o ausente no se compara; base64url con y sin padding y base64 estándar (+/) siguen decodificando", async () => {
+    const bytes = Buffer.from([0xfb, 0xff, 0xfe, 0x3e, 0x3f, 0x01, 0x02]);
+    for (const data of [bytes.toString("base64url"), bytes.toString("base64"), bytes.toString("base64").replace(/=+$/, "")]) {
+      for (const size of [undefined, null, 0, bytes.length]) {
+        const f = crearFake({ adjunto: { data, size } });
+        const r = await crearGmailPort(f.client).descargarAdjunto("m", adj(), { maxBytes: MAX });
+        expect(r.equals(bytes)).toBe(true);
+      }
+    }
   });
 
   it("sin data ni attachmentId: error claro y sin llamar a la API", async () => {

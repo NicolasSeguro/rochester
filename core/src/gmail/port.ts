@@ -60,6 +60,24 @@ export class AdjuntoDemasiadoGrandeError extends Error {
   }
 }
 
+/**
+ * La descarga llegó vacía o con un tamaño distinto del que declara Gmail (truncada/corrupta). PERMANENTE para
+ * esta descarga (sin `code` ni `status`). El mensaje solo lleva números.
+ */
+export class AdjuntoCorruptoError extends Error {
+  constructor(
+    readonly bytes: number,
+    readonly esperado: number | null,
+  ) {
+    super(
+      esperado === null
+        ? `adjunto corrupto: se decodificaron ${bytes} bytes`
+        : `adjunto corrupto: se decodificaron ${bytes} bytes y Gmail declara ${esperado}`,
+    );
+    this.name = "AdjuntoCorruptoError";
+  }
+}
+
 export interface GmailPort {
   /**
    * Mensajes de INBOX desde `desde`, camino hacia adelante por slices de tiempo hasta el inicio del ciclo.
