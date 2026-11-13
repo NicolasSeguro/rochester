@@ -181,6 +181,33 @@ describe("e2e extracción: fallas transitorias e idempotencia", () => {
     expect(f.facturas.filas()).toHaveLength(1);
   });
 
+  it("8b. REINICIO del proceso entre persistir y marcar (caché y poller nuevos sobre los mismos repos): cero descargas y cero IA", async () => {
+    const f1 = await sembrado();
+    llega(f1, { id: "m1", from: ANA, pdf: f1.pdf("p1", [facturaFake(1)]) });
+    const marcarReal = f1.repo.marcar.bind(f1.repo);
+    let fallos = 0;
+    f1.repo.marcar = async (t, id, c) => {
+      if (c.estado === "aceptado" && fallos++ === 0) throw Object.assign(new Error("proceso muerto"), { code: "ECONNRESET" });
+      return marcarReal(t, id, c);
+    };
+    expect((await ciclo(f1)).ok).toBe(false);
+    expect(f1.repo.fila("m1")!.estado).toBe("pendiente");
+    expect(f1.facturas.filas()).toHaveLength(1);
+    expect(f1.ia.llamadas).toEqual(["p1"]);
+    expect(f1.gmail.descargasAdjuntos()).toBe(1);
+
+    // "Reinicio": todo lo que vive en el proceso (caché, escalador, poller) es nuevo; la DB (repos) y Gmail son los mismos.
+    const f2 = montarFlujo({ extraccion: true, reutilizar: f1 });
+    f2.avanzar(60 * SEG);
+    const r = await f2.poller.cicloUnico();
+    expect(r).toMatchObject({ ok: true, procesados: 1 });
+    expect(f2.repo.fila("m1")).toMatchObject({ estado: "aceptado", extraccionResultado: "ok", intentos: 0 });
+    expect(f2.repo.fila("m1")!.extraccionResumen).toMatchObject({ yaPersistido: true });
+    expect(f2.ia.llamadas).toEqual(["p1"]); // sigue siendo la única llamada
+    expect(f2.gmail.descargasAdjuntos()).toBe(1); // y la única descarga
+    expect(f2.facturas.filas()).toHaveLength(1);
+  });
+
   it("11. falla de autenticación de Anthropic (401) varios ciclos y recuperación: nada se pierde, queda para atención, sin contar intentos", async () => {
     const f = await sembrado();
     llega(f, { id: "m1", from: ANA, pdf: f.pdf("p1", errorAnthropic(401, "AuthenticationError")) });

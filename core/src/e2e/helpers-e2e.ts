@@ -6,8 +6,8 @@ import type { MensajeGmail } from "../gmail/port.js";
 import { crearExtraccion } from "../extraccion/crear-extraccion.js";
 import type { ClienteExtraccion } from "../extraccion/extraer.js";
 import type { FacturaExtraida } from "../extraccion/schema.js";
-import { crearFacturasRepoMemoria } from "../facturas/repo-memoria.js";
-import { crearMensajesRepoMemoria } from "../mensajes/repo-memoria.js";
+import { crearFacturasRepoMemoria, type FacturasRepoMemoria } from "../facturas/repo-memoria.js";
+import { crearMensajesRepoMemoria, type MensajesRepoMemoria } from "../mensajes/repo-memoria.js";
 import { crearPoller, type Agenda, type ResultadoCiclo } from "../poller/poller.js";
 
 export const TENANT = "tenant-1";
@@ -293,6 +293,14 @@ export type OpcionesFlujo = {
   tamanoLote?: number;
   cooldownHoras?: number;
   authservId?: string;
+  /** Simula un REINICIO del proceso: repos (la "DB"), Gmail falso e IA falsa se comparten; caché, escalador y poller son nuevos. */
+  reutilizar?: {
+    repo: MensajesRepoMemoria;
+    gmail: ReturnType<typeof crearGmailFalso>;
+    ia: ReturnType<typeof crearIaFalsa>;
+    facturas: FacturasRepoMemoria;
+    reloj(): number;
+  };
 };
 
 export const MAESTRO_DEFAULT: EntradaMaestro[] = [
@@ -302,17 +310,20 @@ export const MAESTRO_DEFAULT: EntradaMaestro[] = [
 ];
 
 export function montarFlujo(o: OpcionesFlujo = {}) {
-  let reloj = T0;
+  const previo = o.reutilizar;
+  let reloj = previo?.reloj() ?? T0;
   const ahora = () => new Date(reloj);
-  const gmailFalso = crearGmailFalso();
+  const gmailFalso = previo?.gmail ?? crearGmailFalso();
   const gmail = crearGmailPort(gmailFalso.client, ahora);
-  const repo = crearMensajesRepoMemoria({
-    tenants: { rochester: TENANT },
-    maestro: { [TENANT]: o.maestro ?? MAESTRO_DEFAULT },
-  });
+  const repo =
+    previo?.repo ??
+    crearMensajesRepoMemoria({
+      tenants: { rochester: TENANT },
+      maestro: { [TENANT]: o.maestro ?? MAESTRO_DEFAULT },
+    });
 
-  const ia = crearIaFalsa();
-  const facturas = crearFacturasRepoMemoria({ empresas: { [TENANT]: [] } });
+  const ia = previo?.ia ?? crearIaFalsa();
+  const facturas = previo?.facturas ?? crearFacturasRepoMemoria({ empresas: { [TENANT]: [] } });
 
   const logs = { info: [] as object[], warn: [] as object[], error: [] as object[] };
   const log = {
