@@ -25,8 +25,24 @@ export interface FacturasRepo {
    * Los controles se guardan solo de las facturas realmente insertadas. Lanza si algún item es de otro tenant.
    */
   guardarFacturas(tenantId: string, items: FilaFacturaConControles[]): Promise<ResultadoGuardar>;
-  /** Para tests y diagnóstico. */
+  /**
+   * USAR ESTE desde la integración (procesar-mensaje), no `guardarFacturas`: idempotente a nivel MENSAJE.
+   * En una transacción: (1) bloquea la fila del mensaje (`for update`; lanza si no existe en ese tenant),
+   * (2) si el mensaje ya tiene facturas devuelve `yaPersistido: true` sin insertar nada, (3) si no, inserta como
+   * `guardarFacturas` (dedup por clave entre mensajes distintos) y devuelve `yaPersistido: false`.
+   * Esto cubre lo que la clave sola no puede: reintentos de un mismo mail con facturas sin clave o con una clave
+   * distinta porque la extracción de la IA no es determinística. `items` vacío es válido (no inserta ni marca nada).
+   * Todos los items deben traer el mismo tenantId y mensajeId que la llamada.
+   */
+  guardarFacturasDeMensaje(
+    tenantId: string,
+    mensajeId: string,
+    items: FilaFacturaConControles[],
+  ): Promise<ResultadoGuardar & { yaPersistido: boolean }>;
+  /** Para tests y diagnóstico. El orden NO está especificado. */
   facturasDeMensaje(tenantId: string, mensajeId: string): Promise<FacturaDeMensaje[]>;
 }
 
 export const errorOtroTenantFactura = () => new Error("guardarFacturas: un item pertenece a otro tenant que el de la llamada");
+export const errorItemOtroMensaje = () => new Error("guardarFacturasDeMensaje: un item pertenece a otro mensaje que el de la llamada");
+export const errorMensajeInexistente = () => new Error("guardarFacturasDeMensaje: el mensaje no existe en ese tenant");

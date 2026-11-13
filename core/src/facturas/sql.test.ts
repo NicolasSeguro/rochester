@@ -2,7 +2,15 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { filaDePrueba } from "./repo-contrato.js";
-import { sqlCargarEmpresas, sqlExisteCae, sqlFacturasDeMensaje, sqlInsertarControles, sqlInsertarFactura } from "./sql.js";
+import {
+  sqlBloquearMensaje,
+  sqlCargarEmpresas,
+  sqlExisteCae,
+  sqlFacturasDeMensaje,
+  sqlHayFacturasDeMensaje,
+  sqlInsertarControles,
+  sqlInsertarFactura,
+} from "./sql.js";
 
 const compilar = (q: SQL) => new PgDialect().sqlToQuery(q);
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -78,9 +86,19 @@ describe("sql de facturas", () => {
 
   it("facturasDeMensaje: tenant y mensaje como parámetros", () => {
     const { sql, params } = compilar(sqlFacturasDeMensaje("t1", "m1"));
-    expect(norm(sql)).toBe(
-      "select id, estado, causal, clave_dedup from facturas where tenant_id = $1 and mensaje_id = $2 order by creado_en, id",
-    );
+    expect(norm(sql)).toBe("select id, estado, causal, clave_dedup from facturas where tenant_id = $1 and mensaje_id = $2");
+    expect(params).toEqual(["t1", "m1"]);
+  });
+
+  it("bloquearMensaje: select ... for update acotado al tenant", () => {
+    const { sql, params } = compilar(sqlBloquearMensaje("t1", "m1"));
+    expect(norm(sql)).toBe("select id from mensajes_entrantes where id = $1 and tenant_id = $2 for update");
+    expect(params).toEqual(["m1", "t1"]);
+  });
+
+  it("hayFacturasDeMensaje: existencia por (tenant_id, mensaje_id)", () => {
+    const { sql, params } = compilar(sqlHayFacturasDeMensaje("t1", "m1"));
+    expect(norm(sql)).toBe("select 1 as existe from facturas where tenant_id = $1 and mensaje_id = $2 limit 1");
     expect(params).toEqual(["t1", "m1"]);
   });
 
@@ -92,6 +110,8 @@ describe("sql de facturas", () => {
       sqlInsertarFactura(f),
       sqlInsertarControles("t1", "f1", f.controles),
       sqlFacturasDeMensaje("t1", "m1"),
+      sqlBloquearMensaje("t1", "m1"),
+      sqlHayFacturasDeMensaje("t1", "m1"),
     ]) {
       expect(compilar(q).sql).toContain("tenant_id");
     }

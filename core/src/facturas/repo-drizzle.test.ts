@@ -111,6 +111,63 @@ describe("crearFacturasRepoDrizzle (con ejecutor falso)", () => {
     expect(llamadas).toHaveLength(1);
   });
 
+  describe("guardarFacturasDeMensaje", () => {
+    const item = (over = {}) => filaDePrueba("t1", { mensajeId: "m1", ...over });
+
+    it("bloquea el mensaje, verifica que no haya facturas e inserta, todo en una transacción", async () => {
+      const { ejecutor, llamadas, eventos } = crearEjecutor([[{ id: "m1" }], [], [{ id: "f1" }], []]);
+      const r = await crearFacturasRepoDrizzle(ejecutor).guardarFacturasDeMensaje("t1", "m1", [item()]);
+      expect(r).toEqual({ yaPersistido: false, insertadas: [{ id: "f1", claveDedup: "30712345671|factura|A|00004|00012345" }], duplicadas: [] });
+      expect(eventos).toEqual(["begin", "commit"]);
+      expect(llamadas.every((l) => l.enTx)).toBe(true);
+      expect(llamadas[0]!.sql).toContain("from mensajes_entrantes");
+      expect(llamadas[0]!.sql).toContain("for update");
+      expect(llamadas[1]!.sql).toContain("from facturas");
+      expect(llamadas[2]!.sql).toContain("insert into facturas");
+      expect(llamadas[3]!.sql).toContain("insert into controles");
+    });
+
+    it("si el mensaje ya tiene facturas: yaPersistido true y no inserta", async () => {
+      const { ejecutor, llamadas, eventos } = crearEjecutor([[{ id: "m1" }], [{ existe: 1 }]]);
+      const r = await crearFacturasRepoDrizzle(ejecutor).guardarFacturasDeMensaje("t1", "m1", [item()]);
+      expect(r).toEqual({ yaPersistido: true, insertadas: [], duplicadas: [] });
+      expect(llamadas).toHaveLength(2);
+      expect(eventos).toEqual(["begin", "commit"]);
+    });
+
+    it("mensaje inexistente o de otro tenant (el lock no devuelve fila): lanza y hace rollback", async () => {
+      const { ejecutor, llamadas, eventos } = crearEjecutor([[]]);
+      await expect(crearFacturasRepoDrizzle(ejecutor).guardarFacturasDeMensaje("t1", "m1", [item()])).rejects.toThrow(/mensaje/i);
+      expect(llamadas).toHaveLength(1);
+      expect(eventos).toEqual(["begin", "rollback"]);
+    });
+
+    it("items de otro mensaje o tenant: lanza sin abrir transacción", async () => {
+      const { ejecutor, eventos, llamadas } = crearEjecutor([]);
+      const repo = crearFacturasRepoDrizzle(ejecutor);
+      await expect(repo.guardarFacturasDeMensaje("t1", "m1", [item({ mensajeId: "m2" })])).rejects.toThrow(/mensaje/i);
+      await expect(repo.guardarFacturasDeMensaje("t1", "m1", [item({ tenantId: "t2" })])).rejects.toThrow(/otro tenant/);
+      expect(eventos).toEqual([]);
+      expect(llamadas).toEqual([]);
+    });
+
+    it("lista vacía: igual valida el mensaje y no inserta", async () => {
+      const { ejecutor, llamadas } = crearEjecutor([[{ id: "m1" }], []]);
+      expect(await crearFacturasRepoDrizzle(ejecutor).guardarFacturasDeMensaje("t1", "m1", [])).toEqual({
+        yaPersistido: false,
+        insertadas: [],
+        duplicadas: [],
+      });
+      expect(llamadas).toHaveLength(2);
+    });
+
+    it("falla en una inserción: rollback", async () => {
+      const { ejecutor, eventos } = crearEjecutor([[{ id: "m1" }], [], [{ id: "f1" }], new Error("boom")]);
+      await expect(crearFacturasRepoDrizzle(ejecutor).guardarFacturasDeMensaje("t1", "m1", [item()])).rejects.toThrow("boom");
+      expect(eventos).toEqual(["begin", "rollback"]);
+    });
+  });
+
   it("facturasDeMensaje mapea las filas", async () => {
     const { ejecutor } = crearEjecutor([[{ id: "f1", estado: "rechazada", causal: "sumas", clave_dedup: null }]]);
     expect(await crearFacturasRepoDrizzle(ejecutor).facturasDeMensaje("t1", "m1")).toEqual([

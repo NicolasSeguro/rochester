@@ -42,5 +42,13 @@ export function sqlInsertarControles(tenantId: string, facturaId: string, contro
   on conflict (factura_id, nombre) do nothing`;
 }
 
+/** Orden no especificado a propósito: dentro de una transacción `creado_en` (now()) es igual para todas las filas. */
 export const sqlFacturasDeMensaje = (tenantId: string, mensajeId: string): SQL =>
-  sql`select id, estado, causal, clave_dedup from facturas where tenant_id = ${tenantId} and mensaje_id = ${mensajeId} order by creado_en, id`;
+  sql`select id, estado, causal, clave_dedup from facturas where tenant_id = ${tenantId} and mensaje_id = ${mensajeId}`;
+
+/** Lock de fila del mensaje: serializa dos procesos que persisten el mismo mail y prueba que pertenece al tenant. */
+export const sqlBloquearMensaje = (tenantId: string, mensajeId: string): SQL =>
+  sql`select id from mensajes_entrantes where id = ${mensajeId} and tenant_id = ${tenantId} for update`;
+
+export const sqlHayFacturasDeMensaje = (tenantId: string, mensajeId: string): SQL =>
+  sql`select 1 as existe from facturas where tenant_id = ${tenantId} and mensaje_id = ${mensajeId} limit 1`;
