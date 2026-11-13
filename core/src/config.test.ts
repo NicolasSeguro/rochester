@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { cargarConfig } from "./config.js";
+import { cargarConfig, tamanoLoteEfectivo } from "./config.js";
+
+describe("tamanoLoteEfectivo", () => {
+  it("sin extracción respeta POLL_BATCH_SIZE", () => {
+    expect(tamanoLoteEfectivo(50, false)).toBe(50);
+    expect(tamanoLoteEfectivo(500, false)).toBe(500);
+  });
+  it("con extracción lo topea en 10 (el ciclo con IA es lento) pero no lo sube", () => {
+    expect(tamanoLoteEfectivo(50, true)).toBe(10);
+    expect(tamanoLoteEfectivo(10, true)).toBe(10);
+    expect(tamanoLoteEfectivo(3, true)).toBe(3);
+  });
+});
 
 const base = { DATABASE_URL: "postgresql://u:p@localhost:5432/rochester" };
 

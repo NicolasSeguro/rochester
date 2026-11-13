@@ -52,6 +52,12 @@ export type Config = {
   };
 };
 
+/** Con extracción, un mail puede tardar minutos (hasta 10 adjuntos en secuencia): lote chico para no pasar el presupuesto de 15 min del ciclo. `hayMas` encadena el siguiente ciclo sin esperar. */
+export const MAX_LOTE_CON_EXTRACCION = 10;
+
+export const tamanoLoteEfectivo = (pollBatchSize: number, extraccionActiva: boolean): number =>
+  extraccionActiva ? Math.min(pollBatchSize, MAX_LOTE_CON_EXTRACCION) : pollBatchSize;
+
 const CAMPOS_GMAIL = ["GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN", "GMAIL_USER"] as const;
 
 /**

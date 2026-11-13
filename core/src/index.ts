@@ -3,7 +3,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { sql } from "drizzle-orm";
 import { crearApagado } from "./apagado.js";
-import { cargarConfig } from "./config.js";
+import { MAX_LOTE_CON_EXTRACCION, cargarConfig, tamanoLoteEfectivo } from "./config.js";
 import { crearDb } from "./db/index.js";
 import { cargarEnvOpcional } from "./env.js";
 import { crearExtraccion } from "./extraccion/crear-extraccion.js";
@@ -76,13 +76,19 @@ if (config.gmail === null) {
     app.log.info("extraccion: OFF (EXTRACCION_ENABLED!=true): los mails aceptados no se leen con IA");
   }
 
+  const tamanoLote = tamanoLoteEfectivo(config.pollBatchSize, extraccion !== undefined);
+  app.log.info(
+    `poller: lote efectivo ${tamanoLote}` +
+      (tamanoLote !== config.pollBatchSize ? ` (POLL_BATCH_SIZE=${config.pollBatchSize} topeado a ${MAX_LOTE_CON_EXTRACCION} con extracción)` : ""),
+  );
+
   poller = crearPoller({
     cicloTimeoutMs: extraccion ? CICLO_TIMEOUT_EXTRACCION_MS : undefined,
     gmail,
     repo,
     tenantId,
     intervaloMs: config.pollIntervalMs,
-    tamanoLote: config.pollBatchSize,
+    tamanoLote,
     ahora: () => new Date(),
     log: app.log,
     procesar: async (msg) =>
