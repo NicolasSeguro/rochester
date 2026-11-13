@@ -60,6 +60,17 @@ export function sqlMarcar(tenantId: string, id: string, c: CambiosMensaje): SQL 
   if (c.error !== undefined) {
     sets.push(c.error === null ? sql`error = null` : sql`error = ${c.error.slice(0, MAX_LARGO_ERROR)}`);
   }
+  if (c.extraccionResultado !== undefined) {
+    sets.push(c.extraccionResultado === null ? sql`extraccion_resultado = null` : sql`extraccion_resultado = ${c.extraccionResultado}`);
+  }
+  if (c.extraccionResumen !== undefined) {
+    // jsonb: se manda como string JSON + cast explícito (no se depende de la inferencia del driver).
+    sets.push(
+      c.extraccionResumen === null
+        ? sql`extraccion_resumen = null`
+        : sql`extraccion_resumen = ${JSON.stringify(c.extraccionResumen)}::jsonb`,
+    );
+  }
   sets.push(sql`actualizado_en = ${AHORA_UTC}`);
   return sql`update mensajes_entrantes set ${sql.join(sets, sql`, `)} where id = ${id} and tenant_id = ${tenantId} returning id`;
 }

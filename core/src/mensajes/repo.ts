@@ -25,6 +25,10 @@ export type CambiosMensaje = {
   /** `null` limpia la columna (necesario al revertir un envío fallido: si no, el cooldown se dispararía solo). */
   reboteEnviadoEn?: Date | null;
   error?: string | null;
+  /** ok | parcial | sin_adjuntos | sin_comprobantes | extraccion_invalida | omitida. `null` limpia, `undefined` no toca. */
+  extraccionResultado?: string | null;
+  /** Solo contadores (jsonb). `null` limpia, `undefined` no toca. */
+  extraccionResumen?: Record<string, unknown> | null;
 };
 
 export interface MensajesRepo {

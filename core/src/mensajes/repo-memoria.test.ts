@@ -29,4 +29,16 @@ describe("crearMensajesRepoMemoria (extras de test)", () => {
     await repo.marcar("t", id, { estado: "ignorado", motivoIgnorado: "dry_run" });
     expect(repo.fila("m1")).toMatchObject({ id, estado: "ignorado", motivoIgnorado: "dry_run", remitente: null });
   });
+
+  it("marcar guarda resultado y resumen de extracción: undefined no toca, null limpia", async () => {
+    const repo = crearMensajesRepoMemoria({ tenants: { r: "t" } });
+    const { id } = await repo.registrarSiNuevo({ tenantId: "t", gmailMessageId: "m1", threadId: "th", remitente: null, asunto: null });
+    expect(repo.fila("m1")).toMatchObject({ extraccionResultado: null, extraccionResumen: null });
+    await repo.marcar("t", id, { estado: "aceptado", extraccionResultado: "ok", extraccionResumen: { adjuntos: 1 } });
+    expect(repo.fila("m1")).toMatchObject({ estado: "aceptado", extraccionResultado: "ok", extraccionResumen: { adjuntos: 1 } });
+    await repo.marcar("t", id, { error: "x" });
+    expect(repo.fila("m1")).toMatchObject({ extraccionResultado: "ok", extraccionResumen: { adjuntos: 1 } });
+    await repo.marcar("t", id, { extraccionResultado: null, extraccionResumen: null });
+    expect(repo.fila("m1")).toMatchObject({ extraccionResultado: null, extraccionResumen: null });
+  });
 });

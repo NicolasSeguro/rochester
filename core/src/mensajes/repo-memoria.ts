@@ -24,6 +24,8 @@ export type FilaMensaje = {
   reboteEnviadoEn: Date | null;
   intentos: number;
   error: string | null;
+  extraccionResultado: string | null;
+  extraccionResumen: Record<string, unknown> | null;
 };
 
 export type MensajesRepoMemoria = MensajesRepo & {
@@ -76,6 +78,8 @@ export function crearMensajesRepoMemoria(
         reboteEnviadoEn: null,
         intentos: 0,
         error: null,
+        extraccionResultado: null,
+        extraccionResumen: null,
       };
       porGmailId.set(fila.gmailMessageId, fila);
       porId.set(fila.id, fila);
@@ -106,6 +110,8 @@ export function crearMensajesRepoMemoria(
       if (c.causal !== undefined) f.causal = c.causal;
       if (c.motivoIgnorado !== undefined) f.motivoIgnorado = c.motivoIgnorado;
       if (c.reboteEnviadoEn !== undefined) f.reboteEnviadoEn = c.reboteEnviadoEn;
+      if (c.extraccionResultado !== undefined) f.extraccionResultado = c.extraccionResultado;
+      if (c.extraccionResumen !== undefined) f.extraccionResumen = c.extraccionResumen;
       if (c.error !== undefined) f.error = c.error === null ? null : c.error.slice(0, MAX_LARGO_ERROR);
     },
 

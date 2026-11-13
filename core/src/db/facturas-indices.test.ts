@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PgDialect, getTableConfig } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
-import { controles, facturas } from "./schema.js";
+import { controles, facturas, mensajesEntrantes } from "./schema.js";
 
 const dir = join(import.meta.dirname, "../../drizzle");
 const compact = (s: string) => s.replace(/"/g, "").replace(/\bfacturas\.(clave_dedup|cae)\b/g, "$1").replace(/\s+/g, " ");
@@ -62,6 +62,28 @@ describe("controles: un control por factura (schema.ts)", () => {
     expect(idx).toBeDefined();
     expect(idx!.config.unique).toBe(true);
     expect(idx!.config.columns.map((c) => (c as { name: string }).name)).toEqual(["factura_id", "nombre"]);
+  });
+});
+
+describe("mensajes_entrantes: resultado de extracción (schema.ts + migración)", () => {
+  it("tiene extraccion_resultado (text) y extraccion_resumen (jsonb), ambas nullable", () => {
+    const cols = getTableConfig(mensajesEntrantes).columns;
+    const r = cols.find((c) => c.name === "extraccion_resultado");
+    const s = cols.find((c) => c.name === "extraccion_resumen");
+    expect(r?.getSQLType()).toBe("text");
+    expect(s?.getSQLType()).toBe("jsonb");
+    expect(r!.notNull).toBe(false);
+    expect(s!.notNull).toBe(false);
+  });
+
+  it("la migración agrega ambas columnas y está en el journal", () => {
+    const { f, c } = migracion("extraccion_resultado");
+    const sql = compact(c);
+    expect(sql).toContain("ALTER TABLE mensajes_entrantes ADD COLUMN extraccion_resultado text");
+    expect(sql).toContain("ALTER TABLE mensajes_entrantes ADD COLUMN extraccion_resumen jsonb");
+    const journal = JSON.parse(readFileSync(join(dir, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
+    expect(journal.entries.map((e) => e.tag)).toContain(f.replace(/\.sql$/, ""));
+    expect(f).toMatch(/^0004_/);
   });
 });
 

@@ -3,6 +3,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -123,6 +124,11 @@ export const mensajesEntrantes = pgTable(
     reboteEnviadoEn: timestamp("rebote_enviado_en"),
     intentos: integer("intentos").notNull().default(0),
     error: text("error"),
+    // Resultado de la extracción de facturas (solo si EXTRACCION_ENABLED): ok, parcial, sin_adjuntos, sin_comprobantes,
+    // extraccion_invalida, omitida. NULL = la extracción no corrió (apagada o mensaje no aceptado). Texto libre: sin migración.
+    extraccionResultado: text("extraccion_resultado"),
+    // Solo contadores (adjuntos, elegidos, comprobantes, tokens...). Nunca nombres de archivo ni datos extraídos.
+    extraccionResumen: jsonb("extraccion_resumen"),
     creadoEn: timestamp("creado_en").notNull().defaultNow(),
     actualizadoEn: timestamp("actualizado_en").notNull().defaultNow(),
   },

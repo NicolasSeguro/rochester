@@ -131,6 +131,21 @@ export function contratoMensajesRepo(nombre: string, crear: () => EscenarioRepo)
       expect((await repo.registrarSiNuevo(base(tenantA, "m1"))).estado).toBe("pendiente");
     });
 
+    it("marcar acepta resultado y resumen de extracción (y null para limpiarlos) sin tocar el estado", async () => {
+      const { repo, tenantA } = crear();
+      const { id } = await repo.registrarSiNuevo(base(tenantA, "m1"));
+      await repo.marcar(tenantA, id, { estado: "aceptado", extraccionResultado: "parcial", extraccionResumen: { adjuntos: 2, fallosPorRazon: { x: 1 } } });
+      expect((await repo.registrarSiNuevo(base(tenantA, "m1"))).estado).toBe("aceptado");
+      await repo.marcar(tenantA, id, { extraccionResultado: null, extraccionResumen: null });
+      expect((await repo.registrarSiNuevo(base(tenantA, "m1"))).estado).toBe("aceptado");
+    });
+
+    it("marcar con extracción respeta el tenant", async () => {
+      const { repo, tenantA, tenantB } = crear();
+      const { id } = await repo.registrarSiNuevo(base(tenantA, "m1"));
+      await expect(repo.marcar(tenantB, id, { extraccionResultado: "ok", extraccionResumen: {} })).rejects.toThrow();
+    });
+
     it("marcar e incrementarIntentos exigen el tenant correcto y que la fila exista (fallan fuerte, no en silencio)", async () => {
       const { repo, tenantA, tenantB } = crear();
       const { id } = await repo.registrarSiNuevo(base(tenantA, "m1"));

@@ -73,6 +73,23 @@ describe("sql de mensajes", () => {
     expect(b.params).toEqual(["pendiente", "id-1", "t1"]);
   });
 
+  it("marcar: resultado de extracción como texto y resumen como JSON string con cast ::jsonb", () => {
+    const resumen = { adjuntos: 2, elegidos: 1, comprobantes: 1 };
+    const a = compilar(sqlMarcar("t1", "id-1", { estado: "aceptado", extraccionResultado: "ok", extraccionResumen: resumen }));
+    expect(a.sql).toContain("extraccion_resultado = $2");
+    expect(a.sql).toContain("extraccion_resumen = $3::jsonb");
+    expect(a.params).toEqual(["aceptado", "ok", JSON.stringify(resumen), "id-1", "t1"]);
+  });
+
+  it("marcar: extracción undefined no toca las columnas y null las limpia", () => {
+    const a = compilar(sqlMarcar("t1", "id-1", { estado: "aceptado" }));
+    expect(a.sql).not.toContain("extraccion");
+    const b = compilar(sqlMarcar("t1", "id-1", { extraccionResultado: null, extraccionResumen: null }));
+    expect(b.sql).toContain("extraccion_resultado = null");
+    expect(b.sql).toContain("extraccion_resumen = null");
+    expect(b.params).toEqual(["id-1", "t1"]);
+  });
+
   it("incrementarIntentos: un solo UPDATE ... RETURNING atómico, error truncado a 500", () => {
     const { sql, params } = compilar(sqlIncrementarIntentos("t1", "id-1", "e".repeat(900)));
     expect(sql).toContain("intentos = intentos + 1");
