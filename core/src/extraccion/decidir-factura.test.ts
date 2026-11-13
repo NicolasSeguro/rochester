@@ -61,17 +61,15 @@ describe("aDecimal2", () => {
     expect(aDecimal2(19.999)).toBe("20.00");
   });
 
-  it("límites de numeric(14,2): el máximo entra, 100000000000000.00 no", () => {
-    // Con 14 dígitos enteros un double ya no distingue centavos (paso ~0.0156): el literal 99999999999999.99 ES el
-    // double de 99999999999999.98. Lo que importa: el tope entra y lo que pase de 1e14 se rechaza.
-    expect(aDecimal2(99999999999999.99)).toBe("99999999999999.98");
-    expect(aDecimal2(99999999999999.98)).toBe("99999999999999.98");
-    expect(aDecimal2(99999999999999)).toBe("99999999999999.00");
-    expect(aDecimal2(9999999999999.99)).toBe("9999999999999.99");
-    expect(aDecimal2(100000000000000)).toBeNull();
-    expect(aDecimal2(99999999999999.999)).toBeNull(); // redondea a 100000000000000.00
-    expect(aDecimal2(-99999999999999.99)).toBe("-99999999999999.98");
-    expect(aDecimal2(-100000000000000)).toBeNull();
+  it("límites de numeric(14,2) = 12 enteros + 2 decimales: 999999999999.99 entra, 1000000000000.00 no", () => {
+    expect(aDecimal2(999999999999.99)).toBe("999999999999.99");
+    expect(aDecimal2(999999999999)).toBe("999999999999.00");
+    expect(aDecimal2(1e12)).toBeNull();
+    expect(aDecimal2(999999999999.999)).toBeNull(); // redondea a 1000000000000.00
+    expect(aDecimal2(-999999999999.99)).toBe("-999999999999.99");
+    expect(aDecimal2(-1e12)).toBeNull();
+    expect(aDecimal2(1e14)).toBeNull();
+    expect(aDecimal2(99999999999999.99)).toBeNull();
     expect(aDecimal2(1e21)).toBeNull();
     expect(aDecimal2(1e300)).toBeNull();
   });
@@ -191,11 +189,21 @@ describe("importes_validos", () => {
     expect(porNombre(con({ neto_gravado: null, total: null })).importes_validos!.resultado).toBe("ok");
   });
   it("fail con NaN, Infinity y fuera de rango, nombrando el campo", () => {
-    for (const total of [Number.NaN, Infinity, 1e15]) {
+    for (const total of [Number.NaN, Infinity, 1e12, 1e15]) {
       const c = porNombre(con({ total })).importes_validos!;
       expect(c.resultado).toBe("fail");
       expect(c.detalle).toContain("total");
     }
+    for (const campo of ["neto_gravado", "iva_total", "total"] as const) {
+      expect(porNombre(con({ [campo]: 1e12 })).importes_validos!.resultado, campo).toBe("fail");
+    }
+  });
+  it("un importe de 1e12 se guarda como NULL y la factura queda rechazada por importes_validos", () => {
+    const f = con({ neto_gravado: 1e12 });
+    const fila = construirFilaFactura(f, verificarFactura(f), ctx(), meta)!;
+    expect(fila.neto).toBeNull();
+    expect(fila.estado).toBe("rechazada");
+    expect(fila.causal).toContain("importes_validos");
   });
   it("fail con negativos en una factura, pero no en una nota de crédito", () => {
     const f = porNombre(con({ neto_gravado: -100, iva_total: -21, total: -121 }, "factura")).importes_validos!;

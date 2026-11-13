@@ -32,7 +32,8 @@ export const NOMBRES_CONTROL = [
 
 // ─── Conversores exactos ──────────────────────────────────────────────────────
 
-const MAX_CENTAVOS = 9999999999999999n; // numeric(14,2): 99999999999999.99
+// numeric(14,2) = 14 dígitos en total, 2 decimales => 12 enteros: máximo 999999999999.99 (verificado contra PG16).
+const MAX_CENTAVOS = 99999999999999n;
 
 /**
  * Número -> string decimal con exactamente 2 decimales, sin floats guardados. Redondea half-up sobre la
