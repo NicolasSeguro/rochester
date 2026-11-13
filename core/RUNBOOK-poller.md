@@ -283,3 +283,16 @@ select fuente, ultimo_poll_ok_en, actualizado_en from sync_state;
 - **Arranca y dice que falta el tenant:** corré `npm run seed`.
 - **Todo sale como "no autorizado":** el maestro está vacío (`select count(*) from autorizaciones`) o el From no coincide exactamente (se compara en minúsculas; puntos y `+alias` de Gmail no se normalizan). Si importaste `autorizaciones.ejemplo.csv` tal cual, solo están las cuentas `example.com`.
 - **Un mail legítimo sale `remitente_no_verificado`:** Gmail no lo certificó con DMARC (reenvío, dominio sin DMARC). Ver el header `Authentication-Results` del original.
+
+## 9. Tests contra Postgres real (opcional)
+
+`npx vitest run` no necesita ninguna base de datos: la suite del repositorio de facturas corre contra una implementación en memoria. Si querés correr ESA MISMA suite contra un Postgres de verdad (recomendado antes de tocar el SQL de `src/facturas/`), definí `TEST_DATABASE_URL` apuntando a una base **descartable** (nunca la de trabajo ni producción):
+
+```
+TEST_DATABASE_URL=postgres://usuario:clave@localhost:5432/rochester_test npx vitest run src/facturas/repo-pg.contract.test.ts
+```
+
+- Al arrancar aplica las migraciones de `drizzle/` a esa base (es idempotente: podés repetirlo).
+- Cada test crea sus propios tenants, empresas y mensajes con uuids nuevos y al final borra solo esas filas.
+- Para un Postgres por socket unix agregá el directorio como `?host=`: `postgres://usuario@localhost/rochester_test?host=/ruta/al/dir`.
+- Sin la variable, el archivo se saltea en silencio.

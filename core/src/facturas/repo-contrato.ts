@@ -70,10 +70,10 @@ function facturaExtraida(over: Partial<FacturaExtraida> = {}): FacturaExtraida {
   };
 }
 
-export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFacturas) {
+export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFacturas | Promise<EscenarioFacturas>) {
   describe(`contrato FacturasRepo: ${nombre}`, () => {
     it("cargarEmpresas devuelve solo las del tenant", async () => {
-      const { repo, tenantA, tenantB } = crear();
+      const { repo, tenantA, tenantB } = await crear();
       expect(await repo.cargarEmpresas(tenantA)).toEqual([
         { id: expect.any(String), cuit: "30500010912" },
         { id: expect.any(String), cuit: null },
@@ -82,7 +82,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("guardar inserta la factura y sus controles, una vez cada uno", async () => {
-      const { repo, tenantA, mensajeA1, controlesDe } = crear();
+      const { repo, tenantA, mensajeA1, controlesDe } = await crear();
       const r = await repo.guardarFacturas(tenantA, [filaDePrueba(tenantA, { mensajeId: mensajeA1 })]);
       expect(r.duplicadas).toEqual([]);
       expect(r.insertadas).toEqual([{ id: expect.any(String), claveDedup: CLAVE }]);
@@ -91,7 +91,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("es idempotente por clave: la segunda vez es duplicada y no se duplican los controles", async () => {
-      const { repo, tenantA, mensajeA1, controlesDe } = crear();
+      const { repo, tenantA, mensajeA1, controlesDe } = await crear();
       const fila = (over = {}) => filaDePrueba(tenantA, { mensajeId: mensajeA1, ...over });
       const primera = await repo.guardarFacturas(tenantA, [fila()]);
       const segunda = await repo.guardarFacturas(tenantA, [fila({ controles: [controlOk("otro")] })]);
@@ -103,7 +103,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("llamadas repetidas seguidas: una sola inserción en total", async () => {
-      const { repo, tenantA, mensajeA1 } = crear();
+      const { repo, tenantA, mensajeA1 } = await crear();
       const rs = [];
       for (let i = 0; i < 5; i++) rs.push(await repo.guardarFacturas(tenantA, [filaDePrueba(tenantA, { mensajeId: mensajeA1 })]));
       expect(rs.filter((r) => r.insertadas.length === 1)).toHaveLength(1);
@@ -111,7 +111,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("en un mismo lote, la segunda con la misma clave es duplicada", async () => {
-      const { repo, tenantA, mensajeA1 } = crear();
+      const { repo, tenantA, mensajeA1 } = await crear();
       const f = () => filaDePrueba(tenantA, { mensajeId: mensajeA1 });
       const r = await repo.guardarFacturas(tenantA, [f(), f()]);
       expect(r.insertadas).toHaveLength(1);
@@ -119,7 +119,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("un lote mezcla nuevas y duplicadas", async () => {
-      const { repo, tenantA, mensajeA1 } = crear();
+      const { repo, tenantA, mensajeA1 } = await crear();
       const f = (over = {}) => filaDePrueba(tenantA, { mensajeId: mensajeA1, ...over });
       await repo.guardarFacturas(tenantA, [f()]);
       const r = await repo.guardarFacturas(tenantA, [f(), f({ claveDedup: "otra" })]);
@@ -128,7 +128,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("claveDedup null: guardarFacturas siempre inserta (no se puede deduplicar)", async () => {
-      const { repo, tenantA, mensajeA1 } = crear();
+      const { repo, tenantA, mensajeA1 } = await crear();
       const f = () => filaDePrueba(tenantA, { mensajeId: mensajeA1, claveDedup: null });
       const a = await repo.guardarFacturas(tenantA, [f()]);
       const b = await repo.guardarFacturas(tenantA, [f(), f()]);
@@ -140,7 +140,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("aislamiento por tenant: la misma clave en dos tenants inserta en ambos", async () => {
-      const { repo, tenantA, tenantB, mensajeA1, mensajeB1 } = crear();
+      const { repo, tenantA, tenantB, mensajeA1, mensajeB1 } = await crear();
       const a = await repo.guardarFacturas(tenantA, [filaDePrueba(tenantA, { mensajeId: mensajeA1 })]);
       const b = await repo.guardarFacturas(tenantB, [filaDePrueba(tenantB, { mensajeId: mensajeB1 })]);
       expect(a.insertadas).toHaveLength(1);
@@ -149,7 +149,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("rechaza un item de otro tenant y no guarda nada", async () => {
-      const { repo, tenantA, tenantB, mensajeA1 } = crear();
+      const { repo, tenantA, tenantB, mensajeA1 } = await crear();
       await expect(
         repo.guardarFacturas(tenantA, [filaDePrueba(tenantA, { mensajeId: mensajeA1 }), filaDePrueba(tenantB, { claveDedup: "x", mensajeId: null })]),
       ).rejects.toThrow(/otro tenant/);
@@ -157,12 +157,12 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("lista vacía: no hace nada", async () => {
-      const { repo, tenantA } = crear();
+      const { repo, tenantA } = await crear();
       expect(await repo.guardarFacturas(tenantA, [])).toEqual({ insertadas: [], duplicadas: [] });
     });
 
     it("existeCae: true solo para el CAE guardado y solo en su tenant", async () => {
-      const { repo, tenantA, tenantB, mensajeA1 } = crear();
+      const { repo, tenantA, tenantB, mensajeA1 } = await crear();
       expect(await repo.existeCae(tenantA, "12345678901234")).toBe(false);
       await repo.guardarFacturas(tenantA, [filaDePrueba(tenantA, { mensajeId: mensajeA1 })]);
       expect(await repo.existeCae(tenantA, "12345678901234")).toBe(true);
@@ -171,7 +171,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("facturasDeMensaje: estado, causal y clave; acotado por mensaje y tenant (orden no especificado)", async () => {
-      const { repo, tenantA, tenantB, mensajeA1, mensajeA2 } = crear();
+      const { repo, tenantA, tenantB, mensajeA1, mensajeA2 } = await crear();
       await repo.guardarFacturas(tenantA, [
         filaDePrueba(tenantA, { mensajeId: mensajeA1 }),
         filaDePrueba(tenantA, { mensajeId: mensajeA1, claveDedup: "r", estado: "rechazada", causal: "sumas,cae" }),
@@ -194,7 +194,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
       filaDePrueba(e.tenantA, { mensajeId: e.mensajeA1, ...over });
 
     it("primera vez: inserta con sus controles y yaPersistido false", async () => {
-      const e = crear();
+      const e = await crear();
       const r = await e.repo.guardarFacturasDeMensaje(e.tenantA, e.mensajeA1, [f(e)]);
       expect(r.yaPersistido).toBe(false);
       expect(r.duplicadas).toEqual([]);
@@ -203,7 +203,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("segunda llamada para el mismo mensaje: no inserta nada, ni con claves null", async () => {
-      const e = crear();
+      const e = await crear();
       const items = () => [f(e, { claveDedup: null }), f(e, { claveDedup: null }), f(e)];
       const a = await e.repo.guardarFacturasDeMensaje(e.tenantA, e.mensajeA1, items());
       expect(a.insertadas).toHaveLength(3);
@@ -213,7 +213,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("reintento con claves DISTINTAS (extracción no determinística): tampoco inserta", async () => {
-      const e = crear();
+      const e = await crear();
       await e.repo.guardarFacturasDeMensaje(e.tenantA, e.mensajeA1, [f(e)]);
       const b = await e.repo.guardarFacturasDeMensaje(e.tenantA, e.mensajeA1, [f(e, { claveDedup: "30712345671|factura|A|00004|00012346" })]);
       expect(b).toEqual({ yaPersistido: true, insertadas: [], duplicadas: [] });
@@ -221,14 +221,14 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("dos mensajes distintos con la misma clave: el segundo recibe duplicadas (dedup entre mensajes)", async () => {
-      const e = crear();
+      const e = await crear();
       await e.repo.guardarFacturasDeMensaje(e.tenantA, e.mensajeA1, [f(e)]);
       const b = await e.repo.guardarFacturasDeMensaje(e.tenantA, e.mensajeA2, [f(e, { mensajeId: e.mensajeA2 })]);
       expect(b).toEqual({ yaPersistido: false, insertadas: [], duplicadas: [{ claveDedup: CLAVE }] });
     });
 
     it("mensaje de otro tenant: lanza y no inserta", async () => {
-      const e = crear();
+      const e = await crear();
       await expect(e.repo.guardarFacturasDeMensaje(e.tenantA, e.mensajeB1, [f(e, { mensajeId: e.mensajeB1 })])).rejects.toThrow(/mensaje/i);
       await expect(e.repo.guardarFacturasDeMensaje(e.tenantB, e.mensajeA1, [])).rejects.toThrow(/mensaje/i);
       expect(await e.repo.facturasDeMensaje(e.tenantA, e.mensajeB1)).toEqual([]);
@@ -236,14 +236,14 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("items con otro mensajeId u otro tenant: lanza antes de tocar nada", async () => {
-      const e = crear();
+      const e = await crear();
       await expect(e.repo.guardarFacturasDeMensaje(e.tenantA, e.mensajeA1, [f(e), f(e, { mensajeId: e.mensajeA2, claveDedup: "x" })])).rejects.toThrow(/mensaje/i);
       await expect(e.repo.guardarFacturasDeMensaje(e.tenantA, e.mensajeA1, [filaDePrueba(e.tenantB, { mensajeId: e.mensajeA1 })])).rejects.toThrow(/otro tenant/);
       expect(await e.repo.facturasDeMensaje(e.tenantA, e.mensajeA1)).toEqual([]);
     });
 
     it("lista vacía: llamada válida, yaPersistido false, no inserta, y no 'marca' el mensaje", async () => {
-      const e = crear();
+      const e = await crear();
       expect(await e.repo.guardarFacturasDeMensaje(e.tenantA, e.mensajeA1, [])).toEqual({ yaPersistido: false, insertadas: [], duplicadas: [] });
       const r = await e.repo.guardarFacturasDeMensaje(e.tenantA, e.mensajeA1, [f(e)]);
       expect(r.yaPersistido).toBe(false);
@@ -251,7 +251,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("llamadas concurrentes para el mismo mensaje: se persiste una sola vez", async () => {
-      const e = crear();
+      const e = await crear();
       const rs = await Promise.all(
         Array.from({ length: 4 }, () => e.repo.guardarFacturasDeMensaje(e.tenantA, e.mensajeA1, [f(e, { claveDedup: null })])),
       );
@@ -261,7 +261,7 @@ export function contratoFacturasRepo(nombre: string, crear: () => EscenarioFactu
     });
 
     it("un importe fuera de rango (1e12) no tumba el lote: se guarda rechazada con el importe en NULL y la válida también", async () => {
-      const e = crear();
+      const e = await crear();
       const ctx = { empresas: [], caeRepetido: false };
       const meta = { tenantId: e.tenantA, mensajeId: e.mensajeA1, remitente: "ana@prov.com", canal: "email" as const };
       const mala = facturaExtraida({
