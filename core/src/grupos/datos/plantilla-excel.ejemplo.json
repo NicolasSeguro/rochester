@@ -1,0 +1,18 @@
+{
+  "provisorio": true,
+  "aviso": "Columnas de la hoja 1 del caso Biogreen (Importar Pax a Reserva). No está confirmado que sea el template oficial en blanco de CQR, ni si el importador exige .xls. TipoHab se escribe como texto para conservar el cero adelante.",
+  "hoja": "hoja 1",
+  "columnas": [
+    { "clave": "apellido", "encabezado": "Apellido" },
+    { "clave": "nombre", "encabezado": "Nombre" },
+    { "clave": "tipdoc", "encabezado": "Tipdoc" },
+    { "clave": "documento", "encabezado": "Documento" },
+    { "clave": "sexo", "encabezado": "Sexo" },
+    { "clave": "nacimiento", "encabezado": "Nacimiento" },
+    { "clave": "estadocivil", "encabezado": "Estadocivil" },
+    { "clave": "fecha_ingreso", "encabezado": "FechaIngreso" },
+    { "clave": "fecha_salida", "encabezado": "FechaSalida" },
+    { "clave": "tipo_hab", "encabezado": "TipoHab" },
+    { "clave": "observaciones", "encabezado": "Observaciones" }
+  ]
+}

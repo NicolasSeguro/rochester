@@ -1,0 +1,90 @@
+import ExcelJS from "exceljs";
+import type { Catalogo } from "./catalogo.js";
+import { filaImportarEnBlanco, filaVacia, type FilaExcel, type PlantillaExcel } from "./plantilla-excel.js";
+import type { ControlGrupo, Faltante, FichaBloqueo, PropuestaAsignacion, ResultadoConversion, RevisionHumana } from "./tipos.js";
+
+/** Una fila por pasajero asignado. Quien quedó sin habitación no entra: el total deja de cerrar y el checklist lo marca. */
+export function filasDesdePropuesta(
+  ficha: FichaBloqueo,
+  propuesta: PropuestaAsignacion,
+  _catalogo: Catalogo,
+): FilaExcel[] {
+  const filas: FilaExcel[] = [];
+  for (const h of propuesta.habitaciones) {
+    for (const p of h.pasajeros) {
+      const fila = filaVacia();
+      fila.apellido = (p.apellido ?? "").toUpperCase();
+      fila.nombre = (p.nombre ?? "").toUpperCase();
+      fila.tipdoc = p.tipoDocumento?.trim() ? p.tipoDocumento : "DN";
+      fila.documento = p.numeroDocumento ?? "";
+      fila.fecha_ingreso = ficha.fechaEntrada ?? "";
+      fila.fecha_salida = ficha.fechaSalida ?? "";
+      fila.tipo_hab = h.tiphab;
+      filas.push(fila);
+    }
+    if (h.pasajeros.length > 0) filas.push(filaVacia());
+  }
+  return filas;
+}
+
+export async function exportarExcel(filas: FilaExcel[], plantilla: PlantillaExcel): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Rochester Grupos";
+  wb.description = plantilla.aviso;
+  const hoja = wb.addWorksheet(plantilla.hoja);
+  const header = hoja.getRow(1);
+  plantilla.columnas.forEach((col, j) => {
+    header.getCell(j + 1).value = col.encabezado;
+  });
+  header.commit();
+
+  filas.forEach((fila, i) => {
+    const row = hoja.getRow(i + 2);
+    plantilla.columnas.forEach((col, j) => {
+      const cell = row.getCell(j + 1);
+      const valor = fila[col.clave] ?? "";
+      // Texto forzado: códigos como COM2 y los documentos no pueden convertirse en número.
+      cell.value = valor;
+      cell.numFmt = "@";
+    });
+    row.commit();
+  });
+
+  const crudo = await wb.xlsx.writeBuffer();
+  return Buffer.from(crudo);
+}
+
+export function evaluarExportacion(resultado: {
+  revision: RevisionHumana;
+  preguntas: Faltante[];
+  controles: ControlGrupo[];
+}): { puedeExportar: boolean; motivo: string | null } {
+  if (resultado.controles.some((c) => c.resultado === "fail")) {
+    return { puedeExportar: false, motivo: "El checklist tiene errores. No se exporta." };
+  }
+  if (resultado.preguntas.length > 0) {
+    return { puedeExportar: false, motivo: "Hay datos faltantes. No se inventan ni se exporta hasta responderlos." };
+  }
+  if (!resultado.revision.aprobada) {
+    return { puedeExportar: false, motivo: "Falta la aprobación humana de la asignación." };
+  }
+  return { puedeExportar: true, motivo: null };
+}
+
+export function aplicarRevision(resultado: ResultadoConversion, revision: RevisionHumana): ResultadoConversion {
+  const evaluacion = evaluarExportacion({ ...resultado, revision });
+  if (!evaluacion.puedeExportar) {
+    return {
+      ...resultado,
+      revision: { aprobada: false, revisor: null, en: null },
+      puedeExportar: false,
+      ficha: { ...resultado.ficha, estado: "en_revision" },
+    };
+  }
+  return {
+    ...resultado,
+    revision,
+    puedeExportar: true,
+    ficha: { ...resultado.ficha, estado: "aprobado" },
+  };
+}

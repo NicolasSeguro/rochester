@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Rochester · Grupos · demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Raleway:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#F5F5F4; --panel:#FFFFFF; --ink:#161616; --muted:#6B6E70;
+    --line:#E7E7E5; --line-strong:#D4D4D2;
+    --accent:#80909A; --accent-soft:#E9EDEE;
+    --ok:#2E7D5B; --ok-soft:#E4F1EA;
+    --wait:#B7791F; --wait-soft:#FaF0DC;
+    --no:#C0392B; --no-soft:#F8E4E1;
+    --radius:14px; --shadow:0 1px 2px rgba(27,26,23,.04),0 8px 30px rgba(27,26,23,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Raleway",system-ui,sans-serif;font-size:15px;line-height:1.5}
+  button,select{font-family:inherit;cursor:pointer}
+  .app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+  aside{background:var(--panel);border-right:1px solid var(--line);padding:22px 16px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+  main{padding:28px 36px 80px;max-width:1120px;min-width:0}
+  .brand{font-family:"Amiri",serif;font-weight:700;font-size:25px}
+  .brand-sub{font-size:12px;color:var(--muted);margin-top:6px}
+  nav{margin-top:22px;display:flex;flex-direction:column;gap:2px}
+  .nav-group{font-size:10.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);margin:14px 10px 6px}
+  .nav-item{display:flex;gap:10px;align-items:center;padding:9px 11px;border:none;background:none;border-radius:10px;text-align:left;font-weight:500;width:100%}
+  .nav-item .n{width:22px;height:22px;border-radius:6px;background:var(--bg);display:grid;place-items:center;font-family:"Amiri",serif}
+  .nav-item.active{background:var(--ink);color:#fff}
+  .nav-item.active .n{background:#fff;color:var(--ink)}
+  .aside-foot{margin-top:auto;font-size:11px;color:var(--muted);line-height:1.6}
+  h1{font-family:"Amiri",serif;font-weight:400;font-size:40px;line-height:1.05;margin:6px 0;overflow-wrap:anywhere}
+  .eyebrow{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+  .lead{color:var(--muted);max-width:70ch}
+  .banner{background:var(--wait-soft);border:1px solid #EBD9AE;color:#7A5410;border-radius:var(--radius);padding:14px 16px;margin:16px 0;font-size:13.5px;overflow-wrap:anywhere}
+  .banner b{color:#5C3E0A}
+  .top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+  .top select{background:var(--ink);color:#fff;border:none;border-radius:18px;padding:8px 12px;font-weight:600}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:22px}
+  .card-h{display:flex;gap:8px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .card-h h2{margin:0;font-size:15px}
+  .card-b{padding:16px}
+  .pill{display:inline-flex;font-size:12px;font-weight:600;padding:3px 9px;border-radius:20px}
+  .pill.ok{background:var(--ok-soft);color:var(--ok)}
+  .pill.wait{background:var(--wait-soft);color:var(--wait)}
+  .pill.no{background:var(--no-soft);color:var(--no)}
+  .pill.auto{background:var(--bg);color:var(--muted)}
+  .fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-radius:10px;overflow:hidden}
+  .fields div{background:var(--panel);padding:10px 12px;min-width:0}
+  .fl{font-size:11px;color:var(--muted)}
+  .fv{font-family:"DM Mono",ui-monospace,monospace;font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+  .tablewrap{overflow:auto;border:1px solid var(--line);border-radius:12px;margin-top:12px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{text-align:left;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line)}
+  td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  .mono{font-family:"DM Mono",ui-monospace,monospace}
+  .nota{color:var(--muted);font-size:13px;margin:10px 0 0}
+  .mail{border:1px solid var(--line-strong);border-radius:12px;overflow:hidden}
+  .mail pre{margin:0;padding:14px;white-space:pre-wrap;font-family:"Raleway",system-ui,sans-serif;font-size:14px}
+  .tick{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:12px;padding:12px;margin-top:12px}
+  .btn{border:none;border-radius:20px;padding:9px 16px;font-weight:600}
+  .btn.pri{background:var(--ink);color:#fff}
+  .btn.pri:disabled{background:#C8C8C6;cursor:not-allowed}
+  .btn.sec{background:#fff;border:1px solid var(--line-strong)}
+  .verdict{margin-top:12px;padding:12px 14px;border-radius:10px;font-size:14px}
+  .verdict.wait{background:var(--wait-soft);color:var(--wait)}
+  .verdict.ok{background:var(--ok-soft);color:var(--ok)}
+  .oculto{display:none}
+  @media(max-width:860px){
+    .app{grid-template-columns:minmax(0,1fr)}
+    aside{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line)}
+    .aside-foot{display:none}
+    main{padding:18px 14px 48px}
+    h1{font-size:32px}
+    .fields{grid-template-columns:1fr}
+    nav{flex-direction:row;flex-wrap:wrap}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand">ROCHESTER</div>
+    <div class="brand-sub">Grupos · RH Concept</div>
+    <nav>
+      <div class="nav-group">Recorrido del 11/11</div>
+      <button class="nav-item active" type="button" data-ir="cotizacion"><span class="n">1</span> Cotización</button>
+      <button class="nav-item" type="button" data-ir="ficha"><span class="n">2</span> Ficha de bloqueo</button>
+      <button class="nav-item" type="button" data-ir="cambio"><span class="n">3</span> Bloqueo a reserva</button>
+      <button class="nav-item" type="button" data-ir="conversion"><span class="n">4</span> Conversión</button>
+      <button class="nav-item" type="button" data-ir="alertas"><span class="n">5</span> Alertas</button>
+      <button class="nav-item" type="button" data-ir="revision"><span class="n">6</span> Chequeo humano</button>
+      <div class="nav-group">Extra</div>
+      <button class="nav-item" type="button" data-ir="cqr"><span class="n">+</span> Cómo quedaría en CQR</button>
+    </nav>
+    <div class="aside-foot">Solo RH Concept.<br>No escribe en CQR.<br>Pasajeros anonimizados.</div>
+  </aside>
+  <main>
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1>Biogreen · Sinergia 2026</h1>
+    <p class="lead" id="lead"></p>
+    <div class="banner" id="banner"></div>
+
+    <section class="card" id="cotizacion">
+      <div class="card-h"><h2>1 · Mail o cotización</h2><span class="pill auto">bloqueo confirmado</span></div>
+      <div class="card-b">
+        <div class="mail"><pre id="mail"></pre></div>
+      </div>
+    </section>
+
+    <section class="card" id="ficha">
+      <div class="card-h"><h2>2 · Ficha de bloqueo</h2><span class="pill wait">En revisión</span></div>
+      <div class="card-b">
+        <div class="fields" id="ficha-fields"></div>
+        <div class="fields" id="plazos" style="margin-top:12px"></div>
+        <p class="nota">Un plazo vencido solo avisa. No cancela el bloqueo ni la reserva.</p>
+      </div>
+    </section>
+
+    <section class="card" id="cambio">
+      <div class="card-h"><h2>3 · Del bloqueo a la reserva</h2><span class="pill auto" id="pill-cambio"></span></div>
+      <div class="card-b">
+        <div class="tablewrap"><table>
+          <thead><tr><th></th><th>01 Matrimonial</th><th>02 Twin</th><th>03 Triple</th><th>04 Superior</th><th>Total</th></tr></thead>
+          <tbody id="cambio-body"></tbody>
+        </table></div>
+        <p class="nota" id="cambio-nota"></p>
+      </div>
+    </section>
+
+    <section class="card" id="conversion">
+      <div class="card-h"><h2>4 · Conversión del listado</h2><span class="pill ok" id="pill-diff"></span></div>
+      <div class="card-b">
+        <p class="nota">El rooming del cliente dice «Doble» para 33 habitaciones. Eso no elige 01, 02 ni 04. El archivo de salida usa el reparto de la reserva 4309860 y queda marcado para revisión.</p>
+        <div class="tablewrap"><table>
+          <thead><tr id="pax-head"></tr></thead>
+          <tbody id="pax-body"></tbody>
+        </table></div>
+        <p class="nota" id="diff-nota"></p>
+      </div>
+    </section>
+
+    <section class="card" id="alertas">
+      <div class="card-h"><h2>5 · Alertas</h2><span class="pill wait" id="pill-alertas"></span></div>
+      <div class="card-b" id="alertas-body"></div>
+    </section>
+
+    <section class="card" id="revision">
+      <div class="card-h"><h2>6 · Chequeo humano</h2><span class="pill wait" id="pill-rev">Sin confirmar</span></div>
+      <div class="card-b">
+        <div id="revision-lista"></div>
+        <label class="tick">
+          <input type="checkbox" id="revise" />
+          <span>Revisé el reparto de las Doble, el corte de los nombres de ejemplo y que las restricciones no entran en el archivo. La seña vencida no cancela nada.</span>
+        </label>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn pri" type="button" id="confirmar" disabled>Confirmar asignación</button>
+          <button class="btn sec oculto" type="button" id="deshacer">Volver a revisión</button>
+        </div>
+        <div class="verdict wait" id="veredicto">Falta el chequeo humano. No se confirma la asignación ni se escribe en CQR.</div>
+      </div>
+    </section>
+
+    <section class="card" id="cqr">
+      <div class="card-h"><h2>Extra · Cómo quedaría en CQR</h2><span class="pill auto">HTRBCD</span></div>
+      <div class="card-b">
+        <p class="nota">Vista previa del cupo de la reserva. No es un alta. NROBLO no se inventa: el número 4309860 ya existe en CQR y acá solo se muestra como referencia.</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>NROBLO</th><th>TIPHAB</th><th>CANTHA</th><th>FCHDSD</th><th>FCHHST</th><th>IDHOTEL</th><th>OBSERV</th></tr></thead>
+          <tbody id="bcd-body"></tbody>
+        </table></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="grupos-demo-datos.js"></script>
+<script>
+const g = window.GRUPOS_DEMO.biogreen;
+const b = g.bloqueo;
+const r = g.reserva;
+document.getElementById("eyebrow").textContent = "E BALONGA SACIFI · " + b.base + " · pasajeros anonimizados";
+document.getElementById("lead").textContent = g.etiqueta;
+document.getElementById("banner").textContent = "Tarifa " + b.tarifa + " · USD " + b.precioUsd + " + IVA por habitación por noche · total USD 1.700 + IVA = USD 2.057. Empresa " + b.empresa;
+document.getElementById("mail").textContent = [
+  "RH CONCEPT - BLOQUEO N°" + b.numero,
+  "CHECK IN 24/10/2026 · CHECK OUT 25/10/2026",
+  "34 habitaciones · USD 50 + IVA por noche por habitación",
+  "Evento: " + b.evento,
+  "Rooming del cliente: Pasajero 001 … Pasajero 069 (anonimizado).",
+].join("\n");
+
+function campo(padre, etiqueta, valor) {
+  const d = document.createElement("div");
+  const l = document.createElement("div");
+  l.className = "fl";
+  l.textContent = etiqueta;
+  const v = document.createElement("div");
+  v.className = "fv";
+  v.textContent = valor;
+  d.append(l, v);
+  padre.appendChild(d);
+}
+const ficha = document.getElementById("ficha-fields");
+campo(ficha, "Bloqueo", "N° " + b.numero);
+campo(ficha, "Hotel", b.hotel);
+campo(ficha, "Razón social", b.razonSocial);
+campo(ficha, "Empresa cliente", b.empresa);
+campo(ficha, "Entrada", b.entrada);
+campo(ficha, "Salida", b.salida);
+const plazos = document.getElementById("plazos");
+for (const p of g.plazos) {
+  const estado = p.estado === "sin_fecha" ? "sin fecha" : p.estado;
+  campo(plazos, p.nombre, (p.fecha || "sin fecha") + " · " + estado);
+}
+const notaPlazo = document.createElement("p");
+notaPlazo.className = "nota";
+notaPlazo.textContent = g.plazos.map((p) => p.nota).join(" ");
+document.getElementById("ficha").querySelector(".card-b").appendChild(notaPlazo);
+
+function fila(tabla, celdas) {
+  const tr = document.createElement("tr");
+  for (const t of celdas) {
+    const td = document.createElement("td");
+    td.textContent = t;
+    tr.appendChild(td);
+  }
+  tabla.appendChild(tr);
+}
+function cant(lista, codigo) {
+  const item = lista.find((x) => x.tiphab === codigo);
+  return item ? String(item.cantidad) : "0";
+}
+const totalB = b.habitaciones.reduce((s, x) => s + x.cantidad, 0);
+const totalR = r.habitaciones.reduce((s, x) => s + x.cantidad, 0);
+fila(document.getElementById("cambio-body"), ["Bloqueo " + b.numero, cant(b.habitaciones, "01"), cant(b.habitaciones, "02"), cant(b.habitaciones, "03"), cant(b.habitaciones, "04"), String(totalB)]);
+fila(document.getElementById("cambio-body"), ["Reserva " + r.numero, cant(r.habitaciones, "01"), cant(r.habitaciones, "02"), cant(r.habitaciones, "03"), cant(r.habitaciones, "04"), String(totalR)]);
+document.getElementById("cambio-nota").textContent = g.cambio + " Siguen siendo 34 habitaciones. Grupo de la reserva: " + r.grupo + ".";
+document.getElementById("pill-cambio").textContent = r.pax + " pax";
+
+const cols = ["Apellido","Nombre","Tipdoc","Documento","FechaIngreso","FechaSalida","TipoHab","Observaciones"];
+for (const c of cols) {
+  const th = document.createElement("th");
+  th.textContent = c;
+  document.getElementById("pax-head").appendChild(th);
+}
+for (const f of g.muestra) fila(document.getElementById("pax-body"), cols.map((c) => f[c]));
+document.getElementById("pill-diff").textContent = g.coincide ? "coincide con la hoja 1" : "hay diferencias";
+document.getElementById("diff-nota").textContent = g.coincide
+  ? "La salida coincide con la hoja 1 anonimizada: " + g.totales.pasajeros + " pasajeros, " + g.totales.separadores + " filas en blanco, TipoHab 01/02/03/04 y fechas 2026-10-24 a 2026-10-25. Igual hay campos para confirmar (reparto, nombres, observaciones)."
+  : "Diferencias: " + g.diferencias.join("; ");
+
+const alertas = document.getElementById("alertas-body");
+document.getElementById("pill-alertas").textContent = g.alertas.length + " restricciones";
+for (const p of g.plazos) {
+  const el = document.createElement("p");
+  el.textContent = p.nombre + ": " + p.nota;
+  alertas.appendChild(el);
+}
+for (const a of g.alertas) {
+  const el = document.createElement("p");
+  el.textContent = a.detalle;
+  alertas.appendChild(el);
+}
+const docs = document.createElement("p");
+docs.textContent = "Faltan " + g.preguntas + " documentos. No se inventan: en el archivo quedan vacíos, como en el rooming del cliente.";
+alertas.appendChild(docs);
+
+const lista = document.getElementById("revision-lista");
+for (const item of g.revision) {
+  const el = document.createElement("p");
+  el.className = "nota";
+  el.textContent = item.detalle;
+  lista.appendChild(el);
+}
+
+for (const h of r.habitaciones) {
+  fila(document.getElementById("bcd-body"), ["", h.tiphab, String(h.cantidad), b.entrada, b.salida, "CONCEP", "Propuesta de la reserva " + r.numero + ". No es un alta."]);
+}
+
+const revise = document.getElementById("revise");
+const confirmar = document.getElementById("confirmar");
+const deshacer = document.getElementById("deshacer");
+const veredicto = document.getElementById("veredicto");
+const pill = document.getElementById("pill-rev");
+revise.addEventListener("change", () => { confirmar.disabled = !revise.checked; });
+confirmar.addEventListener("click", () => {
+  if (!revise.checked) return;
+  pill.textContent = "Revisado";
+  pill.className = "pill ok";
+  veredicto.className = "verdict ok";
+  veredicto.textContent = "Asignación anonimizada revisada para RH Concept. El reparto de las Doble queda confirmado por una persona en esta demo. No se escribió en CQR.";
+  deshacer.classList.remove("oculto");
+  confirmar.disabled = true;
+});
+deshacer.addEventListener("click", () => {
+  revise.checked = false;
+  confirmar.disabled = true;
+  pill.textContent = "Sin confirmar";
+  pill.className = "pill wait";
+  veredicto.className = "verdict wait";
+  veredicto.textContent = "Falta el chequeo humano. No se confirma la asignación ni se escribe en CQR.";
+  deshacer.classList.add("oculto");
+});
+for (const boton of document.querySelectorAll(".nav-item")) {
+  boton.addEventListener("click", () => {
+    document.getElementById(boton.dataset.ir).scrollIntoView({ behavior: "smooth", block: "start" });
+    for (const o of document.querySelectorAll(".nav-item")) o.classList.toggle("active", o === boton);
+  });
+}
+</script>
+</body>
+</html>

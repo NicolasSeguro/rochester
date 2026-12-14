@@ -1,0 +1,821 @@
+{
+  "provisorio": false,
+  "aviso": "Catálogo leído de la base rochebar (HTTTHA, HTTHCA, HTMTAR). El código 001 no existe en esta base. También pueden existir HOUSE USE y TARIFA CANJE. El hotel tiene que confirmar cuál usan para grupos.",
+  "base": "rochebar",
+  "empresaSlug": "bariloche",
+  "hotel": "Rochester Bariloche",
+  "codigoHotel": "BARILO",
+  "codigoHotelConfirmado": true,
+  "notaHotel": null,
+  "tarifaFree": "COM2",
+  "notaTarifaFree": "Propuesta de tarifa free: COM2 COMPLIMENTARY. El código 001 no existe en esta base. También pueden existir HOUSE USE y TARIFA CANJE. El hotel tiene que confirmar cuál usan para grupos. Otras tipo F: CAN1 TARIFA CANJE.",
+  "tiposHabitacion": [
+    {
+      "tiphab": "01",
+      "codnom": "L1M2T",
+      "descripcion": "LOFT",
+      "canpax": 2,
+      "limpax": 5,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "02",
+      "codnom": "D1M1T",
+      "descripcion": "SUITE",
+      "canpax": 2,
+      "limpax": 3,
+      "cama1p": 0,
+      "cama2p": 0
+    }
+  ],
+  "categorias": [
+    {
+      "codigo": "LF",
+      "descripcion": "LOFT"
+    },
+    {
+      "codigo": "SU",
+      "descripcion": "SUIT"
+    }
+  ],
+  "tarifas": [
+    {
+      "codigo": "ARBNB",
+      "descripcion": "ARBNB BAR FLEX RO",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BAR FR",
+      "descripcion": "BAR FLEX RO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BAR NR",
+      "descripcion": "BAR NRF RO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BB1",
+      "descripcion": "BED AND BREAKFAST ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BB2",
+      "descripcion": "BED AND BREAKFAST USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BBM1",
+      "descripcion": "BED AND BREAKFAST MOTOR NR ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BBM2",
+      "descripcion": "BED AND BREAKFAST MOTOR NR USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BOXH1",
+      "descripcion": "BOX HARMONIE",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BOXTRA",
+      "descripcion": "BOX TRAVEL DOMESTICO",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BOXW1",
+      "descripcion": "BOX WEEKEND",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BRC1",
+      "descripcion": "BRC 2020 2021 $",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BRC2",
+      "descripcion": "NUEVA BRC 2018 2019 U$S",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BRCP2",
+      "descripcion": "BARILOCHE POLITOURS",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "CAN1",
+      "descripcion": "TARIFA CANJE",
+      "tiptar": "F",
+      "clase": "canje",
+      "free": true
+    },
+    {
+      "codigo": "COM2",
+      "descripcion": "COMPLIMENTARY",
+      "tiptar": "F",
+      "clase": "complimentary",
+      "free": true
+    },
+    {
+      "codigo": "DFRO A",
+      "descripcion": "DESPE - Flat RO ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "DNRA",
+      "descripcion": "DESPE PP - NRF RO ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "DPDNRA",
+      "descripcion": "DESPE PD - NRF RO ARS",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "DPDNRD",
+      "descripcion": "DESPE PD - NRF RO USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "DPFRA",
+      "descripcion": "DESPE PD - FLEX RO ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "DPFRD",
+      "descripcion": "DESPE PD - FLEX RO USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "DPNBBD",
+      "descripcion": "DESPE PP - NRF BB USD",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "DPNRRD",
+      "descripcion": "DESPE PP - NRF RO USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "DPPFBD",
+      "descripcion": "DESPE PP - FLEX BB USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "DPPFRA",
+      "descripcion": "DESPE PP - FLEX RO ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "DPPFRD",
+      "descripcion": "DESPE PP - FLEX RO USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "EB1",
+      "descripcion": "Early Booking ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "EB2",
+      "descripcion": "Early Booking USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ENPSA",
+      "descripcion": "ENPSA",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FBB",
+      "descripcion": "FLAT BB (31448)",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FC1",
+      "descripcion": "Flat cierres ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FC2",
+      "descripcion": "Flat cierres USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "Flat $",
+      "descripcion": "Flat ARS 2P",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "Flat 2",
+      "descripcion": "Flat 2P",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "Flat 3",
+      "descripcion": "Flat 3P",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FLAT R",
+      "descripcion": "FLAT RO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "Flat$3",
+      "descripcion": "Flat ARS 3P",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "Flat$4",
+      "descripcion": "Flat ARS 4P",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "Flat$5",
+      "descripcion": "Flat ARS 5P",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FREEWA",
+      "descripcion": "[P] Con Desayuno y Reembolsable - FREEWAY",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FRO",
+      "descripcion": "FLAT RO (102326)",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "GR0103",
+      "descripcion": "GROUPON ENE A MAR",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "GR1012",
+      "descripcion": "GROUPON OCT A DIC",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "MFBB",
+      "descripcion": "Motor- FLEX BB",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "MFRO",
+      "descripcion": "Motor FLEX RO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "MNRFBB",
+      "descripcion": "Motor- NRF BB",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "MNRFRO",
+      "descripcion": "Motor NRF RO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "Motor",
+      "descripcion": "Motor FLEX RO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "N67",
+      "descripcion": "MANUAL EN USD SIN DESAYUNO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "N68",
+      "descripcion": "MANUAL EN USD SIN DESAYUNO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR RO",
+      "descripcion": "NR RO ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR2C1",
+      "descripcion": "NR 2 pax ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR2PD1",
+      "descripcion": "NR 2 pax PAD ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR2PD2",
+      "descripcion": "NR 2 pax PAD USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR3C1",
+      "descripcion": "NR 3 pax ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR3PD1",
+      "descripcion": "NR 3 pax PAD ARS",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR3PD2",
+      "descripcion": "NR 3 pax PAD USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR4C1",
+      "descripcion": "NR 4 pax ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR4PD1",
+      "descripcion": "NR 4 pax PAD ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR4PD2",
+      "descripcion": "NR 4 pax PAD USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR5C1",
+      "descripcion": "NR 5 pax ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR5PD1",
+      "descripcion": "NR 5 pax PAD ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR5PD2",
+      "descripcion": "NR 5 pax PAD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OCVC",
+      "descripcion": "CVC DESAYUNO - NO RESIDENTES USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OCVCF",
+      "descripcion": "CVC FLEX BB",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ODNR",
+      "descripcion": "Paquete con desayuno-No reembolsable",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ODR1",
+      "descripcion": "DESAYUNO Y REEMBOLSABLE PAX NACIONALES",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ODRE",
+      "descripcion": "Con Desayuno - Reembolsable – Extranjeros",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OFREEW",
+      "descripcion": "FREEWAY",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OFSD",
+      "descripcion": "Flexible - Sin desayuno",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OLA",
+      "descripcion": "PAQUETE OLA",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ONR2",
+      "descripcion": "TARIFAS NETAS Y REEMBOLSABLES EXTRANJEROS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OPDNR",
+      "descripcion": "Omnibees Paquete con Desayuno - No reembolsable",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OSDF2",
+      "descripcion": "SIN DESAYUNO - FLEXIBLE",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OSDFA",
+      "descripcion": "SIN DESAYUNO - FLEX ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "PCDNR",
+      "descripcion": "[P] Paquete con desayuno - NRF",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "POLA2",
+      "descripcion": "PAQUETE OLA",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "PRI",
+      "descripcion": "PRI TRA ALLOTMENT",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "PRITRA",
+      "descripcion": "PRIORITY TRAVEL ALLOTMENT",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "R67",
+      "descripcion": "MANUAL EN ARS CON DESAYUNO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "R68",
+      "descripcion": "MANUAL EN ARS SIN DESAYUNO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "RO1",
+      "descripcion": "Room Only ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "RO2",
+      "descripcion": "Room Only USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ROM1",
+      "descripcion": "RO Motor ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ROM2",
+      "descripcion": "RO Motor USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ROMNR1",
+      "descripcion": "RO NR Motor ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ROMNR2",
+      "descripcion": "RO NR Motor USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "SBR CO",
+      "descripcion": "SABRE CORPO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ST2C1",
+      "descripcion": "Standard 2 pax ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ST2PD1",
+      "descripcion": "Standard 2 pax PAD ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ST2PD2",
+      "descripcion": "Standard 2 pax PAD USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ST3C1",
+      "descripcion": "Standard 3 pax ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ST3PD1",
+      "descripcion": "Standard 3 pax PAD ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ST3PD2",
+      "descripcion": "Standard 3 pax PAD USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ST4C1",
+      "descripcion": "Standard 4 pax ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ST4PD1",
+      "descripcion": "Standard 4 pax PAD ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ST4PD2",
+      "descripcion": "Standard 4 pax PAD USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ST5C1",
+      "descripcion": "Standard 5 pax ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ST5PD1",
+      "descripcion": "Standard 5 pax PAD ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ST5PD2",
+      "descripcion": "Standard 5 pax PAD USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "STD RA",
+      "descripcion": "Standard RO PAD ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "STD RO",
+      "descripcion": "Standard RO ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "STD RU",
+      "descripcion": "Standard RO PAD USD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZ CC6",
+      "descripcion": "ZZ CC2 6",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZ NR2",
+      "descripcion": "ZZ NR2",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCC1",
+      "descripcion": "ZZCC 1",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCC2",
+      "descripcion": "ZZCC 2",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCCME",
+      "descripcion": "ZZ CC2 MEP",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCS1",
+      "descripcion": "ZZCS 1",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCS2",
+      "descripcion": "ZZCS 2",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCSME",
+      "descripcion": "ZZ CS2 MEP",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    }
+  ]
+}
