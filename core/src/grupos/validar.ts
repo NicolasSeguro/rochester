@@ -1,4 +1,5 @@
 import { codigosTarifaFree, tarifaPorCodigo, tipoCqrPorCodigo, type Catalogo } from "./catalogo.js";
+import { filaImportarEnBlanco } from "./plantilla-excel.js";
 import type { ControlGrupo, FichaBloqueo, HabitacionAsignada, LineaSolicitud, Pasajero } from "./tipos.js";
 import type { FilaExcel } from "./plantilla-excel.js";
 import { TIPOS_HABITACION } from "./tipos.js";
@@ -37,7 +38,7 @@ export function validarGrupo(entrada: EntradaValidacion): ControlGrupo[] {
     push("rooming", "ok", `El rooming trae ${entrada.pasajeros.length} pasajeros.`);
   }
 
-  const nExcel = entrada.filasExcel.length;
+  const nExcel = entrada.filasExcel.filter((f) => !filaImportarEnBlanco(f)).length;
   const nRoom = entrada.pasajeros.length;
   if (nExcel > nRoom) {
     push(
@@ -165,11 +166,7 @@ function freeTarifa(habitaciones: HabitacionAsignada[], filas: FilaExcel[], cata
     if (h.free && h.codigoTarifa !== codigo) malos.push(`${h.habitacion} es free y no usa ${codigo}`);
     if (!h.free && otrasFree.has(h.codigoTarifa)) malos.push(`${h.habitacion} no es free y usa la tarifa tipo F ${h.codigoTarifa}`);
   }
-  for (const [i, fila] of filas.entries()) {
-    const esFree = fila.free === "si";
-    if (esFree && fila.codigo_tarifa !== codigo) malos.push(`fila ${i + 2} del Excel es free y no usa ${codigo}`);
-    if (!esFree && otrasFree.has(fila.codigo_tarifa)) malos.push(`fila ${i + 2} del Excel no es free y usa ${fila.codigo_tarifa}`);
-  }
+  void filas;
   if (malos.length > 0) return ["fail", `${malos.join("; ")}. La free de ${catalogo.hotel} es ${codigo}; el código 001 no está en el catálogo.`];
   const hayFree = habitaciones.some((h) => h.free);
   return ["ok", hayFree ? `La tarifa free usa ${codigo}. El hotel todavía tiene que confirmar si los grupos usan esa COMPLIMENTARY.` : "No hay habitaciones free."];

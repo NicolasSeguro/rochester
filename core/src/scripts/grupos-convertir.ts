@@ -10,6 +10,8 @@ import {
   roomingDossierCsv,
 } from "../grupos/ejemplos-dossier.js";
 import { exportarExcel, filasDesdePropuesta } from "../grupos/exportar-excel.js";
+import { REPARTO_RESERVA_4309860, leerFixture } from "../grupos/fixtures/biogreen/caso.js";
+import { convertirAImportarPax, filasACsv, leerRoomingCliente } from "../grupos/importar-pax.js";
 import { cargarPlantillaEjemplo } from "../grupos/plantilla-excel.js";
 
 export type IoCli = {
@@ -34,10 +36,11 @@ export async function ejecutarGruposCli(argv: string[], io: IoCli): Promise<numb
     io.stdout(USO);
     return 0;
   }
-  if (args.ejemplo && args.ejemplo !== "dossier") {
-    io.stderr("El único ejemplo disponible es --ejemplo dossier.");
+  if (args.ejemplo && args.ejemplo !== "dossier" && args.ejemplo !== "biogreen") {
+    io.stderr("Los ejemplos son --ejemplo dossier o --ejemplo biogreen.");
     return 1;
   }
+  if (args.ejemplo === "biogreen") return ejecutarBiogreen(io);
 
   const ejemplo = args.ejemplo === "dossier";
   const texto = args.texto ?? (args.textoArchivo ? readFileSync(args.textoArchivo, "utf8") : ejemplo ? PEDIDO_DOSSIER_COMPLETO : "");
@@ -181,7 +184,25 @@ function parsearArgs(argv: string[]): Args {
   return out;
 }
 
+async function ejecutarBiogreen(io: IoCli): Promise<number> {
+  const leido = leerRoomingCliente(leerFixture("rooming_cliente_anon.csv"));
+  const r = convertirAImportarPax({ huespedes: leido.huespedes, reparto: REPARTO_RESERVA_4309860, anio: 2026 });
+  const esperado = leerFixture("rooming_sistema_anon_hoja1.csv");
+  const obtenido = filasACsv(r.filas);
+  io.stdout("Caso Biogreen anonimizado · RH Concept · bloqueo 4309734 → reserva 4309860.");
+  io.stdout("Pasajeros Pasajero NNN. No se escribe en CQR.");
+  io.stdout(obtenido === esperado
+    ? "La salida coincide con la hoja 1 anonimizada (columnas, separadores, TipoHab y fechas)."
+    : "La salida NO coincide con la hoja 1.");
+  io.stdout("Para revisión humana:");
+  for (const item of r.revision) io.stdout(`  - ${item.detalle}`);
+  io.stdout(`Alertas de restricción alimentaria: ${r.alertas.length} (no van en el archivo).`);
+  io.stdout(`Documentos faltantes: ${r.preguntas.filter((p) => p.campo === "documento").length}. No se inventan.`);
+  return obtenido === esperado ? 0 : 2;
+}
+
 const USO = `Uso (solo RH Concept, base rochecon):
+  npm run grupos:convertir -- --ejemplo biogreen
   npm run grupos:convertir -- --ejemplo dossier
   npm run grupos:convertir -- --ejemplo dossier --tarifa-paga BB1 --aprobar --revisor "Revisor Ejemplo" --salida ./rooming-EJEMPLO.xlsx
   npm run grupos:convertir -- --tarifa-free HU

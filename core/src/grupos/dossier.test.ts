@@ -126,15 +126,16 @@ T01,twin,Ejemplo,Dos,DNI,EJ-0002,si`;
     expect(r.propuesta.habitaciones).toHaveLength(1);
     expect(r.propuesta.habitaciones[0]).toMatchObject({ tiphab: "02", codigoTarifa: "COM2", free: true });
     const filas = filasDesdePropuesta(r.ficha, r.propuesta, catalogo);
-    expect(filas.map((f) => f.codigo_tarifa)).toEqual(["COM2", "COM2"]);
+    expect(filas.filter((f) => f.tipo_hab).map((f) => f.tipo_hab)).toEqual(["02", "02"]);
+    expect(filas.at(-1)?.tipo_hab).toBe("");
     const buf = await exportarExcel(filas, plantilla);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf as never);
-    const hoja = wb.getWorksheet("Pasajeros");
+    const hoja = wb.getWorksheet("hoja 1");
     const encabezados = plantilla.columnas.map((_, i) => String(hoja!.getRow(1).getCell(i + 1).value));
     expect(encabezados).toEqual(plantilla.columnas.map((c) => c.encabezado));
-    const idx = plantilla.columnas.findIndex((c) => c.clave === "codigo_tarifa");
-    expect(String(hoja!.getRow(2).getCell(idx + 1).value)).toBe("COM2");
+    const idx = plantilla.columnas.findIndex((c) => c.clave === "tipo_hab");
+    expect(String(hoja!.getRow(2).getCell(idx + 1).value)).toBe("02");
   });
 
   it("un documento vacío genera una pregunta y no un número inventado", async () => {

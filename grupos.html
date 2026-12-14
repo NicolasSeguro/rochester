@@ -92,86 +92,87 @@
       <div class="nav-group">Recorrido del 11/11</div>
       <button class="nav-item active" type="button" data-ir="cotizacion"><span class="n">1</span> Cotización</button>
       <button class="nav-item" type="button" data-ir="ficha"><span class="n">2</span> Ficha de bloqueo</button>
-      <button class="nav-item" type="button" data-ir="conversion"><span class="n">3</span> Conversión</button>
-      <button class="nav-item" type="button" data-ir="alertas"><span class="n">4</span> Alertas</button>
-      <button class="nav-item" type="button" data-ir="revision"><span class="n">5</span> Chequeo humano</button>
+      <button class="nav-item" type="button" data-ir="cambio"><span class="n">3</span> Bloqueo a reserva</button>
+      <button class="nav-item" type="button" data-ir="conversion"><span class="n">4</span> Conversión</button>
+      <button class="nav-item" type="button" data-ir="alertas"><span class="n">5</span> Alertas</button>
+      <button class="nav-item" type="button" data-ir="revision"><span class="n">6</span> Chequeo humano</button>
       <div class="nav-group">Extra</div>
       <button class="nav-item" type="button" data-ir="cqr"><span class="n">+</span> Cómo quedaría en CQR</button>
     </nav>
-    <div class="aside-foot">Solo RH Concept.<br>No escribe en CQR.<br>Grupo y pasajeros de ejemplo.</div>
+    <div class="aside-foot">Solo RH Concept.<br>No escribe en CQR.<br>Pasajeros anonimizados.</div>
   </aside>
   <main>
-    <div class="eyebrow">E BALONGA SACIFI · base rochecon</div>
-    <h1>Del mail al rooming, en RH Concept.</h1>
-    <p class="lead">Recorrido prometido el 11/11. El grupo y los pasajeros son de ejemplo: el caso Biogreen todavía no está. Los tipos y la tarifa free salen del catálogo real.</p>
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1>Biogreen · Sinergia 2026</h1>
+    <p class="lead" id="lead"></p>
     <div class="banner" id="banner"></div>
 
     <section class="card" id="cotizacion">
-      <div class="card-h"><h2>1 · Mail o cotización</h2><span class="pill auto">ejemplo</span></div>
+      <div class="card-h"><h2>1 · Mail o cotización</h2><span class="pill auto">bloqueo confirmado</span></div>
       <div class="card-b">
-        <div class="mail"><pre id="pedido-texto"></pre></div>
-        <p class="nota" id="nota-pasajeros"></p>
+        <div class="mail"><pre id="mail"></pre></div>
       </div>
     </section>
 
     <section class="card" id="ficha">
-      <div class="card-h"><h2>2 · Ficha de bloqueo</h2><span class="pill wait" id="estado-grupo">En revisión</span></div>
+      <div class="card-h"><h2>2 · Ficha de bloqueo</h2><span class="pill wait">En revisión</span></div>
       <div class="card-b">
         <div class="fields" id="ficha-fields"></div>
         <div class="fields" id="plazos" style="margin-top:12px"></div>
-        <p class="nota">Los plazos son los del pedido de ejemplo. Un vencimiento solo avisa: no cancela ni modifica el grupo.</p>
+        <p class="nota">Un plazo vencido solo avisa. No cancela el bloqueo ni la reserva.</p>
+      </div>
+    </section>
+
+    <section class="card" id="cambio">
+      <div class="card-h"><h2>3 · Del bloqueo a la reserva</h2><span class="pill auto" id="pill-cambio"></span></div>
+      <div class="card-b">
+        <div class="tablewrap"><table>
+          <thead><tr><th></th><th>01 Matrimonial</th><th>02 Twin</th><th>03 Triple</th><th>04 Superior</th><th>Total</th></tr></thead>
+          <tbody id="cambio-body"></tbody>
+        </table></div>
+        <p class="nota" id="cambio-nota"></p>
       </div>
     </section>
 
     <section class="card" id="conversion">
-      <div class="card-h"><h2>3 · Conversión del listado</h2><span class="pill auto" id="pill-free"></span></div>
+      <div class="card-h"><h2>4 · Conversión del listado</h2><span class="pill ok" id="pill-diff"></span></div>
       <div class="card-b">
-        <p class="nota">El pedido del cliente se traduce a TIPHAB de Concept. Si hay más de un tipo, o ninguno, queda para revisión y no se elige solo.</p>
+        <p class="nota">El rooming del cliente dice «Doble» para 33 habitaciones. Eso no elige 01, 02 ni 04. El archivo de salida usa el reparto de la reserva 4309860 y queda marcado para revisión.</p>
         <div class="tablewrap"><table>
-          <thead><tr><th>Pedido</th><th>Estado</th><th>TIPHAB</th><th>Descripción</th><th>CANPAX</th></tr></thead>
-          <tbody id="mapeo-body"></tbody>
-        </table></div>
-        <div id="dudas"></div>
-        <p class="fl" style="margin-top:16px">Pasajeros de ejemplo en la habitación free (no es un rooming real)</p>
-        <div class="tablewrap"><table>
-          <thead><tr><th>Habitación</th><th>TIPHAB</th><th>Apellido</th><th>Nombre</th><th>Documento</th><th>Tarifa</th></tr></thead>
+          <thead><tr id="pax-head"></tr></thead>
           <tbody id="pax-body"></tbody>
         </table></div>
-        <p class="fl" style="margin-top:16px">Tarifas tipo F de rochecon. La default de grupos es COM2 COMPLIMENTARY; se puede cambiar por otra tipo F.</p>
-        <div class="tablewrap"><table>
-          <thead><tr><th>Código</th><th>Descripción</th><th>Clase</th><th></th></tr></thead>
-          <tbody id="free-body"></tbody>
-        </table></div>
+        <p class="nota" id="diff-nota"></p>
       </div>
     </section>
 
     <section class="card" id="alertas">
-      <div class="card-h"><h2>4 · Alertas de vencimiento</h2><span class="pill no">1 vencida</span></div>
+      <div class="card-h"><h2>5 · Alertas</h2><span class="pill wait" id="pill-alertas"></span></div>
       <div class="card-b" id="alertas-body"></div>
     </section>
 
     <section class="card" id="revision">
-      <div class="card-h"><h2>5 · Chequeo humano</h2><span class="pill wait" id="pill-rev">Sin confirmar</span></div>
+      <div class="card-h"><h2>6 · Chequeo humano</h2><span class="pill wait" id="pill-rev">Sin confirmar</span></div>
       <div class="card-b">
-        <p class="nota">Sin esta revisión no se confirma la asignación. El sim de Concept no tiene TIPHAB: esa línea no se cierra sola.</p>
+        <div id="revision-lista"></div>
         <label class="tick">
           <input type="checkbox" id="revise" />
-          <span>Revisé la asignación de ejemplo, el mapeo a los tipos de Concept y la tarifa free COM2. Entiendo que la seña vencida no cancela el grupo.</span>
+          <span>Revisé el reparto de las Doble, el corte de los nombres de ejemplo y que las restricciones no entran en el archivo. La seña vencida no cancela nada.</span>
         </label>
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn pri" type="button" id="confirmar" disabled>Confirmar asignación</button>
           <button class="btn sec oculto" type="button" id="deshacer">Volver a revisión</button>
         </div>
-        <div class="verdict wait" id="veredicto">Falta el chequeo humano. La asignación no está confirmada.</div>
+        <div class="verdict wait" id="veredicto">Falta el chequeo humano. No se confirma la asignación ni se escribe en CQR.</div>
       </div>
     </section>
 
     <section class="card" id="cqr">
       <div class="card-h"><h2>Extra · Cómo quedaría en CQR</h2><span class="pill auto">HTRBCD</span></div>
       <div class="card-b">
-        <p class="nota">Vista previa del bloqueo de cupo. HTRBLO es habitación física y no se usa para grupos. No se escribe nada en CQR. NROBLO, NROREG y TIPREG quedan vacíos.</p>
+        <p class="nota">Vista previa del cupo de la reserva. No es un alta. NROBLO no se inventa: el número 4309860 ya existe en CQR y acá solo se muestra como referencia.</p>
         <div class="tablewrap"><table>
-          <thead><tr id="bcd-head"></tr></thead>
+          <thead><tr><th>NROBLO</th><th>TIPHAB</th><th>CANTHA</th><th>FCHDSD</th><th>FCHHST</th><th>IDHOTEL</th><th>OBSERV</th></tr></thead>
           <tbody id="bcd-body"></tbody>
         </table></div>
       </div>
@@ -180,12 +181,19 @@
 </div>
 <script src="grupos-demo-datos.js"></script>
 <script>
-const demo = window.GRUPOS_DEMO;
-const h = demo.hoteles[0];
-document.getElementById("pedido-texto").textContent = demo.pedidoCompleto;
-document.getElementById("nota-pasajeros").textContent = demo.notaPasajeros;
-document.getElementById("banner").textContent = "RH Concept · " + demo.razonSocial + ". Base " + h.base + ". Código " + h.codigoHotel + ". " + h.notaTarifaFree;
-document.getElementById("pill-free").textContent = "free " + h.tarifaFree + " COMPLIMENTARY";
+const g = window.GRUPOS_DEMO.biogreen;
+const b = g.bloqueo;
+const r = g.reserva;
+document.getElementById("eyebrow").textContent = "E BALONGA SACIFI · " + b.base + " · pasajeros anonimizados";
+document.getElementById("lead").textContent = g.etiqueta;
+document.getElementById("banner").textContent = "Tarifa " + b.tarifa + " · USD " + b.precioUsd + " + IVA por habitación por noche · total USD 1.700 + IVA = USD 2.057. Empresa " + b.empresa;
+document.getElementById("mail").textContent = [
+  "RH CONCEPT - BLOQUEO N°" + b.numero,
+  "CHECK IN 24/10/2026 · CHECK OUT 25/10/2026",
+  "34 habitaciones · USD 50 + IVA por noche por habitación",
+  "Evento: " + b.evento,
+  "Rooming del cliente: Pasajero 001 … Pasajero 069 (anonimizado).",
+].join("\n");
 
 function campo(padre, etiqueta, valor) {
   const d = document.createElement("div");
@@ -199,16 +207,21 @@ function campo(padre, etiqueta, valor) {
   padre.appendChild(d);
 }
 const ficha = document.getElementById("ficha-fields");
-campo(ficha, "Grupo", "Grupo Ejemplo (no es Biogreen)");
-campo(ficha, "Razón social", demo.razonSocial);
-campo(ficha, "Hotel", h.hotel);
-campo(ficha, "Base", h.base);
-campo(ficha, "IDHOTEL", h.codigoHotel);
-campo(ficha, "Entrada / salida", demo.fechas.entrada + " → " + demo.fechas.salida);
+campo(ficha, "Bloqueo", "N° " + b.numero);
+campo(ficha, "Hotel", b.hotel);
+campo(ficha, "Razón social", b.razonSocial);
+campo(ficha, "Empresa cliente", b.empresa);
+campo(ficha, "Entrada", b.entrada);
+campo(ficha, "Salida", b.salida);
 const plazos = document.getElementById("plazos");
-campo(plazos, "Seña", demo.fechas.sena + " · vencida");
-campo(plazos, "Rooming", demo.fechas.rooming + " · próximo");
-campo(plazos, "Saldo", demo.fechas.saldo + " · pendiente");
+for (const p of g.plazos) {
+  const estado = p.estado === "sin_fecha" ? "sin fecha" : p.estado;
+  campo(plazos, p.nombre, (p.fecha || "sin fecha") + " · " + estado);
+}
+const notaPlazo = document.createElement("p");
+notaPlazo.className = "nota";
+notaPlazo.textContent = g.plazos.map((p) => p.nota).join(" ");
+document.getElementById("ficha").querySelector(".card-b").appendChild(notaPlazo);
 
 function fila(tabla, celdas) {
   const tr = document.createElement("tr");
@@ -219,64 +232,69 @@ function fila(tabla, celdas) {
   }
   tabla.appendChild(tr);
 }
-const mapeo = document.getElementById("mapeo-body");
-const dudas = document.getElementById("dudas");
-for (const m of h.mapeo) {
-  const estado = m.estado === "unico" ? "único" : m.estado === "ambiguo" ? "ambiguo" : "sin tipo";
-  fila(mapeo, [m.tipo, estado, m.tiphab || "—", m.descripcion || "—", m.canpax == null ? "—" : String(m.canpax)]);
-  if (m.pregunta) {
-    const p = document.createElement("p");
-    p.className = "nota";
-    p.textContent = m.pregunta;
-    dudas.appendChild(p);
-  }
+function cant(lista, codigo) {
+  const item = lista.find((x) => x.tiphab === codigo);
+  return item ? String(item.cantidad) : "0";
 }
-const twin = h.mapeo.find((m) => m.tipo === "twin");
-fila(document.getElementById("pax-body"), [twin && twin.tiphab ? "T01" : "—", twin && twin.tiphab ? twin.tiphab : "—", "Ejemplo", "Twin 01", "EJ-0009", h.tarifaFree]);
-fila(document.getElementById("pax-body"), [twin && twin.tiphab ? "T01" : "—", twin && twin.tiphab ? twin.tiphab : "—", "Ejemplo", "Twin 02", "EJ-0010", h.tarifaFree]);
+const totalB = b.habitaciones.reduce((s, x) => s + x.cantidad, 0);
+const totalR = r.habitaciones.reduce((s, x) => s + x.cantidad, 0);
+fila(document.getElementById("cambio-body"), ["Bloqueo " + b.numero, cant(b.habitaciones, "01"), cant(b.habitaciones, "02"), cant(b.habitaciones, "03"), cant(b.habitaciones, "04"), String(totalB)]);
+fila(document.getElementById("cambio-body"), ["Reserva " + r.numero, cant(r.habitaciones, "01"), cant(r.habitaciones, "02"), cant(r.habitaciones, "03"), cant(r.habitaciones, "04"), String(totalR)]);
+document.getElementById("cambio-nota").textContent = g.cambio + " Siguen siendo 34 habitaciones. Grupo de la reserva: " + r.grupo + ".";
+document.getElementById("pill-cambio").textContent = r.pax + " pax";
 
-for (const t of h.tarifas.filter((x) => x.free)) {
-  fila(document.getElementById("free-body"), [t.codigo, t.descripcion, t.clase, t.codigo === h.tarifaFree ? "default de grupos" : "alternativa"]);
-}
-
-const alertas = document.getElementById("alertas-body");
-for (const [texto, clase] of [
-  ["Seña " + demo.fechas.sena + " vencida. Solo aviso: no cancela ni modifica el grupo, que sigue en revisión.", "no"],
-  ["Rooming " + demo.fechas.rooming + " próximo (hoy de la demo " + demo.fechas.hoy + ").", "wait"],
-  ["Saldo " + demo.fechas.saldo + " pendiente.", "ok"],
-]) {
-  const p = document.createElement("p");
-  const s = document.createElement("span");
-  s.className = "pill " + clase;
-  s.textContent = clase === "no" ? "Vencida" : clase === "wait" ? "Próximo" : "Pendiente";
-  p.appendChild(s);
-  p.appendChild(document.createTextNode(" " + texto));
-  alertas.appendChild(p);
-}
-
-const cols = ["NROBLO","NROREG","TIPREG","FCHDSD","FCHHST","TIPHAB","CANTHA","FCHREG","OBSERV","IDHOTEL"];
+const cols = ["Apellido","Nombre","Tipdoc","Documento","FechaIngreso","FechaSalida","TipoHab","Observaciones"];
 for (const c of cols) {
   const th = document.createElement("th");
   th.textContent = c;
-  document.getElementById("bcd-head").appendChild(th);
+  document.getElementById("pax-head").appendChild(th);
 }
-for (const row of h.bloqueo) fila(document.getElementById("bcd-body"), cols.map((c) => row[c]));
+for (const f of g.muestra) fila(document.getElementById("pax-body"), cols.map((c) => f[c]));
+document.getElementById("pill-diff").textContent = g.coincide ? "coincide con la hoja 1" : "hay diferencias";
+document.getElementById("diff-nota").textContent = g.coincide
+  ? "La salida coincide con la hoja 1 anonimizada: " + g.totales.pasajeros + " pasajeros, " + g.totales.separadores + " filas en blanco, TipoHab 01/02/03/04 y fechas 2026-10-24 a 2026-10-25. Igual hay campos para confirmar (reparto, nombres, observaciones)."
+  : "Diferencias: " + g.diferencias.join("; ");
+
+const alertas = document.getElementById("alertas-body");
+document.getElementById("pill-alertas").textContent = g.alertas.length + " restricciones";
+for (const p of g.plazos) {
+  const el = document.createElement("p");
+  el.textContent = p.nombre + ": " + p.nota;
+  alertas.appendChild(el);
+}
+for (const a of g.alertas) {
+  const el = document.createElement("p");
+  el.textContent = a.detalle;
+  alertas.appendChild(el);
+}
+const docs = document.createElement("p");
+docs.textContent = "Faltan " + g.preguntas + " documentos. No se inventan: en el archivo quedan vacíos, como en el rooming del cliente.";
+alertas.appendChild(docs);
+
+const lista = document.getElementById("revision-lista");
+for (const item of g.revision) {
+  const el = document.createElement("p");
+  el.className = "nota";
+  el.textContent = item.detalle;
+  lista.appendChild(el);
+}
+
+for (const h of r.habitaciones) {
+  fila(document.getElementById("bcd-body"), ["", h.tiphab, String(h.cantidad), b.entrada, b.salida, "CONCEP", "Propuesta de la reserva " + r.numero + ". No es un alta."]);
+}
 
 const revise = document.getElementById("revise");
 const confirmar = document.getElementById("confirmar");
 const deshacer = document.getElementById("deshacer");
 const veredicto = document.getElementById("veredicto");
 const pill = document.getElementById("pill-rev");
-const estado = document.getElementById("estado-grupo");
 revise.addEventListener("change", () => { confirmar.disabled = !revise.checked; });
 confirmar.addEventListener("click", () => {
   if (!revise.checked) return;
   pill.textContent = "Revisado";
   pill.className = "pill ok";
-  estado.textContent = "Revisado";
-  estado.className = "pill ok";
   veredicto.className = "verdict ok";
-  veredicto.textContent = "Asignación de ejemplo revisada para RH Concept. La tarifa free propuesta es " + h.tarifaFree + " COMPLIMENTARY. La seña sigue vencida y no se cancela nada. No se escribió en CQR.";
+  veredicto.textContent = "Asignación anonimizada revisada para RH Concept. El reparto de las Doble queda confirmado por una persona en esta demo. No se escribió en CQR.";
   deshacer.classList.remove("oculto");
   confirmar.disabled = true;
 });
@@ -285,16 +303,14 @@ deshacer.addEventListener("click", () => {
   confirmar.disabled = true;
   pill.textContent = "Sin confirmar";
   pill.className = "pill wait";
-  estado.textContent = "En revisión";
-  estado.className = "pill wait";
   veredicto.className = "verdict wait";
-  veredicto.textContent = "Falta el chequeo humano. La asignación no está confirmada.";
+  veredicto.textContent = "Falta el chequeo humano. No se confirma la asignación ni se escribe en CQR.";
   deshacer.classList.add("oculto");
 });
-for (const b of document.querySelectorAll(".nav-item")) {
-  b.addEventListener("click", () => {
-    document.getElementById(b.dataset.ir).scrollIntoView({ behavior: "smooth", block: "start" });
-    for (const o of document.querySelectorAll(".nav-item")) o.classList.toggle("active", o === b);
+for (const boton of document.querySelectorAll(".nav-item")) {
+  boton.addEventListener("click", () => {
+    document.getElementById(boton.dataset.ir).scrollIntoView({ behavior: "smooth", block: "start" });
+    for (const o of document.querySelectorAll(".nav-item")) o.classList.toggle("active", o === boton);
   });
 }
 </script>

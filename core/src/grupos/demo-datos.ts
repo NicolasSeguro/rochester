@@ -1,6 +1,8 @@
 import { filasBloqueo } from "./bloqueo-htrbcd.js";
 import { EMPRESA_GRUPOS_ACTIVA, RAZON_SOCIAL_GRUPOS_ACTIVA, type Catalogo } from "./catalogo.js";
+import { BLOQUEO_4309734, REPARTO_RESERVA_4309860, RESERVA_4309860, leerFixture } from "./fixtures/biogreen/caso.js";
 import { PEDIDO_DOSSIER_COMPLETO, TEXTO_CANTIDADES_DOSSIER } from "./ejemplos-dossier.js";
+import { convertirAImportarPax, csvImportarPaxAFilas, leerRoomingCliente } from "./importar-pax.js";
 import { interpretarCantidades } from "./interpretar-solicitud.js";
 import { mapearLineas } from "./mapear-tipos.js";
 
@@ -22,6 +24,7 @@ export function armarDemoGrupos(catalogos: Catalogo[]) {
       rooming: "2026-03-25",
       hoy: "2026-03-20",
     },
+    biogreen: armarBiogreen(),
     hoteles: hoteles.map((catalogo) => {
       const mapeo = mapearLineas(lineas, catalogo);
       const bloqueo = filasBloqueo(
@@ -62,6 +65,44 @@ export function armarDemoGrupos(catalogos: Catalogo[]) {
         bloqueo,
       };
     }),
+  };
+}
+
+function armarBiogreen() {
+  const leido = leerRoomingCliente(leerFixture("rooming_cliente_anon.csv"));
+  const convertido = convertirAImportarPax({
+    huespedes: leido.huespedes,
+    reparto: REPARTO_RESERVA_4309860,
+    anio: 2026,
+  });
+  const esperado = csvImportarPaxAFilas(leerFixture("rooming_sistema_anon_hoja1.csv"));
+  const diferencias = convertido.filas.flatMap((fila, i) => {
+    const otra = esperado[i];
+    if (!otra) return [`fila ${i + 1}: falta en la hoja 1`];
+    const cols = Object.keys(fila) as (keyof typeof fila)[];
+    return cols.filter((c) => fila[c] !== otra[c]).map((c) => `fila ${i + 1} ${c}`);
+  });
+  return {
+    etiqueta: "Caso real anonimizado. Los pasajeros son Pasajero NNN, no las personas del rooming original. No es un alta en CQR.",
+    bloqueo: BLOQUEO_4309734,
+    reserva: RESERVA_4309860,
+    cambio: "El bloqueo tenía 12 matrimoniales. En la reserva una pasó a triple (03): quedan 11×01, 15×02, 1×03 y 7×04.",
+    plazos: [
+      { nombre: "Vencimiento de reserva", fecha: "2026-09-10", estado: "vencido", nota: "Figura en la ficha. Solo aviso: no se cancela nada desde acá." },
+      { nombre: "Seña", fecha: null, estado: "sin_fecha", nota: "El monto de la seña es USD 2.057. La fecha límite no está en el material." },
+      { nombre: "Saldo", fecha: null, estado: "sin_fecha", nota: "No figura una fecha de saldo." },
+      { nombre: "Rooming", fecha: null, estado: "sin_fecha", nota: "No figura una fecha límite de rooming." },
+    ],
+    revision: convertido.revision,
+    alertas: convertido.alertas,
+    preguntas: convertido.preguntas.length,
+    coincide: diferencias.length === 0 && convertido.filas.length === esperado.length,
+    diferencias: diferencias.slice(0, 12),
+    muestra: convertido.filas.filter((f) => f.TipoHab).slice(0, 4),
+    totales: {
+      pasajeros: convertido.filas.filter((f) => f.TipoHab).length,
+      separadores: convertido.filas.filter((f) => !f.TipoHab).length,
+    },
   };
 }
 

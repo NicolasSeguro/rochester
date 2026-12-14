@@ -21,7 +21,7 @@ function pasajero(orden: number, extra: Partial<Pasajero> = {}): Pasajero {
 }
 
 function fila(extra: Partial<FilaExcel> = {}): FilaExcel {
-  return { ...filaVacia(), apellido: "Ejemplo", nombre: "Uno", numero_documento: "EJ-1", codigo_tarifa: "BB1", codigo_categoria: "02", free: "no", habitacion: "T01", ...extra };
+  return { ...filaVacia(), apellido: "EJEMPLO", nombre: "UNO", tipdoc: "DN", documento: "EJ-1", tipo_hab: "02", ...extra };
 }
 
 function base(parcial: Partial<EntradaValidacion> = {}): EntradaValidacion {

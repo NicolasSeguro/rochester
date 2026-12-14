@@ -1,33 +1,28 @@
 import ExcelJS from "exceljs";
 import type { Catalogo } from "./catalogo.js";
-import { filaVacia, type FilaExcel, type PlantillaExcel } from "./plantilla-excel.js";
+import { filaImportarEnBlanco, filaVacia, type FilaExcel, type PlantillaExcel } from "./plantilla-excel.js";
 import type { ControlGrupo, Faltante, FichaBloqueo, PropuestaAsignacion, ResultadoConversion, RevisionHumana } from "./tipos.js";
 
 /** Una fila por pasajero asignado. Quien quedó sin habitación no entra: el total deja de cerrar y el checklist lo marca. */
 export function filasDesdePropuesta(
   ficha: FichaBloqueo,
   propuesta: PropuestaAsignacion,
-  catalogo: Catalogo,
+  _catalogo: Catalogo,
 ): FilaExcel[] {
   const filas: FilaExcel[] = [];
   for (const h of propuesta.habitaciones) {
     for (const p of h.pasajeros) {
       const fila = filaVacia();
-      fila.empresa = ficha.empresaSlug ?? catalogo.empresaSlug;
-      fila.referencia_grupo = ficha.referencia ?? "";
-      fila.habitacion = h.habitacion;
-      fila.categoria = h.descripcionTipo;
-      fila.codigo_categoria = h.codigoCategoria;
-      fila.codigo_tarifa = h.codigoTarifa;
-      fila.apellido = p.apellido ?? "";
-      fila.nombre = p.nombre ?? "";
-      fila.tipo_documento = p.tipoDocumento ?? "";
-      fila.numero_documento = p.numeroDocumento ?? "";
-      fila.fecha_entrada = ficha.fechaEntrada ?? "";
+      fila.apellido = (p.apellido ?? "").toUpperCase();
+      fila.nombre = (p.nombre ?? "").toUpperCase();
+      fila.tipdoc = p.tipoDocumento?.trim() ? p.tipoDocumento : "DN";
+      fila.documento = p.numeroDocumento ?? "";
+      fila.fecha_ingreso = ficha.fechaEntrada ?? "";
       fila.fecha_salida = ficha.fechaSalida ?? "";
-      fila.free = h.free ? "si" : "no";
+      fila.tipo_hab = h.tiphab;
       filas.push(fila);
     }
+    if (h.pasajeros.length > 0) filas.push(filaVacia());
   }
   return filas;
 }

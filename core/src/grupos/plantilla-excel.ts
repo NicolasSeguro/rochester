@@ -8,32 +8,29 @@ import { z } from "zod";
  * cambiando encabezados y orden; una clave desconocida se rechaza para no escribir una columna muda.
  */
 export const CLAVES_COLUMNA = [
-  "empresa",
-  "referencia_grupo",
-  "habitacion",
-  "categoria",
-  "codigo_categoria",
-  "codigo_tarifa",
   "apellido",
   "nombre",
-  "tipo_documento",
-  "numero_documento",
-  "fecha_entrada",
+  "tipdoc",
+  "documento",
+  "sexo",
+  "nacimiento",
+  "estadocivil",
+  "fecha_ingreso",
   "fecha_salida",
-  "free",
+  "tipo_hab",
+  "observaciones",
 ] as const;
 
 export type ClaveColumna = (typeof CLAVES_COLUMNA)[number];
 
 /** Sin estas columnas el Excel no sirve para revisar la asignación ni la tarifa free. */
 const CLAVES_OBLIGATORIAS = [
-  "habitacion",
-  "codigo_categoria",
-  "codigo_tarifa",
   "apellido",
   "nombre",
-  "numero_documento",
-  "free",
+  "tipdoc",
+  "fecha_ingreso",
+  "fecha_salida",
+  "tipo_hab",
 ] as const satisfies readonly ClaveColumna[];
 
 const esquema = z.object({
@@ -76,18 +73,20 @@ export function cargarPlantillaEjemplo(): PlantillaExcel {
 
 export function filaVacia(): FilaExcel {
   return {
-    empresa: "",
-    referencia_grupo: "",
-    habitacion: "",
-    categoria: "",
-    codigo_categoria: "",
-    codigo_tarifa: "",
     apellido: "",
     nombre: "",
-    tipo_documento: "",
-    numero_documento: "",
-    fecha_entrada: "",
+    tipdoc: "",
+    documento: "",
+    sexo: "",
+    nacimiento: "",
+    estadocivil: "",
+    fecha_ingreso: "",
     fecha_salida: "",
-    free: "",
+    tipo_hab: "",
+    observaciones: "",
   };
+}
+
+export function filaImportarEnBlanco(fila: FilaExcel): boolean {
+  return Object.values(fila).every((v) => v.trim() === "");
 }

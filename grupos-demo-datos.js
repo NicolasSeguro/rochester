@@ -12,6 +12,197 @@ window.GRUPOS_DEMO = {
     "rooming": "2026-03-25",
     "hoy": "2026-03-20"
   },
+  "biogreen": {
+    "etiqueta": "Caso real anonimizado. Los pasajeros son Pasajero NNN, no las personas del rooming original. No es un alta en CQR.",
+    "bloqueo": {
+      "numero": "4309734",
+      "hotel": "RH Concept",
+      "razonSocial": "E BALONGA SACIFI",
+      "base": "rochecon",
+      "evento": "Sinergia 2026",
+      "empresa": "20667 BIORIGEN S.A.",
+      "entrada": "2026-10-24",
+      "salida": "2026-10-25",
+      "noches": 1,
+      "tarifa": "ZZCS2",
+      "precioUsd": 50,
+      "totalUsd": 1700,
+      "totalConIvaUsd": 2057,
+      "vtoReserva": "2026-09-10",
+      "habitaciones": [
+        {
+          "tiphab": "01",
+          "descripcion": "Standard Matrimonial",
+          "cantidad": 12
+        },
+        {
+          "tiphab": "02",
+          "descripcion": "Standard Twin",
+          "cantidad": 15
+        },
+        {
+          "tiphab": "04",
+          "descripcion": "Superior",
+          "cantidad": 7
+        }
+      ]
+    },
+    "reserva": {
+      "numero": "4309860",
+      "grupo": "4309734",
+      "pax": 69,
+      "habitaciones": [
+        {
+          "tiphab": "01",
+          "descripcion": "Standard Matrimonial",
+          "cantidad": 11,
+          "pax": 22
+        },
+        {
+          "tiphab": "02",
+          "descripcion": "Standard Twin",
+          "cantidad": 15,
+          "pax": 30
+        },
+        {
+          "tiphab": "03",
+          "descripcion": "Standard Triple",
+          "cantidad": 1,
+          "pax": 3
+        },
+        {
+          "tiphab": "04",
+          "descripcion": "Superior",
+          "cantidad": 7,
+          "pax": 14
+        }
+      ]
+    },
+    "cambio": "El bloqueo tenía 12 matrimoniales. En la reserva una pasó a triple (03): quedan 11×01, 15×02, 1×03 y 7×04.",
+    "plazos": [
+      {
+        "nombre": "Vencimiento de reserva",
+        "fecha": "2026-09-10",
+        "estado": "vencido",
+        "nota": "Figura en la ficha. Solo aviso: no se cancela nada desde acá."
+      },
+      {
+        "nombre": "Seña",
+        "fecha": null,
+        "estado": "sin_fecha",
+        "nota": "El monto de la seña es USD 2.057. La fecha límite no está en el material."
+      },
+      {
+        "nombre": "Saldo",
+        "fecha": null,
+        "estado": "sin_fecha",
+        "nota": "No figura una fecha de saldo."
+      },
+      {
+        "nombre": "Rooming",
+        "fecha": null,
+        "estado": "sin_fecha",
+        "nota": "No figura una fecha límite de rooming."
+      }
+    ],
+    "revision": [
+      {
+        "campo": "reparto_doble",
+        "detalle": "Doble puede ser 01, 02 o 04. Se usó el reparto de la reserva, no se dedujo del rooming. Hay que revisarlo."
+      },
+      {
+        "campo": "corte_nombre",
+        "detalle": "El corte apellido/nombre es una propuesta. En el archivo anonimizado «Pasajero NNN» queda PASAJERO / NNN. En un rooming real hay que revisarlo (apellidos adelante, typos)."
+      },
+      {
+        "campo": "observaciones",
+        "detalle": "Observaciones (ARMAR, DOBLE, TWIN, TRIPLE) copian el patrón del archivo del hotel. El significado no está confirmado."
+      }
+    ],
+    "alertas": [
+      {
+        "campo": "restriccion_alimentaria",
+        "detalle": "RHCO-06 · Pasajero 012: Restricción alimentaria (anonimizada). No va en el archivo de importación."
+      },
+      {
+        "campo": "restriccion_alimentaria",
+        "detalle": "RHCO-15 · Pasajero 031: Restricción alimentaria (anonimizada). No va en el archivo de importación."
+      },
+      {
+        "campo": "restriccion_alimentaria",
+        "detalle": "RHCO-25 · Pasajero 051: Restricción alimentaria (anonimizada). No va en el archivo de importación."
+      },
+      {
+        "campo": "restriccion_alimentaria",
+        "detalle": "RHCO-28 · Pasajero 056: Restricción alimentaria (anonimizada). No va en el archivo de importación."
+      },
+      {
+        "campo": "restriccion_alimentaria",
+        "detalle": "RHCO-33 · Pasajero 066: Restricción alimentaria (anonimizada). No va en el archivo de importación."
+      }
+    ],
+    "preguntas": 69,
+    "coincide": true,
+    "diferencias": [],
+    "muestra": [
+      {
+        "Apellido": "PASAJERO",
+        "Nombre": "001",
+        "Tipdoc": "DN",
+        "Documento": "",
+        "Sexo": "",
+        "Nacimiento": "",
+        "Estadocivil": "",
+        "FechaIngreso": "2026-10-24",
+        "FechaSalida": "2026-10-25",
+        "TipoHab": "01",
+        "Observaciones": "ARMAR"
+      },
+      {
+        "Apellido": "PASAJERO",
+        "Nombre": "002",
+        "Tipdoc": "DN",
+        "Documento": "",
+        "Sexo": "",
+        "Nacimiento": "",
+        "Estadocivil": "",
+        "FechaIngreso": "2026-10-24",
+        "FechaSalida": "2026-10-25",
+        "TipoHab": "01",
+        "Observaciones": "TWIN"
+      },
+      {
+        "Apellido": "PASAJERO",
+        "Nombre": "003",
+        "Tipdoc": "DN",
+        "Documento": "",
+        "Sexo": "",
+        "Nacimiento": "",
+        "Estadocivil": "",
+        "FechaIngreso": "2026-10-24",
+        "FechaSalida": "2026-10-25",
+        "TipoHab": "01",
+        "Observaciones": "ARMAR"
+      },
+      {
+        "Apellido": "PASAJERO",
+        "Nombre": "004",
+        "Tipdoc": "DN",
+        "Documento": "",
+        "Sexo": "",
+        "Nacimiento": "",
+        "Estadocivil": "",
+        "FechaIngreso": "2026-10-24",
+        "FechaSalida": "2026-10-25",
+        "TipoHab": "01",
+        "Observaciones": "TWIN"
+      }
+    ],
+    "totales": {
+      "pasajeros": 69,
+      "separadores": 34
+    }
+  },
   "hoteles": [
     {
       "slug": "concept",
