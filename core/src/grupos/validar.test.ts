@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { cargarCatalogoEjemplo, parsearCatalogo } from "./catalogo.js";
+import { cargarCatalogoConcept, parsearCatalogo } from "./catalogo.js";
 import { filaVacia, type FilaExcel } from "./plantilla-excel.js";
 import type { HabitacionAsignada, Pasajero } from "./tipos.js";
 import { validarGrupo, type EntradaValidacion } from "./validar.js";
 
-const catalogo = cargarCatalogoEjemplo();
+const catalogo = cargarCatalogoConcept();
 
 function pasajero(orden: number, extra: Partial<Pasajero> = {}): Pasajero {
   return {
@@ -21,20 +21,24 @@ function pasajero(orden: number, extra: Partial<Pasajero> = {}): Pasajero {
 }
 
 function fila(extra: Partial<FilaExcel> = {}): FilaExcel {
-  return { ...filaVacia(), apellido: "Ejemplo", nombre: "Uno", numero_documento: "EJ-1", codigo_tarifa: "TAR-EJEMPLO", codigo_categoria: "CAT-SIM-EJEMPLO", free: "no", habitacion: "S1", ...extra };
+  return { ...filaVacia(), apellido: "Ejemplo", nombre: "Uno", numero_documento: "EJ-1", codigo_tarifa: "BB1", codigo_categoria: "02", free: "no", habitacion: "T01", ...extra };
 }
 
 function base(parcial: Partial<EntradaValidacion> = {}): EntradaValidacion {
   const pax = parcial.pasajeros ?? [pasajero(1)];
   return {
     ficha: { fechaEntrada: "2026-04-10", fechaSalida: "2026-04-14" },
-    lineas: [{ tipo: "sim", cantidad: 1, free: 0 }],
+    lineas: [{ tipo: "twin", cantidad: 1, free: 0 }],
     pasajeros: pax,
     habitaciones: [{
-      habitacion: "S1",
-      tipo: "sim",
-      codigoCategoria: "CAT-SIM-EJEMPLO",
-      codigoTarifa: "TAR-EJEMPLO",
+      habitacion: "T01",
+      tipo: "twin",
+      tiphab: "02",
+      descripcionTipo: "Standard Twin",
+      canpax: 2,
+      limpax: 2,
+      codigoCategoria: "02",
+      codigoTarifa: "BB1",
       free: false,
       etiquetaPropuesta: false,
       pasajeros: pax,
@@ -68,8 +72,12 @@ describe("total del Excel contra el rooming", () => {
       habitaciones: [{
         habitacion: "S1",
         tipo: "sim",
-        codigoCategoria: "CAT-SIM-EJEMPLO",
-        codigoTarifa: "TAR-EJEMPLO",
+        tiphab: "02",
+        descripcionTipo: "Standard Twin",
+        canpax: 2,
+        limpax: 2,
+        codigoCategoria: "02",
+        codigoTarifa: "BB1",
         free: false,
         etiquetaPropuesta: false,
         pasajeros: [pax[0]!],
@@ -81,8 +89,8 @@ describe("total del Excel contra el rooming", () => {
 
   it("de más y de menos en la cantidad de habitaciones pedidas", () => {
     const deMas = control(base({
-      lineas: [{ tipo: "sim", cantidad: 1, free: 0 }],
-      habitaciones: [base().habitaciones[0]!, { ...base().habitaciones[0]!, habitacion: "S2", pasajeros: [pasajero(2)] }],
+      lineas: [{ tipo: "twin", cantidad: 1, free: 0 }],
+      habitaciones: [base().habitaciones[0]!, { ...base().habitaciones[0]!, habitacion: "T02", pasajeros: [pasajero(2)] }],
       pasajeros: [pasajero(1), pasajero(2)],
       filasExcel: [fila(), fila()],
     }), "total_habitaciones");
@@ -90,7 +98,7 @@ describe("total del Excel contra el rooming", () => {
     expect(deMas?.detalle).toContain("de más");
 
     const deMenos = control(base({
-      lineas: [{ tipo: "sim", cantidad: 2, free: 0 }],
+      lineas: [{ tipo: "twin", cantidad: 2, free: 0 }],
     }), "total_habitaciones");
     expect(deMenos?.resultado).toBe("fail");
     expect(deMenos?.detalle).toContain("de menos");
@@ -100,10 +108,14 @@ describe("total del Excel contra el rooming", () => {
 describe("asignación y catálogo", () => {
   it("una habitación sin pasajeros es un error", () => {
     const vacia: HabitacionAsignada = {
-      habitacion: "S9",
-      tipo: "sim",
-      codigoCategoria: "CAT-SIM-EJEMPLO",
-      codigoTarifa: "TAR-EJEMPLO",
+      habitacion: "T09",
+      tipo: "twin",
+      tiphab: "02",
+      descripcionTipo: "Standard Twin",
+      canpax: 2,
+      limpax: 2,
+      codigoCategoria: "02",
+      codigoTarifa: "BB1",
       free: false,
       etiquetaPropuesta: true,
       pasajeros: [],
@@ -123,16 +135,16 @@ describe("asignación y catálogo", () => {
   });
 
   it("un código de tarifa que no está en el catálogo es un error", () => {
-    const h = { ...base().habitaciones[0]!, codigoTarifa: "999" };
+    const h = { ...base().habitaciones[0]!, codigoTarifa: "999", tiphab: "02" };
     const c = control(base({ habitaciones: [h] }), "codigos_catalogo");
     expect(c?.resultado).toBe("fail");
     expect(c?.detalle).toContain("999");
   });
 
-  it("la tarifa free que no sea 001 se rechaza al cargar el catálogo", () => {
-    expect(() => parsearCatalogo({
-      ...catalogo,
-      tarifas: catalogo.tarifas.map((t) => (t.free ? { ...t, codigo: "002" } : t)),
-    })).toThrow(/001/);
+  it("la tarifa free tiene que existir en el hotel y ser tipo F", () => {
+    expect(catalogo.tarifaFree).toBe("COM2");
+    expect(catalogo.tarifas.some((t) => t.codigo === "001")).toBe(false);
+    expect(() => parsearCatalogo({ ...catalogo, tarifaFree: "001" })).toThrow(/001/);
+    expect(() => parsearCatalogo({ ...catalogo, tarifaFree: "BB1" })).toThrow(/tipo F/);
   });
 });

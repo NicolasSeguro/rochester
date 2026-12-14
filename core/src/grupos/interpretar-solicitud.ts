@@ -1,5 +1,6 @@
 import { EMPRESAS } from "../config/empresas.js";
-import { normalizarAlias, tipoPorAlias, type Catalogo } from "./catalogo.js";
+import { aliasesOrdenados, tipoPorAlias } from "./aliases-pedido.js";
+import { normalizarAlias } from "./normalizar.js";
 import { esFechaIso } from "./deadlines.js";
 import {
   TIPOS_HABITACION,
@@ -14,7 +15,7 @@ import {
  * Lee solo lo que está escrito con una forma explícita (cantidades, etiquetas, fechas ISO).
  * Una fecha en prosa ("10 de abril") no se convierte: queda como pregunta para una persona.
  */
-export function interpretarTexto(texto: string, catalogo: Catalogo): PropuestaLectura {
+export function interpretarTexto(texto: string): PropuestaLectura {
   return {
     origen: "texto",
     cliente: valorEtiquetado(texto, ["cliente", "grupo"]),
@@ -27,7 +28,7 @@ export function interpretarTexto(texto: string, catalogo: Catalogo): PropuestaLe
       saldo: fechaEtiquetada(texto, ["saldo"]),
       rooming: fechaEtiquetada(texto, ["rooming", "rooming list"]),
     },
-    lineas: interpretarCantidades(texto, catalogo),
+    lineas: interpretarCantidades(texto),
   };
 }
 
@@ -72,7 +73,7 @@ export function decidirSolicitud(
       preguntas.push({
         campo: "free",
         fila: null,
-        pregunta: `En ${linea.tipo} hay ${linea.free} free y solo ${linea.cantidad} habitaciones. ¿Cuál de los dos números vale? No se aplica la tarifa 001 hasta aclararlo.`,
+        pregunta: `En ${linea.tipo} hay ${linea.free} free y solo ${linea.cantidad} habitaciones. ¿Cuál de los dos números vale? No se aplica la tarifa free hasta aclararlo.`,
       });
     }
   }
@@ -121,11 +122,9 @@ export function decidirSolicitud(
   };
 }
 
-export function interpretarCantidades(texto: string, catalogo: Catalogo): LineaSolicitud[] {
+export function interpretarCantidades(texto: string): LineaSolicitud[] {
   const normalizado = normalizarAlias(texto).replace(/[—–]/g, "-");
-  const aliases = catalogo.categorias
-    .flatMap((c) => c.aliases.map((alias) => ({ alias, tipo: c.tipo })))
-    .sort((a, b) => b.alias.length - a.alias.length);
+  const aliases = aliasesOrdenados();
   if (aliases.length === 0) return [];
   const alternados = aliases.map((a) => escaparRegex(a.alias)).join("|");
   const re = new RegExp(
@@ -134,7 +133,7 @@ export function interpretarCantidades(texto: string, catalogo: Catalogo): LineaS
   );
   const acumulado = new Map<TipoHabitacion, LineaSolicitud>();
   for (const m of normalizado.matchAll(re)) {
-    const tipo = tipoPorAlias(catalogo, m[2] ?? "");
+    const tipo = tipoPorAlias(m[2] ?? "");
     if (!tipo) continue;
     const cantidad = Number(m[1]);
     const free = Number(m[3] ?? m[4] ?? m[5] ?? "0");

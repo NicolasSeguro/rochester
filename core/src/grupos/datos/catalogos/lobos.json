@@ -1,0 +1,422 @@
+{
+  "provisorio": false,
+  "aviso": "Catálogo leído de la base rochecan (HTTTHA, HTTHCA, HTMTAR). El código 001 no existe en esta base. También pueden existir HOUSE USE y TARIFA CANJE. El hotel tiene que confirmar cuál usan para grupos.",
+  "base": "rochecan",
+  "empresaSlug": "lobos",
+  "hotel": "Rochester Lobos",
+  "codigoHotel": null,
+  "codigoHotelConfirmado": false,
+  "notaHotel": "La base rochecan no tiene RM_HOTELCODE. Por descarte sería Rochester Lobos. No está en el alcance de esta fase.",
+  "tarifaFree": "COM2",
+  "notaTarifaFree": "Propuesta de tarifa free: COM2 COMPLIMENTARY. El código 001 no existe en esta base. También pueden existir HOUSE USE y TARIFA CANJE. El hotel tiene que confirmar cuál usan para grupos. Otras tipo F: CAN1 TARIFA CANJE; HU HOUSE USE.",
+  "tiposHabitacion": [
+    {
+      "tiphab": "01",
+      "codnom": "COMT",
+      "descripcion": "Colonial Matrimonial",
+      "canpax": 2,
+      "limpax": 2,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "02",
+      "codnom": "COTW",
+      "descripcion": "Colonial Twin",
+      "canpax": 2,
+      "limpax": 2,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "03",
+      "codnom": "COTR",
+      "descripcion": "Colonial Triple",
+      "canpax": 3,
+      "limpax": 3,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "04",
+      "codnom": "COCD",
+      "descripcion": "Colonial Cuadruple",
+      "canpax": 4,
+      "limpax": 4,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "05",
+      "codnom": "BGWS",
+      "descripcion": "Bungalows",
+      "canpax": 2,
+      "limpax": 3,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "06",
+      "codnom": "MOL",
+      "descripcion": "Molino",
+      "canpax": 2,
+      "limpax": 2,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "07",
+      "codnom": "CCMT",
+      "descripcion": "Clasica Matrimonial",
+      "canpax": 2,
+      "limpax": 2,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "08",
+      "codnom": "CCTW",
+      "descripcion": "Clasica Twin",
+      "canpax": 2,
+      "limpax": 2,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "09",
+      "codnom": "CCCD",
+      "descripcion": "Clasica Cuadruple",
+      "canpax": 4,
+      "limpax": 4,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "10",
+      "codnom": "CSM",
+      "descripcion": "Suite Matrimonial",
+      "canpax": 2,
+      "limpax": 2,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "11",
+      "codnom": "CST",
+      "descripcion": "Suite Twin",
+      "canpax": 2,
+      "limpax": 2,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "12",
+      "codnom": "ALP",
+      "descripcion": "House del Bosque",
+      "canpax": 7,
+      "limpax": 7,
+      "cama1p": 3,
+      "cama2p": 1
+    },
+    {
+      "tiphab": "14",
+      "codnom": "LODMAT",
+      "descripcion": "LODGE MATRIONIAL",
+      "canpax": 2,
+      "limpax": 2,
+      "cama1p": 0,
+      "cama2p": 1
+    },
+    {
+      "tiphab": "15",
+      "codnom": "LOGTW",
+      "descripcion": "LODGE TWIN",
+      "canpax": 2,
+      "limpax": 2,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "16",
+      "codnom": "GLOMAT",
+      "descripcion": "GRAND LODGE MAT",
+      "canpax": 2,
+      "limpax": 4,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "17",
+      "codnom": "GLODTW",
+      "descripcion": "GRAND LODGE TWIN",
+      "canpax": 2,
+      "limpax": 4,
+      "cama1p": 1,
+      "cama2p": 0
+    }
+  ],
+  "categorias": [
+    {
+      "codigo": "B1M1T",
+      "descripcion": "Bungalows"
+    },
+    {
+      "codigo": "C1M",
+      "descripcion": "Clasica Matrimonial"
+    },
+    {
+      "codigo": "C1M2T",
+      "descripcion": "Clasica Cuadruple"
+    },
+    {
+      "codigo": "C2T",
+      "descripcion": "Clasica Twin"
+    },
+    {
+      "codigo": "CO1M",
+      "descripcion": "Colonial Matrimonial"
+    },
+    {
+      "codigo": "CO1M1T",
+      "descripcion": "Colonial Triple"
+    },
+    {
+      "codigo": "CO2M2T",
+      "descripcion": "Colonial Cuadruple"
+    },
+    {
+      "codigo": "CO2T",
+      "descripcion": "Colonial Twin"
+    },
+    {
+      "codigo": "GLOD",
+      "descripcion": "Grand Lodge Matrimonial"
+    },
+    {
+      "codigo": "GLODT",
+      "descripcion": "Grand Lodge Twin"
+    },
+    {
+      "codigo": "HOUSE",
+      "descripcion": "House del Bosque"
+    },
+    {
+      "codigo": "LOD",
+      "descripcion": "Lodge Matrimonial"
+    },
+    {
+      "codigo": "LODT",
+      "descripcion": "Lodge Twin"
+    },
+    {
+      "codigo": "M1M",
+      "descripcion": "Molino"
+    },
+    {
+      "codigo": "S1M",
+      "descripcion": "Suite Matrimonial"
+    },
+    {
+      "codigo": "S2T",
+      "descripcion": "Suite Twin"
+    }
+  ],
+  "tarifas": [
+    {
+      "codigo": "AGEN",
+      "descripcion": "AGENCIAS DOM A VIER",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "AGEN 1",
+      "descripcion": "AGENCIAS SAB Y FERI",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "AGEN 2",
+      "descripcion": "FIN DE SEMANA LARGO",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ALPINA",
+      "descripcion": "ALPINA AIRBNB",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BPBPPV",
+      "descripcion": "BB/PBP+PVP (122334)",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "CAN1",
+      "descripcion": "TARIFA CANJE",
+      "tiptar": "F",
+      "clase": "canje",
+      "free": true
+    },
+    {
+      "codigo": "CARNAV",
+      "descripcion": "CARNAVAL116629",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "COM2",
+      "descripcion": "COMPLIMENTARY",
+      "tiptar": "F",
+      "clase": "complimentary",
+      "free": true
+    },
+    {
+      "codigo": "FB",
+      "descripcion": "FB/PBP+PVP",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FB NR",
+      "descripcion": "NRF FB/PBP+PVP",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FB U$S",
+      "descripcion": "FB/PBP+PVP U$S",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FBNR U",
+      "descripcion": "NRF FB/PBP+PVP U$S",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "HU",
+      "descripcion": "HOUSE USE",
+      "tiptar": "F",
+      "clase": "house_use",
+      "free": true
+    },
+    {
+      "codigo": "NRBPV",
+      "descripcion": "NRF BB/PBP+PVP",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OP HG",
+      "descripcion": "OPERADORES (94560)",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OPE",
+      "descripcion": "OPERADOR DOM A VIE",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OPE 1",
+      "descripcion": "OPERADOR SAB Y FERI",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OPE 2",
+      "descripcion": "OPERADOR FIN DE SEMANA LARGO",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OPE2",
+      "descripcion": "OPE 1 D1 IVA 1",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ProIn",
+      "descripcion": "Promo Invierno",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "SAN VA",
+      "descripcion": "SAN VALENTIN 116621",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZ NR",
+      "descripcion": "ZZ NR 1",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCC1",
+      "descripcion": "ZZ CC",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCC2",
+      "descripcion": "ZZ CC",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCS1",
+      "descripcion": "ZZ CS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCS1B",
+      "descripcion": "ZZCS1 BB",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCS2",
+      "descripcion": "ZZ CS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZNR1B",
+      "descripcion": "ZZNR1 BB",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { categoriaDe, type Catalogo } from "./catalogo.js";
+import type { Catalogo } from "./catalogo.js";
 import { filaVacia, type FilaExcel, type PlantillaExcel } from "./plantilla-excel.js";
 import type { ControlGrupo, Faltante, FichaBloqueo, PropuestaAsignacion, ResultadoConversion, RevisionHumana } from "./tipos.js";
 
@@ -11,13 +11,12 @@ export function filasDesdePropuesta(
 ): FilaExcel[] {
   const filas: FilaExcel[] = [];
   for (const h of propuesta.habitaciones) {
-    const categoria = categoriaDe(catalogo, h.tipo);
     for (const p of h.pasajeros) {
       const fila = filaVacia();
-      fila.empresa = ficha.empresaSlug ?? "";
+      fila.empresa = ficha.empresaSlug ?? catalogo.empresaSlug;
       fila.referencia_grupo = ficha.referencia ?? "";
       fila.habitacion = h.habitacion;
-      fila.categoria = categoria?.nombre ?? "";
+      fila.categoria = h.descripcionTipo;
       fila.codigo_categoria = h.codigoCategoria;
       fila.codigo_tarifa = h.codigoTarifa;
       fila.apellido = p.apellido ?? "";
@@ -49,7 +48,7 @@ export async function exportarExcel(filas: FilaExcel[], plantilla: PlantillaExce
     plantilla.columnas.forEach((col, j) => {
       const cell = row.getCell(j + 1);
       const valor = fila[col.clave] ?? "";
-      // Texto forzado: "001" y los documentos no pueden convertirse en número (001 → 1).
+      // Texto forzado: códigos como COM2 y los documentos no pueden convertirse en número.
       cell.value = valor;
       cell.numFmt = "@";
     });

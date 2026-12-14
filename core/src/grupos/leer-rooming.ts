@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
-import { normalizarAlias, tipoPorAlias, type Catalogo } from "./catalogo.js";
+import { tipoPorAlias } from "./aliases-pedido.js";
+import { normalizarAlias } from "./normalizar.js";
 import type { Faltante, Pasajero, TipoHabitacion } from "./tipos.js";
 
 /** Tope defensivo: un rooming de hotel no llega a esto, y evita guardar un archivo enorme en memoria. */
@@ -23,11 +24,11 @@ const CAMPOS = {
 
 type Campo = keyof typeof CAMPOS;
 
-export function leerRoomingCsv(csv: string, catalogo: Catalogo): LecturaRooming {
-  return filasAPasajeros(parsearCsv(csv), catalogo);
+export function leerRoomingCsv(csv: string): LecturaRooming {
+  return filasAPasajeros(parsearCsv(csv));
 }
 
-export async function leerRoomingXlsx(buf: Buffer, catalogo: Catalogo): Promise<LecturaRooming> {
+export async function leerRoomingXlsx(buf: Buffer): Promise<LecturaRooming> {
   const wb = new ExcelJS.Workbook();
   // exceljs declara su propio Buffer (extiende ArrayBuffer) y no acepta el Buffer de Node.
   await wb.xlsx.load(buf as never);
@@ -41,7 +42,7 @@ export async function leerRoomingXlsx(buf: Buffer, catalogo: Catalogo): Promise<
     for (let i = 1; i <= ultima; i++) celdas.push(celdaATexto(valores[i]));
     matriz.push(celdas);
   });
-  return filasAPasajeros(matriz, catalogo);
+  return filasAPasajeros(matriz);
 }
 
 export function parsearCsv(texto: string): string[][] {
@@ -77,7 +78,7 @@ export function parsearCsv(texto: string): string[][] {
   return filas.filter((f) => f.some((c) => c.trim() !== ""));
 }
 
-function filasAPasajeros(matriz: string[][], catalogo: Catalogo): LecturaRooming {
+function filasAPasajeros(matriz: string[][]): LecturaRooming {
   if (matriz.length === 0) {
     return { pasajeros: [], preguntas: [], errores: ["El rooming está vacío."] };
   }
@@ -145,7 +146,7 @@ function filasAPasajeros(matriz: string[][], catalogo: Catalogo): LecturaRooming
           pregunta: `Falta el tipo de habitación en la fila ${orden}. ¿Sim, matrimonial, twin o triple?`,
         });
       } else {
-        tipo = tipoPorAlias(catalogo, tipoCrudo);
+        tipo = tipoPorAlias(tipoCrudo);
         if (!tipo) {
           preguntas.push({
             campo: "tipo_habitacion",

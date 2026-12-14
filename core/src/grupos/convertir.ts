@@ -1,5 +1,6 @@
 import { asignar } from "./asignar.js";
-import { cargarCatalogoEjemplo, type Catalogo } from "./catalogo.js";
+import { filasBloqueo } from "./bloqueo-htrbcd.js";
+import { cargarCatalogoConcept, empresaGruposActiva, type Catalogo } from "./catalogo.js";
 import { armarFicha } from "./ficha-bloqueo.js";
 import { aplicarRevision, filasDesdePropuesta } from "./exportar-excel.js";
 import { decidirSolicitud, interpretarTexto, type AportesHumanos } from "./interpretar-solicitud.js";
@@ -30,6 +31,10 @@ export type EntradaConversion = {
   ahora: Date;
   diasProximo?: number;
   catalogo?: Catalogo;
+  /** Código de HTMTAR elegido por una persona. Vacío: no se inventa una tarifa paga. */
+  tarifaPaga?: string | null;
+  /** Si viene, tiene que ser tipo F del hotel. Si no, se usa la COMPLIMENTARY del catálogo. */
+  tarifaFree?: string | null;
   plantilla?: PlantillaExcel;
   clienteIa?: ClienteLecturaIa | null;
   modeloIa?: string;
@@ -37,12 +42,15 @@ export type EntradaConversion = {
 };
 
 export async function convertirGrupo(entrada: EntradaConversion): Promise<ResultadoConversion> {
-  const catalogo = entrada.catalogo ?? cargarCatalogoEjemplo();
+  const catalogo = entrada.catalogo ?? cargarCatalogoConcept();
+  if (!empresaGruposActiva(catalogo.empresaSlug)) {
+    throw new Error(`Grupos está habilitado solo para RH Concept. Llegó ${catalogo.empresaSlug}.`);
+  }
   const plantilla = entrada.plantilla ?? cargarPlantillaEjemplo();
   const texto = entrada.texto ?? "";
   const preguntas: Faltante[] = [];
 
-  const desdeTexto = interpretarTexto(texto, catalogo);
+  const desdeTexto = interpretarTexto(texto);
   let desdeIa = null;
   if (entrada.clienteIa) {
     try {
@@ -74,12 +82,19 @@ export async function convertirGrupo(entrada: EntradaConversion): Promise<Result
   const decidida = decidirSolicitud(texto, desdeTexto, desdeIa, aportes);
   preguntas.push(...decidida.preguntas);
 
-  const lectura = await leerRooming(entrada, catalogo, preguntas);
+  const lectura = await leerRooming(entrada, preguntas);
   preguntas.push(...lectura.preguntas);
 
-  const asignacion = asignar(decidida.solicitud.lineas, lectura.pasajeros, catalogo);
+  const asignacion = asignar(
+    decidida.solicitud.lineas,
+    lectura.pasajeros,
+    catalogo,
+    entrada.tarifaPaga ?? null,
+    entrada.tarifaFree ?? null,
+  );
   preguntas.push(...asignacion.preguntas);
 
+  const bloqueo = filasBloqueo(decidida.solicitud, decidida.solicitud.lineas, asignacion.mapeo, catalogo);
   const ficha = armarFicha({
     tenantId: entrada.tenantId,
     solicitud: decidida.solicitud,
@@ -110,11 +125,13 @@ export async function convertirGrupo(entrada: EntradaConversion): Promise<Result
     puedeExportar: false,
     catalogoProvisorio: catalogo.provisorio,
     plantillaProvisoria: plantilla.provisorio,
+    mapeo: asignacion.mapeo,
+    bloqueo,
   };
   return aplicarRevision(borrador, entrada.revision ?? SIN_REVISION);
 }
 
-async function leerRooming(entrada: EntradaConversion, catalogo: Catalogo, preguntas: Faltante[]): Promise<LecturaRooming> {
+async function leerRooming(entrada: EntradaConversion, preguntas: Faltante[]): Promise<LecturaRooming> {
   const hayCsv = !!entrada.roomingCsv?.trim();
   const hayXlsx = !!entrada.roomingXlsx && entrada.roomingXlsx.length > 0;
   if (hayCsv && hayXlsx) {
@@ -125,8 +142,8 @@ async function leerRooming(entrada: EntradaConversion, catalogo: Catalogo, pregu
     });
     return { pasajeros: [], preguntas: [], errores: ["Llegaron dos rooming a la vez."] };
   }
-  if (hayXlsx) return leerRoomingXlsx(entrada.roomingXlsx!, catalogo);
-  if (hayCsv) return leerRoomingCsv(entrada.roomingCsv!, catalogo);
+  if (hayXlsx) return leerRoomingXlsx(entrada.roomingXlsx!);
+  if (hayCsv) return leerRoomingCsv(entrada.roomingCsv!);
   preguntas.push({
     campo: "rooming",
     fila: null,

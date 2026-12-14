@@ -1,0 +1,1276 @@
+{
+  "provisorio": false,
+  "aviso": "Catálogo leído de la base rochecla (HTTTHA, HTTHCA, HTMTAR). El código 001 no existe en esta base. También pueden existir HOUSE USE y TARIFA CANJE. El hotel tiene que confirmar cuál usan para grupos.",
+  "base": "rochecla",
+  "empresaSlug": "classic",
+  "hotel": "RH Classic",
+  "codigoHotel": "CLASSIC",
+  "codigoHotelConfirmado": true,
+  "notaHotel": null,
+  "tarifaFree": "COM2",
+  "notaTarifaFree": "Propuesta de tarifa free: COM2 COMPLIMENTARY. El código 001 no existe en esta base. También pueden existir HOUSE USE y TARIFA CANJE. El hotel tiene que confirmar cuál usan para grupos. Otras tipo F: CAN1 TARIFA CANJE; HU HOUSE USE.",
+  "tiposHabitacion": [
+    {
+      "tiphab": "01",
+      "codnom": "S1M",
+      "descripcion": "Standard Matrimonial",
+      "canpax": 2,
+      "limpax": 3,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "02",
+      "codnom": "S2M",
+      "descripcion": "Standard Twin",
+      "canpax": 2,
+      "limpax": 4,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "03",
+      "codnom": "S3M",
+      "descripcion": "Standard Triple",
+      "canpax": 3,
+      "limpax": 6,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "04",
+      "codnom": "D1M",
+      "descripcion": "Deluxe Matrimonial",
+      "canpax": 2,
+      "limpax": 4,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "05",
+      "codnom": "D2T",
+      "descripcion": "Deluxe twin",
+      "canpax": 2,
+      "limpax": 4,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "06",
+      "codnom": "E1M",
+      "descripcion": "Ejectutiva Matrimonial",
+      "canpax": 2,
+      "limpax": 4,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "07",
+      "codnom": "E2T",
+      "descripcion": "Ejecutiva Twin",
+      "canpax": 2,
+      "limpax": 4,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "08",
+      "codnom": "C1M",
+      "descripcion": "Corporativa Matrimonial",
+      "canpax": 2,
+      "limpax": 3,
+      "cama1p": 0,
+      "cama2p": 0
+    },
+    {
+      "tiphab": "09",
+      "codnom": "C2M",
+      "descripcion": "Corporativa twin",
+      "canpax": 2,
+      "limpax": 4,
+      "cama1p": 0,
+      "cama2p": 0
+    }
+  ],
+  "categorias": [
+    {
+      "codigo": "CM",
+      "descripcion": "Corporativa Matrimonial"
+    },
+    {
+      "codigo": "CT",
+      "descripcion": "Corporativa Twin"
+    },
+    {
+      "codigo": "DM",
+      "descripcion": "Deluxe Matrimonial"
+    },
+    {
+      "codigo": "DT",
+      "descripcion": "Deluxe twin"
+    },
+    {
+      "codigo": "EM",
+      "descripcion": "Ejectutiva Matrimonial"
+    },
+    {
+      "codigo": "ET",
+      "descripcion": "Ejecutiva Twin"
+    },
+    {
+      "codigo": "SM",
+      "descripcion": "Standard Matrimonial"
+    },
+    {
+      "codigo": "ST",
+      "descripcion": "Standard Triple"
+    },
+    {
+      "codigo": "SW",
+      "descripcion": "Standard Twin"
+    }
+  ],
+  "tarifas": [
+    {
+      "codigo": "AESPEC",
+      "descripcion": "AMICHI ESPECIAL 109162",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "AMAY26",
+      "descripcion": "AMAYCO 2026 2027",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "AMAYCO",
+      "descripcion": "AMAYCO 25/26",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BB-FLE",
+      "descripcion": "BB-FLEX",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BB1",
+      "descripcion": "BED AND BREAKFAST TARIFA PESOS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BB1CT",
+      "descripcion": "BB ARS CTA CTE",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BB1PD",
+      "descripcion": "BB ARS PAD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BB2",
+      "descripcion": "BED AND BREAKFAST TARIFA DOLARES",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BB2CT",
+      "descripcion": "BB USD CTA CTE",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BB2PD",
+      "descripcion": "BB USD PAD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BBENRO",
+      "descripcion": "Con Desayuno y No Reembolsable – Extranjeros",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BBNRFO",
+      "descripcion": "Con Desayuno y No Reembolsable",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BIG",
+      "descripcion": "BIG BOX 2025",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BQB",
+      "descripcion": "BQB ALTA",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BQB N",
+      "descripcion": "BQB NUEVA ALTA",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "BSAS1",
+      "descripcion": "BS AS 2020 2021 $",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "CAN1",
+      "descripcion": "TARIFA CANJE",
+      "tiptar": "F",
+      "clase": "canje",
+      "free": true
+    },
+    {
+      "codigo": "COM2",
+      "descripcion": "COMPLIMENTARY",
+      "tiptar": "F",
+      "clase": "complimentary",
+      "free": true
+    },
+    {
+      "codigo": "COR 23",
+      "descripcion": "CORPORATIVA 2023",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "COR 24",
+      "descripcion": "CORPORATIVA 2024",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "COR 25",
+      "descripcion": "CORPORATIVA 2025",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "COR 94",
+      "descripcion": "CORPO (94428)",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "COR1",
+      "descripcion": "CORPORATIVA $2020",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "COR2",
+      "descripcion": "CORPORATIVA 2020 U$S",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "CORPO2",
+      "descripcion": "CORPO 2",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "COTO",
+      "descripcion": "COTO CORPORATIVO",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "CRE 24",
+      "descripcion": "CREDITRAVEL 2024",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "CREDI",
+      "descripcion": "CREDICOOP",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "CREPRO",
+      "descripcion": "CREDITRAVEL PROMO",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "CUPO Z",
+      "descripcion": "CUPO ZARPO",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "DESFRO",
+      "descripcion": "DESPE - FLAT FLEX RO ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "DESNRB",
+      "descripcion": "DESPE - FLAT NRF BB ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "EBE1",
+      "descripcion": "BOX ENCANTO (1 NT)",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "EBM2",
+      "descripcion": "BLOOM 2020",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "EC2",
+      "descripcion": "ESPECIALES 2020 U$S",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ECE2",
+      "descripcion": "CAMPAÑA CHILE",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ECF2",
+      "descripcion": "CAMPAÑA FRT",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "EEUR2",
+      "descripcion": "EUROTUR ASIATICO",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "EEY2",
+      "descripcion": "EXPECIAL EY",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "EFE2",
+      "descripcion": "FIELDCORE 2020",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "EGOB1",
+      "descripcion": "GOBCOVID19",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "EMA2",
+      "descripcion": "MERCADO ASIATICO",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ENPSA",
+      "descripcion": "ENPASA",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "EPOL2",
+      "descripcion": "BA AS POLITOURS",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ETI2",
+      "descripcion": "TRF DELUX INTERVAL",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "EVE 6",
+      "descripcion": "EVECON IVA 6",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "EVE NR",
+      "descripcion": "EVECON IVA 6 NO RESIDENTES",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "F2022",
+      "descripcion": "FIELDCORE 2022 $",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FCP",
+      "descripcion": "FIELDCORE CENTRAL PUERTO",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FCP25",
+      "descripcion": "FIELDCORE CENTRAL PUERTO 25",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FCPSD",
+      "descripcion": "FIELDCORE CENTRAL PUERTO SIN DESAYUNO",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FF1",
+      "descripcion": "FIELDCORE 2020 2021",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FFBB",
+      "descripcion": "FLAT FLEX BB (13791)",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FFRO",
+      "descripcion": "FLAT FLEX RO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FIEL",
+      "descripcion": "FIELDOCRE 2025",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "Flat $",
+      "descripcion": "Flat ARS Despegar",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FLAT A",
+      "descripcion": "FLAT NRF BB",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "Flat D",
+      "descripcion": "Flat USD Travel",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FNR",
+      "descripcion": "FLAT NO RESIDENTES",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FNRBB",
+      "descripcion": "FLAT NRF BB",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FREEWA",
+      "descripcion": "Con Desayuno y Reembolsable - FREEWAY",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "FURLON",
+      "descripcion": "FURLONG",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "GTABB1",
+      "descripcion": "GTA Arg BB",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "GTARO1",
+      "descripcion": "Gta Arg RO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "HU",
+      "descripcion": "HOUSE USE",
+      "tiptar": "F",
+      "clase": "house_use",
+      "free": true
+    },
+    {
+      "codigo": "INT2",
+      "descripcion": "INTERVAL 2020 2022",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "INTE24",
+      "descripcion": "INTERVAL 2023 2024",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "INTERV",
+      "descripcion": "INTERVAL 2022 2023",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "INVAP",
+      "descripcion": "INVAP 5",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "IPRF",
+      "descripcion": "Ip Rooms Flex",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "KUALIT",
+      "descripcion": "[P] Kuality Cocha - Con desayuno y Flexible",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "LAN 4",
+      "descripcion": "LAN ABRIL",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "LAT 26",
+      "descripcion": "LATVENTURE 26",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "MFBB",
+      "descripcion": "Motor FLEX BB",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "MFRO",
+      "descripcion": "Motor FLEX RO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "MIN2",
+      "descripcion": "MINORISTAS BSAS U$S",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "MNFRBB",
+      "descripcion": "Motor NRF BB",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "MNRFRO",
+      "descripcion": "Motor NRF RO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "N COR",
+      "descripcion": "N CORPO",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "N SAN",
+      "descripcion": "N SANCOR",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NB1",
+      "descripcion": "NR BB TARIFA PESOS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NB2",
+      "descripcion": "NR BB TARIFA DOLARES",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NCORPO",
+      "descripcion": "NUEVA CORPO",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NCOT",
+      "descripcion": "N COTO",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NCREDI",
+      "descripcion": "N CREDICOOP",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NONR",
+      "descripcion": "NUEVA OP NO RESIDENTE",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR1",
+      "descripcion": "NR RO TARIFA PESOS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR1BC",
+      "descripcion": "NR ARS BB CTA CTE",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR1BP",
+      "descripcion": "NR ARS BB PD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR1RC",
+      "descripcion": "NR ARS RO CTA CTE",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR1RP",
+      "descripcion": "NR ARS RO PD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR2",
+      "descripcion": "NR RO TARIFA DOLARES",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR2BC",
+      "descripcion": "NR USD BB CTA CTE",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR2BP",
+      "descripcion": "NR USD BB PD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR2RC",
+      "descripcion": "NR USD RO CTA CTE",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NR2RP",
+      "descripcion": "NR USD RO PD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NRBBF",
+      "descripcion": "FLAT NRF BB (105962)",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NTEL",
+      "descripcion": "NUEVA TELECOM",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "NTELEC",
+      "descripcion": "NUEVA TELECOM",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OBLOQ",
+      "descripcion": "BLOQUEO AÉREO CVC",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OCBBF",
+      "descripcion": "[P] Tarifas Corporativas BB- FLEX",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OCBBFA",
+      "descripcion": "[P] Tarifas Corporativas BB- FLEX ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OCVC",
+      "descripcion": "CVC",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OCVC F",
+      "descripcion": "CVC FLEX BB",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OCVCDF",
+      "descripcion": "CVC con desayuno flexible",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ODNR",
+      "descripcion": "Con Desayuno - No Reembolsable",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ODNR1",
+      "descripcion": "Desayuno y no reembolsable PAX NACIONALES",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ODNR2",
+      "descripcion": "Con Desayuno y No Reembolsable- Extranjeros",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ODNRE",
+      "descripcion": "OMNIBES DESAYUNO NR EXTRANJEROS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ODR1",
+      "descripcion": "Desayuno y reembolsable PAX ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ODR2",
+      "descripcion": "Con Desayuno y Reembolsable- Extranjeros",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ODRE",
+      "descripcion": "Con Desayuno y Reembolsable - Pax Extranjeros",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ODRPA",
+      "descripcion": "Con Desayuno y reembolsable PAX ARS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OFREEW",
+      "descripcion": "FREEWAY",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ONDNR2",
+      "descripcion": "Sin Desayuno y No Reembolsables – Extranjeros",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ONDR2",
+      "descripcion": "Sin Desayuno y Reembolsables – Extranjeros",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ONESIX",
+      "descripcion": "ONESIXTH",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OOZDR",
+      "descripcion": "OZ - Con desayuno - Reembolsable",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OP NR",
+      "descripcion": "OPERADOR NO RESIDENTE 2024",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OP R",
+      "descripcion": "OPERADOR RESIDENTE 2024",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OPDF",
+      "descripcion": "[P] Paquete con Desayuno - Flexible",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OPDNR",
+      "descripcion": "Omnibees Paquete con Desayuno - No reembolsable",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OPDR",
+      "descripcion": "[P] Paquete con Desayuno - Reembolsable",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OPE2",
+      "descripcion": "OPE 1 D1 IVA 1",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OPEB2",
+      "descripcion": "OPE 1 D1 IVA 1 BNA",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "OZDNR",
+      "descripcion": "[P] Zarpo con Desayuno - NRF",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "PRI S",
+      "descripcion": "PRIVILEGED SEPTIEMBRE",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "RK1",
+      "descripcion": "RACK",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "RK2",
+      "descripcion": "RACK",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "RO1",
+      "descripcion": "ROOM ONLY TARIFA PESOS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "RO1CT",
+      "descripcion": "RO ARS CTA CTE",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "RO1PD",
+      "descripcion": "RO ARS PD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "RO2",
+      "descripcion": "ROOM ONLY TARIFA DOLARES.",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "RO2CT",
+      "descripcion": "RO USD CTA CTE",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "RO2PD",
+      "descripcion": "RO USD PD",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ROENFO",
+      "descripcion": "Sin Desayuno y Reembolsable – Extranjeros",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ROFF",
+      "descripcion": "FLAT FLEX RO (105963)",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "RORFO",
+      "descripcion": "Sin Desayuno y Reembolsable",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "RTEL",
+      "descripcion": "RECTIFICACION TELECOM",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "SABRE",
+      "descripcion": "SABRE",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "SANCOR",
+      "descripcion": "SANCOR 2025",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "SAT AL",
+      "descripcion": "SAT ALTA",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "SAT BA",
+      "descripcion": "SAT BAJA",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "SBR CO",
+      "descripcion": "SABRE CORPO",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "SUIZO",
+      "descripcion": "SUIZO ARGENTINA",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "TEL 23",
+      "descripcion": "TELECOM 2023",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "TEL 24",
+      "descripcion": "TELECOM CORPO 2024",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "TEL M",
+      "descripcion": "TELECOM MARZO A DICIEMBRE",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "TELECO",
+      "descripcion": "TELECOM 2024",
+      "tiptar": "N",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "TF1",
+      "descripcion": "FLAT CIERRES TARIFA PESOS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "TF2",
+      "descripcion": "FLAT CIERRES TARIFA DOLARES",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "TOTRA",
+      "descripcion": "TOWER TRAVEL (122763)",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZARPO",
+      "descripcion": "[P] ZARPO Paquete BB NRF",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZ NR2",
+      "descripcion": "ZZ NR2",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCC1",
+      "descripcion": "ZZ CC",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCC2",
+      "descripcion": "ZZ CC",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCC61",
+      "descripcion": "ZZ CC 6",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCC62",
+      "descripcion": "ZZ CC 6",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCCB2",
+      "descripcion": "ZZ CC BNA",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCCME",
+      "descripcion": "ZZ CC2 MEP",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCS1",
+      "descripcion": "ZZ CS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCS2",
+      "descripcion": "ZZ CS",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    },
+    {
+      "codigo": "ZZCSME",
+      "descripcion": "ZZ CS2 MEP",
+      "tiptar": "M",
+      "clase": "otra",
+      "free": false
+    }
+  ]
+}

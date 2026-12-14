@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { cargarConfigGrupos } from "../grupos/config.js";
-import { cargarCatalogoEjemplo } from "../grupos/catalogo.js";
+import { cargarCatalogo, cargarCatalogoConcept, empresaGruposActiva } from "../grupos/catalogo.js";
 import { convertirGrupo } from "../grupos/convertir.js";
 import { evaluarExportacion, exportarExcel, filasDesdePropuesta } from "../grupos/exportar-excel.js";
 import { cargarPlantillaEjemplo } from "../grupos/plantilla-excel.js";
@@ -15,6 +15,8 @@ const esquemaEntrada = z.object({
   empresaSlug: z.string().trim().min(1).max(40).nullable().optional(),
   cliente: z.string().trim().min(1).max(160).nullable().optional(),
   referencia: z.string().trim().min(1).max(80).nullable().optional(),
+  tarifaPaga: z.string().trim().min(1).max(20).nullable().optional(),
+  tarifaFree: z.string().trim().min(1).max(20).nullable().optional(),
   texto: z.string().max(20_000).optional().default(""),
   roomingCsv: z.string().max(500_000).nullable().optional(),
   fechaEntrada: fecha.nullable().optional(),
@@ -59,12 +61,17 @@ export async function gruposRoutes(app: FastifyInstance, opts: OpcionesRutasGrup
     if (!body.texto.trim() && !body.roomingCsv?.trim()) {
       return reply.code(400).send({ error: "pedido_invalido", campos: ["texto"] });
     }
+    const catalogo = catalogoPedido(body.empresaSlug ?? null);
+    if (!catalogo) return reply.code(400).send({ error: "pedido_invalido", campos: ["empresaSlug"] });
     const resultado = await convertirGrupo({
       tenantId: body.tenantId,
       texto: body.texto,
       roomingCsv: body.roomingCsv ?? null,
       cliente: body.cliente ?? null,
-      empresaSlug: body.empresaSlug ?? null,
+      empresaSlug: body.empresaSlug ?? catalogo.empresaSlug,
+      tarifaPaga: body.tarifaPaga ?? null,
+      tarifaFree: body.tarifaFree ?? null,
+      catalogo,
       referencia: body.referencia ?? null,
       fechaEntrada: body.fechaEntrada ?? null,
       fechaSalida: body.fechaSalida ?? null,
@@ -108,7 +115,8 @@ export async function gruposRoutes(app: FastifyInstance, opts: OpcionesRutasGrup
     if (!evaluacion.puedeExportar) {
       return reply.code(409).send({ error: "sin_aprobacion", motivo: evaluacion.motivo });
     }
-    const catalogo = cargarCatalogoEjemplo();
+    const slug = grupo.resultado.ficha.empresaSlug;
+    const catalogo = slug ? cargarCatalogo(slug) : cargarCatalogoConcept();
     const plantilla = cargarPlantillaEjemplo();
     const filas = filasDesdePropuesta(grupo.resultado.ficha, grupo.resultado.propuesta, catalogo);
     const buf = await exportarExcel(filas, plantilla);
@@ -130,6 +138,16 @@ export async function montarGrupos(
   if (!cfg.habilitado) return { habilitado: false };
   await app.register(gruposRoutes, { token: cfg.token, repo: deps.repo, ahora: deps.ahora });
   return { habilitado: true };
+}
+
+function catalogoPedido(slug: string | null) {
+  if (!empresaGruposActiva(slug)) return null;
+  if (!slug) return cargarCatalogoConcept();
+  try {
+    return cargarCatalogo(slug);
+  } catch {
+    return null;
+  }
 }
 
 function tokenValido(header: string | undefined, token: string): boolean {

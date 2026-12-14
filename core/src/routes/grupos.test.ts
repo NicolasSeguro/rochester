@@ -13,13 +13,15 @@ Salida: 2026-06-03
 Seña: 2026-05-01
 Saldo: 2026-05-20
 Rooming: 2026-05-25
-1 sim`;
+1 twin`;
 
 const CSV = `habitacion,tipo_habitacion,apellido,nombre,tipo_documento,numero_documento,free
-S01,sim,Ejemplo,Uno,DNI,EJ-1,no`;
+T01,twin,Ejemplo,Uno,DNI,EJ-1,no
+T01,twin,Ejemplo,Dos,DNI,EJ-2,no`;
 
 const CSV_SIN_DOC = `habitacion,tipo_habitacion,apellido,nombre,tipo_documento,numero_documento,free
-S01,sim,Ejemplo,Uno,DNI,,no`;
+T01,twin,Ejemplo,Uno,DNI,,no
+T01,twin,Ejemplo,Dos,DNI,EJ-2,no`;
 
 async function appConGrupos() {
   const app = Fastify();
@@ -54,7 +56,7 @@ describe("endpoints de grupos", () => {
       method: "POST",
       url: "/grupos/convertir",
       headers: auth(),
-      payload: { tenantId: "rochester", texto: TEXTO, roomingCsv: CSV, referencia: "EJEMPLO-RUTA" },
+      payload: { tenantId: "rochester", texto: TEXTO, roomingCsv: CSV, referencia: "EJEMPLO-RUTA", empresaSlug: "concept", tarifaPaga: "BB1" },
     });
     expect(creado.statusCode).toBe(200);
     const body = creado.json();
@@ -88,7 +90,7 @@ describe("endpoints de grupos", () => {
       method: "POST",
       url: "/grupos/convertir",
       headers: auth(),
-      payload: { tenantId: "rochester", texto: TEXTO, roomingCsv: CSV_SIN_DOC },
+      payload: { tenantId: "rochester", texto: TEXTO, roomingCsv: CSV_SIN_DOC, empresaSlug: "concept", tarifaPaga: "BB1" },
     });
     const body = creado.json();
     expect(body.preguntas.some((p: { campo: string }) => p.campo === "numero_documento")).toBe(true);
@@ -105,6 +107,19 @@ describe("endpoints de grupos", () => {
     const excel = await app.inject({ method: "GET", url: `/grupos/${body.id}/excel`, headers: auth() });
     expect(excel.statusCode).toBe(409);
     expect(excel.body).not.toContain("PK");
+    await app.close();
+  });
+
+  it("no abre otra razón social: el alcance es solo Concept", async () => {
+    const app = await appConGrupos();
+    const res = await app.inject({
+      method: "POST",
+      url: "/grupos/convertir",
+      headers: auth(),
+      payload: { tenantId: "rochester", texto: TEXTO, roomingCsv: CSV, empresaSlug: "classic", tarifaPaga: "BB1" },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).not.toContain("Ejemplo");
     await app.close();
   });
 

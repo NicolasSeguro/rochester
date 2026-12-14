@@ -1,4 +1,4 @@
-import { categoriaDe, codigoExiste, CODIGO_TARIFA_FREE, type Catalogo } from "./catalogo.js";
+import { codigosTarifaFree, tarifaPorCodigo, tipoCqrPorCodigo, type Catalogo } from "./catalogo.js";
 import type { ControlGrupo, FichaBloqueo, HabitacionAsignada, LineaSolicitud, Pasajero } from "./tipos.js";
 import type { FilaExcel } from "./plantilla-excel.js";
 import { TIPOS_HABITACION } from "./tipos.js";
@@ -62,7 +62,7 @@ export function validarGrupo(entrada: EntradaValidacion): ControlGrupo[] {
   push("codigos_catalogo", ...codigos(entrada.habitaciones, entrada.catalogo));
   push("documentos", ...documentos(entrada.pasajeros));
   push("nombres", ...nombres(entrada.pasajeros));
-  push("free_001", ...free001(entrada.habitaciones, entrada.filasExcel));
+  push("free_tarifa", ...freeTarifa(entrada.habitaciones, entrada.filasExcel, entrada.catalogo));
   push("free_cantidad", ...freeCantidad(entrada.lineas, entrada.habitaciones));
   push("fechas_estadia", ...fechas(entrada.ficha));
   push("insumos_ejemplo", ...insumos(entrada.catalogo.provisorio, entrada.plantillaProvisoria));
@@ -112,32 +112,34 @@ function habitacionVacia(habitaciones: HabitacionAsignada[]): [ControlGrupo["res
   return ["ok", "No hay habitaciones vacías."];
 }
 
-function ocupacion(habitaciones: HabitacionAsignada[], catalogo: Catalogo): [ControlGrupo["resultado"], string] {
+function ocupacion(habitaciones: HabitacionAsignada[], _catalogo: Catalogo): [ControlGrupo["resultado"], string] {
   const deMas: string[] = [];
   const deMenos: string[] = [];
   for (const h of habitaciones) {
-    const plazas = categoriaDe(catalogo, h.tipo)?.plazas;
-    if (!plazas) continue;
-    if (h.pasajeros.length > plazas) deMas.push(`${h.habitacion} (${h.pasajeros.length} contra ${plazas})`);
-    else if (h.pasajeros.length > 0 && h.pasajeros.length < plazas) deMenos.push(`${h.habitacion} (${h.pasajeros.length} de ${plazas})`);
+    const estandar = h.canpax;
+    const maximo = h.limpax > 0 ? h.limpax : h.canpax;
+    if (estandar < 1) continue;
+    if (h.pasajeros.length > maximo) deMas.push(`${h.habitacion} (${h.pasajeros.length} contra LIMPAX ${maximo})`);
+    else if (h.pasajeros.length > estandar) deMenos.push(`${h.habitacion} (${h.pasajeros.length}, CANPAX ${estandar}, LIMPAX ${maximo})`);
+    else if (h.pasajeros.length > 0 && h.pasajeros.length < estandar) deMenos.push(`${h.habitacion} (${h.pasajeros.length} de CANPAX ${estandar})`);
   }
   if (deMas.length > 0) {
-    return ["fail", `Hay habitaciones por encima de las plazas del catálogo: ${deMas.join(", ")}. No se parte la habitación sola.`];
+    return ["fail", `Hay habitaciones por encima de LIMPAX: ${deMas.join(", ")}. No se parte la habitación sola.`];
   }
   if (deMenos.length > 0) {
-    return ["warn", `Hay habitaciones con menos pasajeros que las plazas del catálogo de ejemplo: ${deMenos.join(", ")}. No se inventan acompañantes.`];
+    return ["warn", `La ocupación no coincide con CANPAX: ${deMenos.join(", ")}. No se inventan acompañantes.`];
   }
-  return ["ok", "La ocupación respeta las plazas del catálogo."];
+  return ["ok", "La ocupación respeta CANPAX y LIMPAX."];
 }
 
 function codigos(habitaciones: HabitacionAsignada[], catalogo: Catalogo): [ControlGrupo["resultado"], string] {
   const malos: string[] = [];
   for (const h of habitaciones) {
-    if (!codigoExiste(catalogo, h.codigoCategoria, "categoria")) malos.push(`${h.habitacion}: categoría "${h.codigoCategoria || "vacía"}"`);
-    if (!codigoExiste(catalogo, h.codigoTarifa, "tarifa")) malos.push(`${h.habitacion}: tarifa "${h.codigoTarifa || "vacía"}"`);
+    if (!tipoCqrPorCodigo(catalogo, h.tiphab)) malos.push(`${h.habitacion}: TIPHAB "${h.tiphab || "vacío"}"`);
+    if (!h.codigoTarifa || !tarifaPorCodigo(catalogo, h.codigoTarifa)) malos.push(`${h.habitacion}: tarifa "${h.codigoTarifa || "vacía"}"`);
   }
-  if (malos.length > 0) return ["fail", `Hay códigos que no están en el catálogo: ${malos.join("; ")}.`];
-  return ["ok", "Categorías y tarifas existen en el catálogo."];
+  if (malos.length > 0) return ["fail", `Hay códigos que no están en el catálogo de ${catalogo.hotel}: ${malos.join("; ")}.`];
+  return ["ok", "TIPHAB y tarifas existen en el catálogo del hotel."];
 }
 
 function documentos(pasajeros: Pasajero[]): [ControlGrupo["resultado"], string] {
@@ -155,20 +157,22 @@ function nombres(pasajeros: Pasajero[]): [ControlGrupo["resultado"], string] {
   return ["ok", "Todos los pasajeros tienen nombre y apellido."];
 }
 
-function free001(habitaciones: HabitacionAsignada[], filas: FilaExcel[]): [ControlGrupo["resultado"], string] {
+function freeTarifa(habitaciones: HabitacionAsignada[], filas: FilaExcel[], catalogo: Catalogo): [ControlGrupo["resultado"], string] {
+  const codigo = catalogo.tarifaFree;
+  const otrasFree = codigosTarifaFree(catalogo);
   const malos: string[] = [];
   for (const h of habitaciones) {
-    if (h.free && h.codigoTarifa !== CODIGO_TARIFA_FREE) malos.push(`${h.habitacion} es free y no usa ${CODIGO_TARIFA_FREE}`);
-    if (!h.free && h.codigoTarifa === CODIGO_TARIFA_FREE) malos.push(`${h.habitacion} no es free y usa ${CODIGO_TARIFA_FREE}`);
+    if (h.free && h.codigoTarifa !== codigo) malos.push(`${h.habitacion} es free y no usa ${codigo}`);
+    if (!h.free && otrasFree.has(h.codigoTarifa)) malos.push(`${h.habitacion} no es free y usa la tarifa tipo F ${h.codigoTarifa}`);
   }
   for (const [i, fila] of filas.entries()) {
     const esFree = fila.free === "si";
-    if (esFree && fila.codigo_tarifa !== CODIGO_TARIFA_FREE) malos.push(`fila ${i + 2} del Excel es free y no usa ${CODIGO_TARIFA_FREE}`);
-    if (!esFree && fila.codigo_tarifa === CODIGO_TARIFA_FREE) malos.push(`fila ${i + 2} del Excel no es free y usa ${CODIGO_TARIFA_FREE}`);
+    if (esFree && fila.codigo_tarifa !== codigo) malos.push(`fila ${i + 2} del Excel es free y no usa ${codigo}`);
+    if (!esFree && otrasFree.has(fila.codigo_tarifa)) malos.push(`fila ${i + 2} del Excel no es free y usa ${fila.codigo_tarifa}`);
   }
-  if (malos.length > 0) return ["fail", malos.join("; ") + "."];
+  if (malos.length > 0) return ["fail", `${malos.join("; ")}. La free de ${catalogo.hotel} es ${codigo}; el código 001 no está en el catálogo.`];
   const hayFree = habitaciones.some((h) => h.free);
-  return ["ok", hayFree ? `La tarifa free usa el código ${CODIGO_TARIFA_FREE}.` : "No hay habitaciones free."];
+  return ["ok", hayFree ? `La tarifa free usa ${codigo}. El hotel todavía tiene que confirmar si los grupos usan esa COMPLIMENTARY.` : "No hay habitaciones free."];
 }
 
 function freeCantidad(lineas: LineaSolicitud[], habitaciones: HabitacionAsignada[]): [ControlGrupo["resultado"], string] {
@@ -178,7 +182,7 @@ function freeCantidad(lineas: LineaSolicitud[], habitaciones: HabitacionAsignada
     if (hechas > linea.free) diffs.push(`${linea.tipo}: de más (${hechas} free contra ${linea.free})`);
     else if (hechas < linea.free) diffs.push(`${linea.tipo}: de menos (${hechas} free contra ${linea.free})`);
   }
-  if (diffs.length > 0) return ["fail", `Las habitaciones free no coinciden con el pedido. ${diffs.join("; ")}. No se marca 001 por descarte.`];
+  if (diffs.length > 0) return ["fail", `Las habitaciones free no coinciden con el pedido. ${diffs.join("; ")}. No se marca la tarifa free por descarte.`];
   return ["ok", "La cantidad de habitaciones free coincide con el pedido."];
 }
 
@@ -190,8 +194,11 @@ function fechas(ficha: Pick<FichaBloqueo, "fechaEntrada" | "fechaSalida">): [Con
 }
 
 function insumos(catalogoProvisorio: boolean, plantillaProvisoria: boolean): [ControlGrupo["resultado"], string] {
-  if (catalogoProvisorio || plantillaProvisoria) {
-    return ["warn", "El catálogo de categorías y la plantilla de Excel son de ejemplo (la tarifa free 001 no lo es). No es el formato final de CQR."];
+  if (plantillaProvisoria) {
+    return ["warn", catalogoProvisorio
+      ? "El catálogo y la plantilla de Excel siguen en ejemplo."
+      : "Los tipos y las tarifas salen de CQR. La plantilla de Importar Pax a Reserva sigue siendo de ejemplo, y la tarifa free COMPLIMENTARY está propuesta hasta que el hotel la confirme."];
   }
+  if (catalogoProvisorio) return ["warn", "El catálogo de habitaciones sigue en ejemplo."];
   return ["ok", "Catálogo y plantilla marcados como definitivos."];
 }

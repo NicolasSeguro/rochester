@@ -1,3 +1,6 @@
+import type { FilaHtrbcd } from "./bloqueo-htrbcd.js";
+import type { MapeoTipo } from "./mapear-tipos.js";
+
 /**
  * Contratos del módulo Grupos (reservas de grupos de huéspedes).
  * La IA y los lectores solo PROPONEN estos datos. Quién decide es la capa de
@@ -39,6 +42,12 @@ export type Pasajero = {
 export type HabitacionAsignada = {
   habitacion: string;
   tipo: TipoHabitacion;
+  /** TIPHAB de HTTTHA. Vacío si el mapeo no se cerró. */
+  tiphab: string;
+  descripcionTipo: string;
+  canpax: number;
+  limpax: number;
+  /** En el Excel provisorio se copia el TIPHAB. La columna real de Importar Pax todavía no está. */
   codigoCategoria: string;
   codigoTarifa: string;
   free: boolean;
@@ -112,6 +121,9 @@ export type ResultadoConversion = {
   puedeExportar: boolean;
   catalogoProvisorio: boolean;
   plantillaProvisoria: boolean;
+  mapeo: MapeoTipo[];
+  /** Vista previa de HTRBCD. No se escribe en CQR. */
+  bloqueo: FilaHtrbcd[];
 };
 
 /** Lo que un lector (texto o IA) cree haber visto. La decisión posterior puede descartarlo. */

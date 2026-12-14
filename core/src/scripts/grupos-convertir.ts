@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { cargarCatalogoEjemplo } from "../grupos/catalogo.js";
+import { EMPRESA_GRUPOS_ACTIVA, RAZON_SOCIAL_GRUPOS_ACTIVA, cargarCatalogoConcept, empresaGruposActiva } from "../grupos/catalogo.js";
 import { convertirGrupo } from "../grupos/convertir.js";
 import {
   AHORA_DEMO,
@@ -62,14 +62,22 @@ export async function ejecutarGruposCli(argv: string[], io: IoCli): Promise<numb
     return 1;
   }
 
-  if (ejemplo) io.stdout("Datos de EJEMPLO. No es un rooming real ni el template de CQR. La tarifa free es 001.");
+  if (args.empresa && !empresaGruposActiva(args.empresa)) {
+    io.stderr(`Grupos está habilitado solo para RH Concept (${RAZON_SOCIAL_GRUPOS_ACTIVA}, base rochecon).`);
+    return 1;
+  }
+  const catalogo = cargarCatalogoConcept();
+  io.stdout(`RH Concept · ${RAZON_SOCIAL_GRUPOS_ACTIVA} (${catalogo.base}). Grupo y pasajeros de ejemplo. Tarifa free: ${args.tarifaFree ?? catalogo.tarifaFree} ${catalogo.notaTarifaFree}`);
 
   const resultado = await convertirGrupo({
     tenantId: args.tenant ?? "rochester",
     texto,
     roomingCsv,
     cliente: args.cliente ?? null,
-    empresaSlug: args.empresa ?? (ejemplo ? "concept" : null),
+    empresaSlug: EMPRESA_GRUPOS_ACTIVA,
+    tarifaPaga: args.tarifaPaga ?? null,
+    tarifaFree: args.tarifaFree ?? null,
+    catalogo,
     referencia: args.referencia ?? (ejemplo ? REFERENCIA_EJEMPLO : null),
     fechaEntrada: args.entrada ?? null,
     fechaSalida: args.salidaFecha ?? null,
@@ -84,6 +92,12 @@ export async function ejecutarGruposCli(argv: string[], io: IoCli): Promise<numb
   io.stdout(
     `Plazos: seña ${fmt(resultado.ficha.plazos.sena)} · saldo ${fmt(resultado.ficha.plazos.saldo)} · rooming ${fmt(resultado.ficha.plazos.rooming)}`,
   );
+  if (resultado.bloqueo.length > 0) {
+    io.stdout("Vista previa HTRBCD (no se escribe en CQR):");
+    for (const fila of resultado.bloqueo) {
+      io.stdout(`  TIPHAB ${fila.TIPHAB} × ${fila.CANTHA}  ${fila.FCHDSD || "sin desde"} → ${fila.FCHHST || "sin hasta"}  IDHOTEL ${fila.IDHOTEL || "(sin código)"}`);
+    }
+  }
   io.stdout("Checklist:");
   for (const c of resultado.controles) io.stdout(`  [${c.resultado}] ${c.nombre}: ${c.detalle}`);
   if (resultado.preguntas.length > 0) {
@@ -103,7 +117,6 @@ export async function ejecutarGruposCli(argv: string[], io: IoCli): Promise<numb
     return 2;
   }
 
-  const catalogo = cargarCatalogoEjemplo();
   const plantilla = cargarPlantillaEjemplo();
   const buf = await exportarExcel(filasDesdePropuesta(resultado.ficha, resultado.propuesta, catalogo), plantilla);
   io.escribirArchivo(args.salida!, buf);
@@ -126,8 +139,10 @@ type Args = {
   cliente?: string;
   referencia?: string;
   ahora?: string;
-  revisor?: string;
-  salida?: string;
+    revisor?: string;
+    salida?: string;
+    tarifaPaga?: string;
+    tarifaFree?: string;
   entrada?: string;
   salidaFecha?: string;
   sena?: string;
@@ -153,6 +168,8 @@ function parsearArgs(argv: string[]): Args {
     else if (a === "--referencia") out.referencia = valor();
     else if (a === "--ahora") out.ahora = valor();
     else if (a === "--revisor") out.revisor = valor();
+    else if (a === "--tarifa-paga") out.tarifaPaga = valor();
+    else if (a === "--tarifa-free") out.tarifaFree = valor();
     else if (a === "--salida") out.salida = valor();
     else if (a === "--entrada") out.entrada = valor();
     else if (a === "--salida-fecha") out.salidaFecha = valor();
@@ -164,12 +181,13 @@ function parsearArgs(argv: string[]): Args {
   return out;
 }
 
-const USO = `Uso:
+const USO = `Uso (solo RH Concept, base rochecon):
   npm run grupos:convertir -- --ejemplo dossier
-  npm run grupos:convertir -- --ejemplo dossier --aprobar --revisor "Revisor Ejemplo" --salida ./rooming-EJEMPLO.xlsx
-  npm run grupos:convertir -- --texto "2 sim, 1 twin" --rooming ./rooming.csv --empresa concept
+  npm run grupos:convertir -- --ejemplo dossier --tarifa-paga BB1 --aprobar --revisor "Revisor Ejemplo" --salida ./rooming-EJEMPLO.xlsx
+  npm run grupos:convertir -- --tarifa-free HU
 
-La demo visual está en grupos.html, en la raíz del repo. No escribe en CQR.`;
+La tarifa free por defecto es COM2 COMPLIMENTARY. --tarifa-free acepta otra tarifa tipo F del catálogo.
+La demo visual está en grupos.html. No escribe en CQR.`;
 
 const invocado = process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 if (invocado) {

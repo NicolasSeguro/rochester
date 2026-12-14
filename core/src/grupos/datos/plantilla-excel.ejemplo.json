@@ -1,6 +1,6 @@
 {
   "provisorio": true,
-  "aviso": "EJEMPLO. No es el template de Importar Pax a Reserva de CQR. Cuando llegue el archivo real, alcanza con cambiar encabezados y orden en este JSON. Las claves las completa el convertidor.",
+  "aviso": "EJEMPLO. No es el template de Importar Pax a Reserva de CQR. Los TIPHAB y las tarifas que se escriben sí salen del catálogo real del hotel. Cuando llegue el archivo de importación, alcanza con cambiar encabezados y orden en este JSON.",
   "hoja": "Pasajeros",
   "columnas": [
     { "clave": "empresa", "encabezado": "Empresa" },

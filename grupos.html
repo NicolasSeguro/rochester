@@ -7,7 +7,7 @@
 <title>Rochester · Grupos · demo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Raleway:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Raleway:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <style>
   :root{
     --bg:#F5F5F4; --panel:#FFFFFF; --ink:#161616; --muted:#6B6E70;
@@ -16,106 +16,70 @@
     --ok:#2E7D5B; --ok-soft:#E4F1EA;
     --wait:#B7791F; --wait-soft:#FaF0DC;
     --no:#C0392B; --no-soft:#F8E4E1;
-    --radius:14px; --radius-sm:10px;
-    --shadow:0 1px 2px rgba(27,26,23,.04),0 8px 30px rgba(27,26,23,.06);
+    --radius:14px; --shadow:0 1px 2px rgba(27,26,23,.04),0 8px 30px rgba(27,26,23,.06);
   }
   *{box-sizing:border-box}
-  html,body{margin:0;padding:0}
-  body{background:var(--bg);color:var(--ink);font-family:"Raleway",system-ui,sans-serif;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
-  .mono{font-family:"DM Mono",ui-monospace,monospace}
-  button,input{font-family:inherit}
-  button{cursor:pointer}
-  ::selection{background:var(--accent-soft)}
-
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:"Raleway",system-ui,sans-serif;font-size:15px;line-height:1.5}
+  button,select{font-family:inherit;cursor:pointer}
   .app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
   aside{background:var(--panel);border-right:1px solid var(--line);padding:22px 16px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
-  main{padding:30px 38px 80px;max-width:1100px;min-width:0}
-  .brand{font-family:"Amiri",serif;font-weight:700;font-size:25px;letter-spacing:.5px;line-height:1}
-  .brand-sub{font-size:12px;color:var(--muted);margin-top:8px}
-  .brand-sub b{color:var(--ink)}
-  nav{margin-top:28px;display:flex;flex-direction:column;gap:2px}
-  .nav-group{font-size:10.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);margin:16px 10px 6px}
-  .nav-item{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:var(--radius-sm);color:var(--ink);border:none;background:none;width:100%;text-align:left;font-size:14.5px;font-weight:500}
-  .nav-item .n{width:22px;height:22px;border-radius:6px;background:var(--bg);display:grid;place-items:center;font-family:"Amiri",serif;font-size:14px}
-  .nav-item:hover{background:var(--bg)}
+  main{padding:28px 36px 80px;max-width:1120px;min-width:0}
+  .brand{font-family:"Amiri",serif;font-weight:700;font-size:25px}
+  .brand-sub{font-size:12px;color:var(--muted);margin-top:6px}
+  nav{margin-top:22px;display:flex;flex-direction:column;gap:2px}
+  .nav-group{font-size:10.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);margin:14px 10px 6px}
+  .nav-item{display:flex;gap:10px;align-items:center;padding:9px 11px;border:none;background:none;border-radius:10px;text-align:left;font-weight:500;width:100%}
+  .nav-item .n{width:22px;height:22px;border-radius:6px;background:var(--bg);display:grid;place-items:center;font-family:"Amiri",serif}
   .nav-item.active{background:var(--ink);color:#fff}
   .nav-item.active .n{background:#fff;color:var(--ink)}
-  .aside-foot{margin-top:auto;font-size:11px;color:var(--muted);line-height:1.7}
-  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--wait);margin-right:5px;vertical-align:middle;box-shadow:0 0 0 3px var(--wait-soft)}
-
+  .aside-foot{margin-top:auto;font-size:11px;color:var(--muted);line-height:1.6}
+  h1{font-family:"Amiri",serif;font-weight:400;font-size:40px;line-height:1.05;margin:6px 0;overflow-wrap:anywhere}
   .eyebrow{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
-  h1{font-family:"Amiri",serif;font-weight:400;letter-spacing:.5px;font-size:42px;line-height:1.02;margin:6px 0;overflow-wrap:anywhere}
-  .lead{color:var(--muted);max-width:68ch;margin:0 0 18px}
-  .banner{background:var(--wait-soft);border:1px solid #EBD9AE;color:#7A5410;border-radius:var(--radius);padding:14px 16px;margin-bottom:22px;font-size:13.5px;overflow-wrap:anywhere}
+  .lead{color:var(--muted);max-width:70ch}
+  .banner{background:var(--wait-soft);border:1px solid #EBD9AE;color:#7A5410;border-radius:var(--radius);padding:14px 16px;margin:16px 0;font-size:13.5px;overflow-wrap:anywhere}
   .banner b{color:#5C3E0A}
-
-  .step{margin-bottom:28px;scroll-margin-top:18px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
-  .card-h{display:flex;align-items:center;gap:9px;padding:15px 18px;border-bottom:1px solid var(--line)}
-  .card-h h2{margin:0;font-size:15px;font-weight:600;letter-spacing:.2px}
-  .card-b{padding:16px 18px}
-  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:20px}
+  .top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+  .top select{background:var(--ink);color:#fff;border:none;border-radius:18px;padding:8px 12px;font-weight:600}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:22px}
+  .card-h{display:flex;gap:8px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .card-h h2{margin:0;font-size:15px}
+  .card-b{padding:16px}
+  .pill{display:inline-flex;font-size:12px;font-weight:600;padding:3px 9px;border-radius:20px}
   .pill.ok{background:var(--ok-soft);color:var(--ok)}
   .pill.wait{background:var(--wait-soft);color:var(--wait)}
   .pill.no{background:var(--no-soft);color:var(--no)}
   .pill.auto{background:var(--bg);color:var(--muted)}
-
-  .mail{border:1px solid var(--line-strong);border-radius:12px;overflow:hidden}
-  .mail-h{background:#fafafa;padding:12px 14px;border-bottom:1px solid var(--line);font-size:13px}
-  .mail-h div{display:flex;flex-wrap:wrap;gap:8px;margin-top:3px;min-width:0}
-  .mail-h span{color:var(--muted);width:64px;flex:0 0 auto}
-  .mail-b{padding:16px 14px;white-space:pre-wrap;font-size:14.5px}
-  .mail-b em{font-style:normal;background:var(--accent-soft);border-radius:4px;padding:0 3px}
-
-  .fields{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--line);border-radius:var(--radius-sm);overflow:hidden}
-  .fields div{background:var(--panel);padding:11px 13px}
-  .fl{font-size:11px;color:var(--muted);letter-spacing:.3px}
-  .fv{font-family:"DM Mono",ui-monospace,monospace;font-size:13px;margin-top:2px}
-  .plazos{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
-  .plazo{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-  .plazo .cuando{font-family:"DM Mono",ui-monospace,monospace;font-size:13px;margin:6px 0}
-
-  .tablewrap{overflow:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
-  table{width:100%;border-collapse:collapse;font-size:14px}
-  th{text-align:left;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-weight:600;padding:12px 14px;border-bottom:1px solid var(--line)}
-  td{padding:11px 14px;border-bottom:1px solid var(--line)}
+  .fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-radius:10px;overflow:hidden}
+  .fields div{background:var(--panel);padding:10px 12px;min-width:0}
+  .fl{font-size:11px;color:var(--muted)}
+  .fv{font-family:"DM Mono",ui-monospace,monospace;font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+  .tablewrap{overflow:auto;border:1px solid var(--line);border-radius:12px;margin-top:12px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{text-align:left;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line)}
+  td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
   tr:last-child td{border-bottom:none}
-  .num-cell{font-family:"DM Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
-
-  .checks{display:flex;flex-direction:column;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:14px}
-  .check{background:var(--panel);display:flex;align-items:center;gap:10px;padding:10px 14px;font-size:13.5px}
-  .check .s{width:19px;height:19px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:11px;flex:0 0 auto}
-  .s.ok{background:var(--ok)} .s.warn{background:var(--wait)}
-  .check .cl{flex:1}
-  .check .cv{color:var(--muted);font-size:12px}
-
-  .revision{display:flex;flex-direction:column;gap:12px}
-  .tick{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:12px;padding:12px 14px}
-  .tick input{margin-top:3px;width:16px;height:16px}
-  .acciones{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .btn{border:none;border-radius:20px;padding:9px 16px;font-weight:600;font-size:14px}
+  .mono{font-family:"DM Mono",ui-monospace,monospace}
+  .nota{color:var(--muted);font-size:13px;margin:10px 0 0}
+  .mail{border:1px solid var(--line-strong);border-radius:12px;overflow:hidden}
+  .mail pre{margin:0;padding:14px;white-space:pre-wrap;font-family:"Raleway",system-ui,sans-serif;font-size:14px}
+  .tick{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:12px;padding:12px;margin-top:12px}
+  .btn{border:none;border-radius:20px;padding:9px 16px;font-weight:600}
   .btn.pri{background:var(--ink);color:#fff}
-  .btn.pri:disabled{background:#C8C8C6;color:#fff;cursor:not-allowed}
-  .btn.sec{background:var(--panel);color:var(--ink);border:1px solid var(--line-strong)}
-  .verdict{display:flex;align-items:center;gap:11px;padding:14px 16px;border-radius:10px;margin-top:4px;font-size:14px}
-  .verdict.ok{background:var(--ok-soft);color:var(--ok)}
+  .btn.pri:disabled{background:#C8C8C6;cursor:not-allowed}
+  .btn.sec{background:#fff;border:1px solid var(--line-strong)}
+  .verdict{margin-top:12px;padding:12px 14px;border-radius:10px;font-size:14px}
   .verdict.wait{background:var(--wait-soft);color:var(--wait)}
+  .verdict.ok{background:var(--ok-soft);color:var(--ok)}
   .oculto{display:none}
-  .nota{font-size:13px;color:var(--muted);margin:10px 0 0}
-  .callout{display:flex;gap:12px;background:var(--panel);border:1px dashed var(--line-strong);border-radius:var(--radius);padding:15px 18px;margin-top:14px;font-size:13.5px;color:var(--muted)}
-  .callout b{color:var(--ink)}
-  .cols{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .cols span{font-family:"DM Mono",ui-monospace,monospace;font-size:11.5px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 7px}
-
   @media(max-width:860px){
     .app{grid-template-columns:minmax(0,1fr)}
     aside{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line)}
     .aside-foot{display:none}
-    main{padding:22px 16px 60px}
-    h1{font-size:34px}
-    .fields,.plazos{grid-template-columns:1fr}
+    main{padding:18px 14px 48px}
+    h1{font-size:32px}
+    .fields{grid-template-columns:1fr}
     nav{flex-direction:row;flex-wrap:wrap}
-    .nav-group{width:100%}
   }
 </style>
 </head>
@@ -123,200 +87,199 @@
 <div class="app">
   <aside>
     <div class="brand">ROCHESTER</div>
-    <div class="brand-sub">Grupos · <b>demo</b></div>
+    <div class="brand-sub">Grupos · RH Concept</div>
     <nav>
-      <div class="nav-group">Flujo del 11/11</div>
+      <div class="nav-group">Recorrido del 11/11</div>
       <button class="nav-item active" type="button" data-ir="cotizacion"><span class="n">1</span> Cotización</button>
       <button class="nav-item" type="button" data-ir="ficha"><span class="n">2</span> Ficha de bloqueo</button>
       <button class="nav-item" type="button" data-ir="conversion"><span class="n">3</span> Conversión</button>
       <button class="nav-item" type="button" data-ir="alertas"><span class="n">4</span> Alertas</button>
-      <button class="nav-item" type="button" data-ir="revision"><span class="n">5</span> Revisión humana</button>
+      <button class="nav-item" type="button" data-ir="revision"><span class="n">5</span> Chequeo humano</button>
+      <div class="nav-group">Extra</div>
+      <button class="nav-item" type="button" data-ir="cqr"><span class="n">+</span> Cómo quedaría en CQR</button>
     </nav>
-    <div class="aside-foot"><span class="dot"></span> No escribe en CQR<br>Hoy de la demo: 20/03/2026</div>
+    <div class="aside-foot">Solo RH Concept.<br>No escribe en CQR.<br>Grupo y pasajeros de ejemplo.</div>
   </aside>
   <main>
-    <div class="eyebrow">Proyecto comercial · fase 1</div>
-    <h1>Del pedido al rooming, sin tocar CQR.</h1>
-    <p class="lead">Demo del flujo prometido el 11/11: cotización, ficha con plazos, conversión del listado, alertas y chequeo humano. Los números salen del ejemplo del dossier. Las personas son ficticias.</p>
-    <div class="banner"><b>Datos de ejemplo.</b> No es el caso Biogreen ni un rooming de un cliente. El catálogo de categorías y la plantilla de Excel son provisorios, a reemplazar cuando lleguen los archivos de CQR. La tarifa free <b>001</b> sí es la regla confirmada. Un plazo vencido solo avisa: no cancela ni modifica la reserva.</div>
+    <div class="eyebrow">E BALONGA SACIFI · base rochecon</div>
+    <h1>Del mail al rooming, en RH Concept.</h1>
+    <p class="lead">Recorrido prometido el 11/11. El grupo y los pasajeros son de ejemplo: el caso Biogreen todavía no está. Los tipos y la tarifa free salen del catálogo real.</p>
+    <div class="banner" id="banner"></div>
 
-    <section class="step" id="cotizacion">
-      <div class="card">
-        <div class="card-h"><h2>1 · Mail / cotización</h2><span class="pill auto">texto</span></div>
-        <div class="card-b">
-          <div class="mail">
-            <div class="mail-h">
-              <div><span>De</span> Comercial Ejemplo &lt;grupos@ejemplo.test&gt;</div>
-              <div><span>Para</span> grupos@ejemplo.test</div>
-              <div><span>Asunto</span> Bloqueo · Grupo Ejemplo Austral · RH Concept</div>
-            </div>
-            <div class="mail-b">Cliente: Grupo Ejemplo Austral
-Empresa: concept
-Entrada: 2026-04-10
-Salida: 2026-04-14
-Seña: 2026-03-01
-Saldo: 2026-04-01
-Rooming: 2026-03-25
-<em>2 sim, 3 matrimoniales, 20 twin —1 free—, 4 triples</em></div>
-          </div>
-          <p class="nota">Lo que no está escrito (un documento, una fecha, quién ocupa la free) queda como pregunta. No se completa por inferencia.</p>
-        </div>
+    <section class="card" id="cotizacion">
+      <div class="card-h"><h2>1 · Mail o cotización</h2><span class="pill auto">ejemplo</span></div>
+      <div class="card-b">
+        <div class="mail"><pre id="pedido-texto"></pre></div>
+        <p class="nota" id="nota-pasajeros"></p>
       </div>
     </section>
 
-    <section class="step" id="ficha">
-      <div class="card">
-        <div class="card-h"><h2>2 · Ficha de bloqueo</h2><span class="pill wait" id="estado-grupo">En revisión</span></div>
-        <div class="card-b">
-          <div class="fields">
-            <div><div class="fl">Cliente</div><div class="fv">Grupo Ejemplo Austral</div></div>
-            <div><div class="fl">Empresa</div><div class="fv">RH Concept</div></div>
-            <div><div class="fl">Referencia</div><div class="fv">EJEMPLO-DOSSIER</div></div>
-            <div><div class="fl">Entrada</div><div class="fv">2026-04-10</div></div>
-            <div><div class="fl">Salida</div><div class="fv">2026-04-14</div></div>
-            <div><div class="fl">Tenant</div><div class="fv">rochester</div></div>
-          </div>
-          <div class="plazos">
-            <div class="plazo"><div class="fl">Seña</div><div class="cuando">2026-03-01</div><span class="pill no">Vencida · solo aviso</span></div>
-            <div class="plazo"><div class="fl">Rooming</div><div class="cuando">2026-03-25</div><span class="pill wait">Próximo</span></div>
-            <div class="plazo"><div class="fl">Saldo</div><div class="cuando">2026-04-01</div><span class="pill ok">Pendiente</span></div>
-          </div>
-          <p class="nota">La seña ya venció al 20/03/2026. El grupo sigue en revisión: nadie lo cancela desde acá.</p>
-        </div>
+    <section class="card" id="ficha">
+      <div class="card-h"><h2>2 · Ficha de bloqueo</h2><span class="pill wait" id="estado-grupo">En revisión</span></div>
+      <div class="card-b">
+        <div class="fields" id="ficha-fields"></div>
+        <div class="fields" id="plazos" style="margin-top:12px"></div>
+        <p class="nota">Los plazos son los del pedido de ejemplo. Un vencimiento solo avisa: no cancela ni modifica el grupo.</p>
       </div>
     </section>
 
-    <section class="step" id="conversion">
-      <div class="card">
-        <div class="card-h"><h2>3 · Conversión del listado</h2><span class="pill ok">60 = 60</span></div>
-        <div class="card-b">
-          <div class="tablewrap">
-            <table>
-              <thead><tr><th>Tipo</th><th>Habitaciones</th><th>Free</th><th>Plazas (ejemplo)</th><th>Pasajeros</th><th>Tarifa</th></tr></thead>
-              <tbody>
-                <tr><td>Sim</td><td class="num-cell">2</td><td class="num-cell">0</td><td class="num-cell">1</td><td class="num-cell">2</td><td class="num-cell">TAR-EJEMPLO</td></tr>
-                <tr><td>Matrimonial</td><td class="num-cell">3</td><td class="num-cell">0</td><td class="num-cell">2</td><td class="num-cell">6</td><td class="num-cell">TAR-EJEMPLO</td></tr>
-                <tr><td>Twin</td><td class="num-cell">20</td><td class="num-cell">1</td><td class="num-cell">2</td><td class="num-cell">40</td><td class="num-cell">19× TAR-EJEMPLO · 1× 001</td></tr>
-                <tr><td>Triple</td><td class="num-cell">4</td><td class="num-cell">0</td><td class="num-cell">3</td><td class="num-cell">12</td><td class="num-cell">TAR-EJEMPLO</td></tr>
-                <tr><td><b>Total</b></td><td class="num-cell"><b>29</b></td><td class="num-cell">1</td><td></td><td class="num-cell"><b>60</b></td><td class="num-cell">igual al rooming</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="nota">Las plazas y los códigos de categoría son del catálogo de ejemplo (twin = 2, a confirmar con el equipo). La habitación free del rooming de ejemplo es T01: sus dos pasajeros salen con tarifa 001. Si el rooming no marcara quién es free, se pregunta y no se elige una habitación al azar.</p>
-          <div class="callout"><div><b>Si el total no cierra, no hay Excel.</b> De más: sobran filas respecto del rooming y las cancela una persona. De menos: faltan pasajeros y los incorpora una persona. El sistema marca el error y no ajusta la lista.</div></div>
-          <p class="fl" style="margin-top:16px">Columnas del Excel de ejemplo (no es el template de CQR)</p>
-          <div class="cols" id="columnas"></div>
-        </div>
+    <section class="card" id="conversion">
+      <div class="card-h"><h2>3 · Conversión del listado</h2><span class="pill auto" id="pill-free"></span></div>
+      <div class="card-b">
+        <p class="nota">El pedido del cliente se traduce a TIPHAB de Concept. Si hay más de un tipo, o ninguno, queda para revisión y no se elige solo.</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Pedido</th><th>Estado</th><th>TIPHAB</th><th>Descripción</th><th>CANPAX</th></tr></thead>
+          <tbody id="mapeo-body"></tbody>
+        </table></div>
+        <div id="dudas"></div>
+        <p class="fl" style="margin-top:16px">Pasajeros de ejemplo en la habitación free (no es un rooming real)</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Habitación</th><th>TIPHAB</th><th>Apellido</th><th>Nombre</th><th>Documento</th><th>Tarifa</th></tr></thead>
+          <tbody id="pax-body"></tbody>
+        </table></div>
+        <p class="fl" style="margin-top:16px">Tarifas tipo F de rochecon. La default de grupos es COM2 COMPLIMENTARY; se puede cambiar por otra tipo F.</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Código</th><th>Descripción</th><th>Clase</th><th></th></tr></thead>
+          <tbody id="free-body"></tbody>
+        </table></div>
       </div>
     </section>
 
-    <section class="step" id="alertas">
-      <div class="card">
-        <div class="card-h"><h2>4 · Alertas de vencimiento</h2><span class="pill no">1 vencida</span></div>
-        <div class="card-b">
-          <div class="checks">
-            <div class="check"><span class="s" style="background:var(--no)">!</span><span class="cl">Seña vencida el 01/03/2026</span><span class="cv">solo aviso</span></div>
-            <div class="check"><span class="s warn">!</span><span class="cl">Rooming próximo: 25/03/2026</span><span class="cv">dentro de 7 días</span></div>
-            <div class="check"><span class="s ok">✓</span><span class="cl">Saldo pendiente: 01/04/2026</span><span class="cv">sin vencer</span></div>
-          </div>
-          <p class="nota">Ninguna alerta cambia habitaciones, tarifas ni el estado del grupo. La cancelación, si hace falta, la hace una persona en CQR.</p>
+    <section class="card" id="alertas">
+      <div class="card-h"><h2>4 · Alertas de vencimiento</h2><span class="pill no">1 vencida</span></div>
+      <div class="card-b" id="alertas-body"></div>
+    </section>
+
+    <section class="card" id="revision">
+      <div class="card-h"><h2>5 · Chequeo humano</h2><span class="pill wait" id="pill-rev">Sin confirmar</span></div>
+      <div class="card-b">
+        <p class="nota">Sin esta revisión no se confirma la asignación. El sim de Concept no tiene TIPHAB: esa línea no se cierra sola.</p>
+        <label class="tick">
+          <input type="checkbox" id="revise" />
+          <span>Revisé la asignación de ejemplo, el mapeo a los tipos de Concept y la tarifa free COM2. Entiendo que la seña vencida no cancela el grupo.</span>
+        </label>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn pri" type="button" id="confirmar" disabled>Confirmar asignación</button>
+          <button class="btn sec oculto" type="button" id="deshacer">Volver a revisión</button>
         </div>
+        <div class="verdict wait" id="veredicto">Falta el chequeo humano. La asignación no está confirmada.</div>
       </div>
     </section>
 
-    <section class="step" id="revision">
-      <div class="card">
-        <div class="card-h"><h2>5 · Chequeo humano</h2><span class="pill wait" id="pill-revision">Sin confirmar</span></div>
-        <div class="card-b revision">
-          <div class="checks" id="checklist">
-            <div class="check"><span class="s ok">✓</span><span class="cl">Total del Excel igual al rooming (60)</span><span class="cv">ok</span></div>
-            <div class="check"><span class="s ok">✓</span><span class="cl">29 habitaciones, una free con tarifa 001</span><span class="cv">ok</span></div>
-            <div class="check"><span class="s ok">✓</span><span class="cl">Cada pasajero de ejemplo tiene habitación y documento EJ-00xx</span><span class="cv">ok</span></div>
-            <div class="check"><span class="s warn">!</span><span class="cl">Catálogo y plantilla de Excel son de ejemplo</span><span class="cv">aviso</span></div>
-          </div>
-          <label class="tick">
-            <input type="checkbox" id="revise" />
-            <span>Revisé la asignación de habitaciones y los pasajeros de ejemplo. Entiendo que la seña vencida no cancela el grupo y que este Excel no se importa a CQR.</span>
-          </label>
-          <div class="acciones">
-            <button class="btn pri" type="button" id="confirmar" disabled>Confirmar asignación</button>
-            <button class="btn sec oculto" type="button" id="deshacer">Volver a revisión</button>
-          </div>
-          <div class="verdict wait" id="veredicto">Falta la aprobación humana. El Excel no se genera.</div>
-          <div id="preview" class="oculto">
-            <p class="nota">Vista previa de las columnas, no el archivo de CQR. El xlsx completo (60 filas) sale de la CLI recién después de <span class="mono">--aprobar --revisor</span>.</p>
-            <div class="tablewrap" style="margin-top:10px">
-              <table>
-                <thead>
-                  <tr id="preview-head"></tr>
-                </thead>
-                <tbody id="preview-body"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+    <section class="card" id="cqr">
+      <div class="card-h"><h2>Extra · Cómo quedaría en CQR</h2><span class="pill auto">HTRBCD</span></div>
+      <div class="card-b">
+        <p class="nota">Vista previa del bloqueo de cupo. HTRBLO es habitación física y no se usa para grupos. No se escribe nada en CQR. NROBLO, NROREG y TIPREG quedan vacíos.</p>
+        <div class="tablewrap"><table>
+          <thead><tr id="bcd-head"></tr></thead>
+          <tbody id="bcd-body"></tbody>
+        </table></div>
       </div>
     </section>
   </main>
 </div>
+<script src="grupos-demo-datos.js"></script>
 <script>
-const COLUMNAS = ["Empresa","Referencia grupo","Habitacion","Categoria","Codigo categoria","Codigo tarifa","Apellido","Nombre","Tipo documento","Numero documento","Fecha entrada","Fecha salida","Free"];
-const MUESTRA = [
-  ["concept","EJEMPLO-DOSSIER","S01","Single (ejemplo)","CAT-SIM-EJEMPLO","TAR-EJEMPLO","Ejemplo","Sim 01","DNI","EJ-0001","2026-04-10","2026-04-14","no"],
-  ["concept","EJEMPLO-DOSSIER","T01","Twin (ejemplo)","CAT-TWIN-EJEMPLO","001","Ejemplo","Twin 01","DNI","EJ-0009","2026-04-10","2026-04-14","si"],
-  ["concept","EJEMPLO-DOSSIER","T01","Twin (ejemplo)","CAT-TWIN-EJEMPLO","001","Ejemplo","Twin 02","DNI","EJ-0010","2026-04-10","2026-04-14","si"],
-];
+const demo = window.GRUPOS_DEMO;
+const h = demo.hoteles[0];
+document.getElementById("pedido-texto").textContent = demo.pedidoCompleto;
+document.getElementById("nota-pasajeros").textContent = demo.notaPasajeros;
+document.getElementById("banner").textContent = "RH Concept · " + demo.razonSocial + ". Base " + h.base + ". Código " + h.codigoHotel + ". " + h.notaTarifaFree;
+document.getElementById("pill-free").textContent = "free " + h.tarifaFree + " COMPLIMENTARY";
 
-const cols = document.getElementById("columnas");
-for (const c of COLUMNAS) {
-  const s = document.createElement("span");
-  s.textContent = c;
-  cols.appendChild(s);
+function campo(padre, etiqueta, valor) {
+  const d = document.createElement("div");
+  const l = document.createElement("div");
+  l.className = "fl";
+  l.textContent = etiqueta;
+  const v = document.createElement("div");
+  v.className = "fv";
+  v.textContent = valor;
+  d.append(l, v);
+  padre.appendChild(d);
 }
+const ficha = document.getElementById("ficha-fields");
+campo(ficha, "Grupo", "Grupo Ejemplo (no es Biogreen)");
+campo(ficha, "Razón social", demo.razonSocial);
+campo(ficha, "Hotel", h.hotel);
+campo(ficha, "Base", h.base);
+campo(ficha, "IDHOTEL", h.codigoHotel);
+campo(ficha, "Entrada / salida", demo.fechas.entrada + " → " + demo.fechas.salida);
+const plazos = document.getElementById("plazos");
+campo(plazos, "Seña", demo.fechas.sena + " · vencida");
+campo(plazos, "Rooming", demo.fechas.rooming + " · próximo");
+campo(plazos, "Saldo", demo.fechas.saldo + " · pendiente");
 
-const head = document.getElementById("preview-head");
-for (const c of COLUMNAS) {
-  const th = document.createElement("th");
-  th.textContent = c;
-  head.appendChild(th);
-}
-const body = document.getElementById("preview-body");
-for (const fila of MUESTRA) {
+function fila(tabla, celdas) {
   const tr = document.createElement("tr");
-  for (const valor of fila) {
+  for (const t of celdas) {
     const td = document.createElement("td");
-    td.textContent = valor;
-    if (valor === "001") td.style.fontWeight = "700";
+    td.textContent = t;
     tr.appendChild(td);
   }
-  body.appendChild(tr);
+  tabla.appendChild(tr);
 }
+const mapeo = document.getElementById("mapeo-body");
+const dudas = document.getElementById("dudas");
+for (const m of h.mapeo) {
+  const estado = m.estado === "unico" ? "único" : m.estado === "ambiguo" ? "ambiguo" : "sin tipo";
+  fila(mapeo, [m.tipo, estado, m.tiphab || "—", m.descripcion || "—", m.canpax == null ? "—" : String(m.canpax)]);
+  if (m.pregunta) {
+    const p = document.createElement("p");
+    p.className = "nota";
+    p.textContent = m.pregunta;
+    dudas.appendChild(p);
+  }
+}
+const twin = h.mapeo.find((m) => m.tipo === "twin");
+fila(document.getElementById("pax-body"), [twin && twin.tiphab ? "T01" : "—", twin && twin.tiphab ? twin.tiphab : "—", "Ejemplo", "Twin 01", "EJ-0009", h.tarifaFree]);
+fila(document.getElementById("pax-body"), [twin && twin.tiphab ? "T01" : "—", twin && twin.tiphab ? twin.tiphab : "—", "Ejemplo", "Twin 02", "EJ-0010", h.tarifaFree]);
+
+for (const t of h.tarifas.filter((x) => x.free)) {
+  fila(document.getElementById("free-body"), [t.codigo, t.descripcion, t.clase, t.codigo === h.tarifaFree ? "default de grupos" : "alternativa"]);
+}
+
+const alertas = document.getElementById("alertas-body");
+for (const [texto, clase] of [
+  ["Seña " + demo.fechas.sena + " vencida. Solo aviso: no cancela ni modifica el grupo, que sigue en revisión.", "no"],
+  ["Rooming " + demo.fechas.rooming + " próximo (hoy de la demo " + demo.fechas.hoy + ").", "wait"],
+  ["Saldo " + demo.fechas.saldo + " pendiente.", "ok"],
+]) {
+  const p = document.createElement("p");
+  const s = document.createElement("span");
+  s.className = "pill " + clase;
+  s.textContent = clase === "no" ? "Vencida" : clase === "wait" ? "Próximo" : "Pendiente";
+  p.appendChild(s);
+  p.appendChild(document.createTextNode(" " + texto));
+  alertas.appendChild(p);
+}
+
+const cols = ["NROBLO","NROREG","TIPREG","FCHDSD","FCHHST","TIPHAB","CANTHA","FCHREG","OBSERV","IDHOTEL"];
+for (const c of cols) {
+  const th = document.createElement("th");
+  th.textContent = c;
+  document.getElementById("bcd-head").appendChild(th);
+}
+for (const row of h.bloqueo) fila(document.getElementById("bcd-body"), cols.map((c) => row[c]));
 
 const revise = document.getElementById("revise");
 const confirmar = document.getElementById("confirmar");
 const deshacer = document.getElementById("deshacer");
 const veredicto = document.getElementById("veredicto");
-const preview = document.getElementById("preview");
-const pill = document.getElementById("pill-revision");
+const pill = document.getElementById("pill-rev");
 const estado = document.getElementById("estado-grupo");
-
-revise.addEventListener("change", () => {
-  confirmar.disabled = !revise.checked;
-});
-
+revise.addEventListener("change", () => { confirmar.disabled = !revise.checked; });
 confirmar.addEventListener("click", () => {
   if (!revise.checked) return;
-  pill.textContent = "Aprobado";
+  pill.textContent = "Revisado";
   pill.className = "pill ok";
-  estado.textContent = "Aprobado";
+  estado.textContent = "Revisado";
   estado.className = "pill ok";
   veredicto.className = "verdict ok";
-  veredicto.textContent = "Asignación confirmada por Revisor Ejemplo. Recién ahora se puede generar el Excel de ejemplo. La seña sigue vencida: es un aviso, no una cancelación.";
-  preview.classList.remove("oculto");
+  veredicto.textContent = "Asignación de ejemplo revisada para RH Concept. La tarifa free propuesta es " + h.tarifaFree + " COMPLIMENTARY. La seña sigue vencida y no se cancela nada. No se escribió en CQR.";
   deshacer.classList.remove("oculto");
   confirmar.disabled = true;
 });
-
 deshacer.addEventListener("click", () => {
   revise.checked = false;
   confirmar.disabled = true;
@@ -325,16 +288,13 @@ deshacer.addEventListener("click", () => {
   estado.textContent = "En revisión";
   estado.className = "pill wait";
   veredicto.className = "verdict wait";
-  veredicto.textContent = "Falta la aprobación humana. El Excel no se genera.";
-  preview.classList.add("oculto");
+  veredicto.textContent = "Falta el chequeo humano. La asignación no está confirmada.";
   deshacer.classList.add("oculto");
 });
-
-const botones = [...document.querySelectorAll(".nav-item")];
-for (const b of botones) {
+for (const b of document.querySelectorAll(".nav-item")) {
   b.addEventListener("click", () => {
     document.getElementById(b.dataset.ir).scrollIntoView({ behavior: "smooth", block: "start" });
-    for (const otro of botones) otro.classList.toggle("active", otro === b);
+    for (const o of document.querySelectorAll(".nav-item")) o.classList.toggle("active", o === b);
   });
 }
 </script>

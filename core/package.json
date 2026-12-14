@@ -18,7 +18,8 @@
     "import:autorizaciones": "tsx src/scripts/importar-autorizaciones.ts",
     "gmail:auth": "tsx src/scripts/gmail-auth.ts",
     "typecheck": "tsc --noEmit",
-    "grupos:convertir": "tsx src/scripts/grupos-convertir.ts"
+    "grupos:convertir": "tsx src/scripts/grupos-convertir.ts",
+    "grupos:catalogos": "tsx src/scripts/importar-catalogos-cqr.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
