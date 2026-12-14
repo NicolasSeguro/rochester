@@ -15,7 +15,7 @@ export function armarDemoGrupos(catalogos: Catalogo[]) {
     razonSocial: RAZON_SOCIAL_GRUPOS_ACTIVA,
     pedido: TEXTO_CANTIDADES_DOSSIER,
     pedidoCompleto: PEDIDO_DOSSIER_COMPLETO,
-    notaPasajeros: "Grupo y pasajeros de ejemplo (apellido Ejemplo, documento EJ-00xx). El caso real de Biogreen todavía no está.",
+    notaPasajeros: "Los pasajeros son el caso Biogreen anonimizado (Pasajero NNN). No son los nombres reales del rooming.",
     fechas: {
       entrada: "2026-04-10",
       salida: "2026-04-14",

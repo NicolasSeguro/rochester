@@ -3,7 +3,7 @@ window.GRUPOS_DEMO = {
   "razonSocial": "E BALONGA SACIFI",
   "pedido": "2 sim, 3 matrimoniales, 20 twin —1 free—, 4 triples",
   "pedidoCompleto": "Cliente: Grupo Ejemplo Austral\nEmpresa: concept\nEntrada: 2026-04-10\nSalida: 2026-04-14\nSeña: 2026-03-01\nSaldo: 2026-04-01\nRooming: 2026-03-25\n2 sim, 3 matrimoniales, 20 twin —1 free—, 4 triples",
-  "notaPasajeros": "Grupo y pasajeros de ejemplo (apellido Ejemplo, documento EJ-00xx). El caso real de Biogreen todavía no está.",
+  "notaPasajeros": "Los pasajeros son el caso Biogreen anonimizado (Pasajero NNN). No son los nombres reales del rooming.",
   "fechas": {
     "entrada": "2026-04-10",
     "salida": "2026-04-14",
