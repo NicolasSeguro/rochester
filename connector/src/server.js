@@ -1,4 +1,5 @@
 import http from "node:http";
+import { manejarGrupos } from "./grupos.js";
 
 const PORT = Number(process.env.PORT) || 3000;
 const SERVICE = "cqr-connector";
@@ -18,6 +19,13 @@ const server = http.createServer((req, res) => {
   if (path === "/health" || path === "/") {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true, service: SERVICE }));
+    return;
+  }
+  if (path?.startsWith("/grupos")) {
+    manejarGrupos(req, res, path).catch(() => {
+      if (!res.headersSent) res.writeHead(500, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: false }));
+    });
     return;
   }
   res.writeHead(404, { "content-type": "application/json" });
