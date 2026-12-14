@@ -1,0 +1,20 @@
+{
+  "provisorio": true,
+  "aviso": "EJEMPLO. No es el template de Importar Pax a Reserva de CQR. Cuando llegue el archivo real, alcanza con cambiar encabezados y orden en este JSON. Las claves las completa el convertidor.",
+  "hoja": "Pasajeros",
+  "columnas": [
+    { "clave": "empresa", "encabezado": "Empresa" },
+    { "clave": "referencia_grupo", "encabezado": "Referencia grupo" },
+    { "clave": "habitacion", "encabezado": "Habitacion" },
+    { "clave": "categoria", "encabezado": "Categoria" },
+    { "clave": "codigo_categoria", "encabezado": "Codigo categoria" },
+    { "clave": "codigo_tarifa", "encabezado": "Codigo tarifa" },
+    { "clave": "apellido", "encabezado": "Apellido" },
+    { "clave": "nombre", "encabezado": "Nombre" },
+    { "clave": "tipo_documento", "encabezado": "Tipo documento" },
+    { "clave": "numero_documento", "encabezado": "Numero documento" },
+    { "clave": "fecha_entrada", "encabezado": "Fecha entrada" },
+    { "clave": "fecha_salida", "encabezado": "Fecha salida" },
+    { "clave": "free", "encabezado": "Free" }
+  ]
+}

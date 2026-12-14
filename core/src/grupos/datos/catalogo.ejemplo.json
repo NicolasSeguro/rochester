@@ -1,0 +1,53 @@
+{
+  "provisorio": true,
+  "aviso": "EJEMPLO. Los códigos de categoría y la tarifa estándar son provisionales: reemplazar este archivo con la tabla real de CQR. La tarifa free usa el código 001 por la regla confirmada del dossier y esa sí se exige al cargar el catálogo.",
+  "tarifaPorDefecto": "TAR-EJEMPLO",
+  "categorias": [
+    {
+      "tipo": "sim",
+      "nombre": "Single (ejemplo)",
+      "aliases": ["sim", "single", "singles", "sgl"],
+      "plazas": 1,
+      "codigoCategoria": "CAT-SIM-EJEMPLO",
+      "ejemplo": true
+    },
+    {
+      "tipo": "matrimonial",
+      "nombre": "Matrimonial (ejemplo)",
+      "aliases": ["matrimoniales", "matrimonial", "mat"],
+      "plazas": 2,
+      "codigoCategoria": "CAT-MAT-EJEMPLO",
+      "ejemplo": true
+    },
+    {
+      "tipo": "twin",
+      "nombre": "Twin (ejemplo)",
+      "aliases": ["twins", "twin"],
+      "plazas": 2,
+      "codigoCategoria": "CAT-TWIN-EJEMPLO",
+      "ejemplo": true
+    },
+    {
+      "tipo": "triple",
+      "nombre": "Triple (ejemplo)",
+      "aliases": ["triples", "triple", "tpl"],
+      "plazas": 3,
+      "codigoCategoria": "CAT-TPL-EJEMPLO",
+      "ejemplo": true
+    }
+  ],
+  "tarifas": [
+    {
+      "codigo": "001",
+      "nombre": "Free",
+      "free": true,
+      "ejemplo": false
+    },
+    {
+      "codigo": "TAR-EJEMPLO",
+      "nombre": "Tarifa estándar de ejemplo",
+      "free": false,
+      "ejemplo": true
+    }
+  ]
+}

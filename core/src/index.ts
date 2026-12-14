@@ -14,6 +14,8 @@ import { crearGmailClientDesdeConfig, crearGmailPort } from "./gmail/adapter.js"
 import { crearMensajesRepoDrizzle } from "./mensajes/repo-drizzle.js";
 import { crearPoller, type Poller } from "./poller/poller.js";
 import { healthRoutes } from "./routes/health.js";
+import { crearRepoGruposMemoria } from "./grupos/repo-memoria.js";
+import { montarGrupos } from "./routes/grupos.js";
 
 // Antes de leer la config: `npm run dev/start` no carga .env por sí solo (los imports no leen env al evaluarse).
 cargarEnvOpcional((ruta) => process.loadEnvFile(ruta));
@@ -115,6 +117,15 @@ await app.register(healthRoutes, {
   ping: () => db.execute(sql`SELECT 1`),
   estadoPoller: poller ? () => poller!.estado() : undefined,
 });
+
+// Grupos no toca el poller ni la extracción. Apagado por defecto: los endpoints llevan datos de pasajeros.
+const grupos = await montarGrupos(app, process.env, {
+  repo: crearRepoGruposMemoria(),
+  ahora: () => new Date(),
+});
+app.log.info(grupos.habilitado
+  ? "grupos: ON (token requerido; no escribe en CQR ni manda el rooming a la IA)"
+  : "grupos: OFF (GRUPOS_API_ENABLED!=true). Los endpoints de pasajeros no se publican.");
 
 // APAGADO: Docker/Railway mandan SIGTERM y, tras el período de gracia (típicamente 10 s), SIGKILL. `poller.detener()`
 // espera como máximo `detenerTimeoutMs` (5 s por defecto) al ciclo en vuelo; así `cerrar()` de la DB corre bien antes del
