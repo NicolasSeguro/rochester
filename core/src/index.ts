@@ -16,6 +16,7 @@ import { crearPoller, type Poller } from "./poller/poller.js";
 import { healthRoutes } from "./routes/health.js";
 import { crearRepoGruposMemoria } from "./grupos/repo-memoria.js";
 import { montarGrupos } from "./routes/grupos.js";
+import { crearLectorPanel, montarPanel } from "./routes/panel.js";
 
 // Antes de leer la config: `npm run dev/start` no carga .env por sí solo (los imports no leen env al evaluarse).
 cargarEnvOpcional((ruta) => process.loadEnvFile(ruta));
@@ -24,7 +25,7 @@ cargarEnvOpcional((ruta) => process.loadEnvFile(ruta));
 const CICLO_TIMEOUT_EXTRACCION_MS = 15 * 60_000;
 
 const config = cargarConfig(process.env);
-const { db, cerrar } = crearDb(config.databaseUrl);
+const { db, client, cerrar } = crearDb(config.databaseUrl);
 
 const app = Fastify({ logger: true });
 
@@ -126,6 +127,16 @@ const grupos = await montarGrupos(app, process.env, {
 app.log.info(grupos.habilitado
   ? "grupos: ON (token requerido; no escribe en CQR ni manda el rooming a la IA)"
   : "grupos: OFF (GRUPOS_API_ENABLED!=true). Los endpoints de pasajeros no se publican.");
+
+// Panel de solo lectura para el hotel (modo test). Apagado sin PANEL_LECTURA_TOKEN. Solo SELECT en transacción READ ONLY.
+const panel = await montarPanel(app, process.env, {
+  leer: crearLectorPanel(client as unknown as Parameters<typeof crearLectorPanel>[0]),
+  estadoPoller: poller ? () => poller!.estado() : undefined,
+  modo: { bounceDryRun: config.bounceDryRun, extraccion: config.extraccion !== null, polling: config.gmail !== null },
+});
+app.log.info(panel.habilitado
+  ? "panel: ON (GET /panel/mensajes, token requerido, solo lectura)"
+  : "panel: OFF (sin PANEL_LECTURA_TOKEN)");
 
 // APAGADO: Docker/Railway mandan SIGTERM y, tras el período de gracia (típicamente 10 s), SIGKILL. `poller.detener()`
 // espera como máximo `detenerTimeoutMs` (5 s por defecto) al ciclo en vuelo; así `cerrar()` de la DB corre bien antes del

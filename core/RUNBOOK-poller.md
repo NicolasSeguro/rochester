@@ -121,6 +121,7 @@ Todo se corre desde `core/`. Los comandos y las variables de este documento est�
 | `ANTHROPIC_MODEL` | No | `claude-sonnet-5-5` | Modelo que extrae los datos de las facturas. |
 | `EXTRACCION_MAX_ADJUNTOS` | No | `10` | Máximo de adjuntos que se extraen por mail (1 a 20). Antes de aplicar el tope se ordenan (ver "Qué adjuntos se extraen" abajo). Los que sobran se registran como omitidos (`tope_adjuntos`), no se descartan en silencio. |
 | `EXTRACCION_MAX_BYTES` | No | `10485760` | Tamaño máximo por adjunto, en bytes (10240 a 24000000: base64 agranda 4/3 y el request a Anthropic tiene tope de 32 MB). Uno más grande se omite. Además, las imágenes tienen su propio tope de 3932160 bytes (5 MB medidos en base64, que es lo que acepta Anthropic), con razón `imagen_demasiado_grande`. |
+| `PANEL_LECTURA_TOKEN` | No | (apagado) | Bearer de `GET /panel/mensajes`, para que el hotel vea qué hizo el Gate 0 (pensado para el modo test). Si falta, está vacío o tiene menos de 24 caracteres, la ruta no se registra. Solo lectura: SELECT en una transacción READ ONLY. No expone cuerpos de mail, adjuntos, ids de Gmail ni textos de error. |
 
 Una variable en blanco (`KEY=` sin valor, o solo espacios) se trata como no definida: aplica el default o queda sin setear. Por eso podés dejar `GMAIL_*=` vacías hasta hacer el paso de OAuth y correr `npm run seed` sin problema.
 
@@ -150,6 +151,9 @@ ANTHROPIC_API_KEY=
 ANTHROPIC_MODEL=claude-sonnet-5-5
 EXTRACCION_MAX_ADJUNTOS=10
 EXTRACCION_MAX_BYTES=10485760
+
+# Panel de solo lectura del Gate 0 (GET /panel/mensajes). Si falta o tiene menos de 24 caracteres, la ruta no se registra.
+# PANEL_LECTURA_TOKEN=
 ```
 
 ### Qué adjuntos se extraen
