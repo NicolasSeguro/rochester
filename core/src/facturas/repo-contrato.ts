@@ -28,6 +28,7 @@ export function filaDePrueba(tenantId: string, over: Partial<FilaFacturaConContr
     canal: "email",
     remitente: "ana@prov.com",
     empresaId: null,
+    proveedorId: null,
     claveDedup: "30712345671|factura|A|00004|00012345",
     tipo: "factura A",
     puntoVenta: 4,

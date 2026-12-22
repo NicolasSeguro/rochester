@@ -99,6 +99,7 @@ function montar(o: { maxAdjuntos?: number; maxBytes?: number; empresas?: { id: s
   const llamadasGuardar: number[] = [];
   const facturas = {
     cargarEmpresas: repo.cargarEmpresas,
+    cargarProveedores: repo.cargarProveedores,
     existeCae: repo.existeCae,
     facturasDeMensaje: repo.facturasDeMensaje,
     guardarFacturasDeMensaje: async (...a: Parameters<typeof repo.guardarFacturasDeMensaje>) => {

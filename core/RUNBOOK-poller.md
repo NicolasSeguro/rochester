@@ -46,17 +46,26 @@ Todo se corre desde `core/`. Los comandos y las variables de este documento est�
    ```bash
    npm run db:migrate
    ```
-2. **Seed** (idempotente: crea el tenant `TENANT_SLUG` y las 5 empresas):
+2. **Seed** (idempotente: crea el tenant `TENANT_SLUG` y las 5 empresas; en esta etapa solo `concept` queda `activo` para facturas):
    ```bash
    npm run seed
    ```
-3. **Preparar el CSV con TUS cuentas.** `autorizaciones.ejemplo.csv` solo trae direcciones `example.com`: si lo importás tal cual, ninguna cuenta real va a estar autorizada y el caso "aceptado" nunca ocurre. Copialo y reemplazá los emails por tus cuentas emisoras:
+3. **Padrón de proveedores de Concept** (primera etapa; el import es reutilizable para el resto):
+   ```bash
+   npm run db:migrate
+   npm run seed
+   npm run import:proveedores -- --empresa concept
+   # o desde la planilla oficial:
+   npm run import:proveedores -- --empresa concept --xlsx "/ruta/TABLA DE PROVEEDORES CQR (1).xlsx"
+   ```
+   Carga los 115 proveedores de `E. BALONGA SACIFI`, las 10 cuentas internas (normaliza `tesorería@` → `tesoreria@`) y los 3 emails directos de proveedor. `PATAGONIA CANDLES SRL` (código 375) entra **sin CUIT**. No carga `empresas.cuit` de Concept: ese faltante no frena la extracción IA; el control `empresa_por_cuit` queda en `warn` hasta que Rochester pase el CUIT.
+4. **Preparar el CSV con TUS cuentas.** `autorizaciones.ejemplo.csv` solo trae direcciones `example.com`: si lo importás tal cual, ninguna cuenta real va a estar autorizada y el caso "aceptado" nunca ocurre. Copialo y reemplazá los emails por tus cuentas emisoras:
    ```bash
    cp autorizaciones.ejemplo.csv mis-autorizaciones.csv
    ```
    - Dejá la cuenta emisora que va a figurar como autorizada. Si querés mostrar el caso "inactivo", agregá una segunda cuenta tuya (después se desactiva con SQL, ver abajo).
    - La dirección tiene que coincidir **exactamente** con el From del mail. El maestro se compara solo en minúsculas (el import guarda el email en minúsculas y el Gate compara en minúsculas): los puntos del nombre en Gmail y los `+alias` NO se normalizan, así que `ana.perez@gmail.com`, `anaperez@gmail.com` y `anaperez+x@gmail.com` son tres remitentes distintos.
-4. **Importar el maestro.** Sin filas acá, TODO remitente es "no autorizado".
+5. **Importar el maestro.** Sin filas acá, TODO remitente es "no autorizado". El import de proveedores ya carga las cuentas de Concept; este CSV sigue sirviendo para cuentas de prueba.
    ```bash
    npm run import:autorizaciones -- mis-autorizaciones.csv
    ```

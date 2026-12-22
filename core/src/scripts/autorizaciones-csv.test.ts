@@ -4,6 +4,12 @@ import { parsearAutorizacionesCsv } from "./autorizaciones-csv.js";
 const HEADER = "nombre,email,whatsapp,rubro,cc,tope_por_factura,tope_mensual";
 
 describe("parsearAutorizacionesCsv", () => {
+  it("normaliza tesorería con tilde a tesoreria", () => {
+    const r = parsearAutorizacionesCsv(`${HEADER}\nTesoreria,tesorería@rochester-hotel.com,,,,,`);
+    expect(r.errores).toEqual([]);
+    expect(r.filas[0]!.email).toBe("tesoreria@rochester-hotel.com");
+  });
+
   it("parsea una fila válida y normaliza el email a minúsculas", () => {
     const r = parsearAutorizacionesCsv(`${HEADER}\nAna Pérez,ANA@Example.com,+5491100000000,Limpieza,CC-10,150000.50,900000`);
     expect(r.errores).toEqual([]);

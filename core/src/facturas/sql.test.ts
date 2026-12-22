@@ -5,6 +5,7 @@ import { filaDePrueba } from "./repo-contrato.js";
 import {
   sqlBloquearMensaje,
   sqlCargarEmpresas,
+  sqlCargarProveedores,
   sqlExisteCae,
   sqlFacturasDeMensaje,
   sqlHayFacturasDeMensaje,
@@ -22,6 +23,14 @@ describe("sql de facturas", () => {
     expect(params).toEqual(["t1"]);
   });
 
+  it("cargarProveedores: padrón activo del tenant con emails agregados", () => {
+    const { sql, params } = compilar(sqlCargarProveedores("t1"));
+    expect(sql).toContain("from proveedores p");
+    expect(sql).toContain("proveedor_remitentes");
+    expect(sql).toContain("p.activo = true");
+    expect(params).toEqual(["t1"]);
+  });
+
   it("existeCae: tenant + cae como parámetros, con limit 1", () => {
     const { sql, params } = compilar(sqlExisteCae("t1", "123"));
     expect(norm(sql)).toBe("select 1 as existe from facturas where tenant_id = $1 and cae = $2 limit 1");
@@ -32,13 +41,13 @@ describe("sql de facturas", () => {
     const f = filaDePrueba("t1", { empresaId: "e1" });
     const { sql, params } = compilar(sqlInsertarFactura(f));
     const t = norm(sql);
-    expect(t).toContain("insert into facturas (tenant_id, mensaje_id, canal, remitente, empresa_id, clave_dedup, tipo, punta_venta, numero, cae, fecha_emision, fecha_vencimiento, neto, iva, total, moneda, estado, causal, raw_json)");
+    expect(t).toContain("insert into facturas (tenant_id, mensaje_id, canal, remitente, empresa_id, proveedor_id, clave_dedup, tipo, punta_venta, numero, cae, fecha_emision, fecha_vencimiento, neto, iva, total, moneda, estado, causal, raw_json)");
     expect(t).toContain("on conflict (tenant_id, clave_dedup) where clave_dedup is not null do nothing returning id");
-    expect(t).toContain("$11::timestamp, $12::timestamp, $13::numeric, $14::numeric, $15::numeric");
+    expect(t).toContain("$12::timestamp, $13::timestamp, $14::numeric, $15::numeric, $16::numeric");
     expect(t).not.toContain("undefined");
-    expect(params).toHaveLength(19);
+    expect(params).toHaveLength(20);
     expect(params).toEqual([
-      "t1", "msg-1", "email", "ana@prov.com", "e1", "30712345671|factura|A|00004|00012345", "factura A", 4, 12345,
+      "t1", "msg-1", "email", "ana@prov.com", "e1", null, "30712345671|factura|A|00004|00012345", "factura A", 4, 12345,
       "12345678901234", "2026-10-01T00:00:00.000Z", null, "100.00", "21.00", "121.00", "ARS",
       "en_espera", "pendiente_validacion_cqr", "{}",
     ]);
@@ -58,10 +67,10 @@ describe("sql de facturas", () => {
     const f = filaDePrueba("t1", { claveDedup: null, mensajeId: null, fechaEmision: null, neto: null, cae: null });
     const { params } = compilar(sqlInsertarFactura(f));
     expect(params.slice(0, 2)).toEqual(["t1", null]);
-    expect(params[5]).toBeNull();
-    expect(params[9]).toBeNull();
+    expect(params[6]).toBeNull();
     expect(params[10]).toBeNull();
-    expect(params[12]).toBeNull();
+    expect(params[11]).toBeNull();
+    expect(params[13]).toBeNull();
   });
 
   it("insertarControles: una sola sentencia acotada al tenant vía la factura, con on conflict do nothing", () => {

@@ -68,7 +68,7 @@ export type ResumenExtraccion = {
 export type DepsProcesarAdjuntos = {
   gmail: Pick<GmailPort, "descargarAdjunto">;
   extraer: (bytes: Buffer, mediaType: MediaTypeExtraible) => Promise<ResultadoExtraccion>;
-  facturas: Pick<FacturasRepo, "cargarEmpresas" | "existeCae" | "guardarFacturasDeMensaje" | "facturasDeMensaje">;
+  facturas: Pick<FacturasRepo, "cargarEmpresas" | "cargarProveedores" | "existeCae" | "guardarFacturasDeMensaje" | "facturasDeMensaje">;
   ahora(): Date;
   limites: { maxAdjuntos: number; maxBytes: number };
   cache: CacheExtraccion;
@@ -194,13 +194,19 @@ export async function procesarAdjuntosDeMensaje(
 
   if (comprobantes.length > 0) {
     const empresas = await facturas.cargarEmpresas(tenantId);
+    const proveedores = await facturas.cargarProveedores(tenantId);
     const ahora = deps.ahora();
     const remitente = extraerEmail(msg.from ?? "") ?? "desconocido";
     const filas: FilaFacturaConControles[] = [];
     for (const f of comprobantes) {
       const cae = normalizarCae(f.cae);
       const caeRepetido = cae !== null && (await facturas.existeCae(tenantId, cae));
-      const fila = construirFilaFactura(f, verificarFactura(f), { empresas, caeRepetido, ahora }, { tenantId, mensajeId, remitente, canal: "email" });
+      const fila = construirFilaFactura(
+        f,
+        verificarFactura(f),
+        { empresas, proveedores, remitente, caeRepetido, ahora },
+        { tenantId, mensajeId, remitente, canal: "email" },
+      );
       if (fila) filas.push(fila);
     }
     const r = await facturas.guardarFacturasDeMensaje(tenantId, mensajeId, filas);

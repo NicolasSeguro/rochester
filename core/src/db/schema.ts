@@ -163,26 +163,72 @@ export const syncState = pgTable(
 );
 
 // ─── Proveedores ──────────────────────────────────────────────────────────────
-// Espejo del maestro de CQR. Se sincroniza desde el espejo MySQL (Fase 2).
+// Padrón autorizado por empresa. Hoy se carga desde la planilla CQR; en Fase 2
+// se cruza con el espejo MySQL. `cuit` puede ser null (hay proveedores sin CUIT
+// en la planilla): no se inventa y el match posterior queda marcado.
 
-export const proveedores = pgTable("proveedores", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  tenantId: uuid("tenant_id")
-    .notNull()
-    .references(() => tenants.id),
-  cuit: text("cuit").notNull(),
-  nombre: text("nombre").notNull(),
-  emailAutorizacion: text("email_autorizacion"),
-  emailPago: text("email_pago"),
-  cbu: text("cbu"),
-  imputacion: text("imputacion"),
-  cc: text("cc"),
-  topePorFactura: numeric("tope_por_factura", { precision: 14, scale: 2 }),
-  topeMensual: numeric("tope_mensual", { precision: 14, scale: 2 }),
-  activo: boolean("activo").notNull().default(true),
-  creadoEn: timestamp("creado_en").notNull().defaultNow(),
-  actualizadoEn: timestamp("actualizado_en").notNull().defaultNow(),
-});
+export const proveedores = pgTable(
+  "proveedores",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id),
+    empresaId: uuid("empresa_id")
+      .notNull()
+      .references(() => empresas.id),
+    codigo: integer("codigo"),
+    cuit: text("cuit"),
+    nombre: text("nombre").notNull(),
+    emailAutorizacion: text("email_autorizacion"),
+    emailPago: text("email_pago"),
+    cbu: text("cbu"),
+    imputacion: text("imputacion"),
+    cc: text("cc"),
+    topePorFactura: numeric("tope_por_factura", { precision: 14, scale: 2 }),
+    topeMensual: numeric("tope_mensual", { precision: 14, scale: 2 }),
+    activo: boolean("activo").notNull().default(true),
+    creadoEn: timestamp("creado_en").notNull().defaultNow(),
+    actualizadoEn: timestamp("actualizado_en").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("proveedores_tenant_empresa_cuit_uq")
+      .on(t.tenantId, t.empresaId, t.cuit)
+      .where(sql`${t.cuit} is not null`),
+    uniqueIndex("proveedores_tenant_empresa_codigo_nombre_uq").on(
+      t.tenantId,
+      t.empresaId,
+      t.codigo,
+      sql`lower(${t.nombre})`,
+    ),
+    index("proveedores_tenant_cuit_idx").on(t.tenantId, t.cuit).where(sql`${t.cuit} is not null`),
+  ],
+);
+
+// Remitentes habilitados para UN proveedor (cuentas internas marcadas en la
+// planilla + email directo del proveedor cuando está informado).
+export const proveedorRemitentes = pgTable(
+  "proveedor_remitentes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id),
+    empresaId: uuid("empresa_id")
+      .notNull()
+      .references(() => empresas.id),
+    proveedorId: uuid("proveedor_id")
+      .notNull()
+      .references(() => proveedores.id),
+    email: text("email").notNull(),
+    origen: text("origen").notNull(), // interno | proveedor
+    creadoEn: timestamp("creado_en").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("proveedor_remitentes_proveedor_email_uq").on(t.proveedorId, sql`lower(${t.email})`),
+    index("proveedor_remitentes_tenant_email_idx").on(t.tenantId, sql`lower(${t.email})`),
+  ],
+);
 
 // ─── Facturas ─────────────────────────────────────────────────────────────────
 

@@ -16,7 +16,7 @@ export function crearExtraccion(o: {
   modelo: string;
   limites: { maxAdjuntos: number; maxBytes: number };
   gmail: Pick<GmailPort, "descargarAdjunto">;
-  facturas: Pick<FacturasRepo, "cargarEmpresas" | "existeCae" | "guardarFacturasDeMensaje" | "facturasDeMensaje">;
+  facturas: Pick<FacturasRepo, "cargarEmpresas" | "cargarProveedores" | "existeCae" | "guardarFacturasDeMensaje" | "facturasDeMensaje">;
   ahora: () => Date;
   log: LogMinimo;
 }) {

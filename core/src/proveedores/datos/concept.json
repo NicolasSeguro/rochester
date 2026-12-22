@@ -1,0 +1,1865 @@
+{
+  "fuente": "TABLA DE PROVEEDORES CQR (1).xlsx / hoja Consolidado",
+  "empresaSlug": "concept",
+  "razonSocialPlanilla": "E. BALONGA SACIFI",
+  "hotel": "Rochester Concept",
+  "proveedores": [
+    {
+      "codigo": 2,
+      "nombre": "AADI-CAPIF",
+      "cuit": "30574449967",
+      "emailProveedor": null,
+      "tipo": "ADM",
+      "condicionFiscal": "Exento",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 7,
+      "nombre": "AGUA Y SANEAMIENTOS AR",
+      "cuit": "30709565075",
+      "emailProveedor": null,
+      "tipo": "SER",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 21,
+      "nombre": "ASCENSORES GRAZIUSO",
+      "cuit": "30707694234",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 27,
+      "nombre": "BEATRIZ BACHNER",
+      "cuit": "27924148034",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 30,
+      "nombre": "CHANG, CHIH REN",
+      "cuit": "20945505274",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 31,
+      "nombre": "AMENITIES COMPANY SRL",
+      "cuit": "30717801802",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 32,
+      "nombre": "BENEGAS LYNCH & COCORU",
+      "cuit": "30712442227",
+      "emailProveedor": null,
+      "tipo": "RRHH",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 41,
+      "nombre": "BRITAM SA",
+      "cuit": "30598812701",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 45,
+      "nombre": "CALTERM S.R.L.",
+      "cuit": "30714135976",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 50,
+      "nombre": "RAMALLO, ALBERTO GUSTA",
+      "cuit": "20104247645",
+      "emailProveedor": null,
+      "tipo": "ADM",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 53,
+      "nombre": "CEAMSE TECNOLOGIA ECOL",
+      "cuit": "30577207190",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 55,
+      "nombre": "CENTRO DE DISTRIBUCION SU",
+      "cuit": "30709531960",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 58,
+      "nombre": "CERVECERIA Y MALTERIA QU",
+      "cuit": "33508358259",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 63,
+      "nombre": "CHUBB SEGUROS ARGENTIN",
+      "cuit": "30500016260",
+      "emailProveedor": null,
+      "tipo": "SEG",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 65,
+      "nombre": "CIHMAS S.R.L.",
+      "cuit": "30685804782",
+      "emailProveedor": null,
+      "tipo": "RRHH",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 72,
+      "nombre": "FUEGO NORTE S. R. L.",
+      "cuit": "30718186044",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 74,
+      "nombre": "CONTENEDORES HUGO S.A",
+      "cuit": "30689674751",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 78,
+      "nombre": "BERTOLA, CHRISTIAN",
+      "cuit": "20270856358",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 79,
+      "nombre": "CORREO OFICIAL DE LA REP",
+      "cuit": "30708574836",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 80,
+      "nombre": "BOTTARO, MARINA SUSANA",
+      "cuit": "27052011790",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 80,
+      "nombre": "CPS COMUICACIONES SA",
+      "cuit": "30696850972",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 81,
+      "nombre": "CUESTA Y CIA S.R.L.",
+      "cuit": "30548794451",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 81,
+      "nombre": "MUSTONI, FERNANDO CLAUD",
+      "cuit": "23283253309",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Monotributo",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 82,
+      "nombre": "D´AGOSTINO DANIEL SALVA",
+      "cuit": "30710146302",
+      "emailProveedor": null,
+      "tipo": "ADM",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 90,
+      "nombre": "DESPEGAR COM AR S A",
+      "cuit": "30701307115",
+      "emailProveedor": null,
+      "tipo": "COM",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "coordinacioncomercial@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gerenciacomercial@rochester-hotel.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 95,
+      "nombre": "DISTRIBUIDORA EL CRIOLLO",
+      "cuit": "30708879017",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 99,
+      "nombre": "DIXTER SA",
+      "cuit": "30504342200",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 105,
+      "nombre": "EL RABANITO LOCO DOS SA",
+      "cuit": "33708224079",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 110,
+      "nombre": "ELIAS SEBASTIAN MARTIN",
+      "cuit": "20345515195",
+      "emailProveedor": null,
+      "tipo": "COM",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "coordinacioncomercial@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gerenciacomercial@rochester-hotel.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 111,
+      "nombre": "EMPRESA DISTRIBUIDORA SU",
+      "cuit": "30655116512",
+      "emailProveedor": null,
+      "tipo": "SER",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 146,
+      "nombre": "GATE GOURMET ARGENTINA",
+      "cuit": "30570955388",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 157,
+      "nombre": "HERNAN A. TAPIA",
+      "cuit": "20106477214",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 159,
+      "nombre": "HERNAN SCALZONE",
+      "cuit": "20243750645",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 162,
+      "nombre": "HORECA S. R. L.",
+      "cuit": "30712096191",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 170,
+      "nombre": "CONTROL DE PLAGAS SUDA",
+      "cuit": "30718546334",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 173,
+      "nombre": "JUAN JOSE DITRI",
+      "cuit": "20083623471",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 176,
+      "nombre": "KORS, JOSE JAVIER",
+      "cuit": "20202517421",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 180,
+      "nombre": "FRESCO GOURMET S.R.L.",
+      "cuit": "30718658566",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 182,
+      "nombre": "LILIANA E. PALLADINO",
+      "cuit": "27171997580",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 195,
+      "nombre": "PANIFICADORA CASA DO CA",
+      "cuit": "30718377850",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 198,
+      "nombre": "METROGAS SA",
+      "cuit": "30657863676",
+      "emailProveedor": null,
+      "tipo": "SER",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 206,
+      "nombre": "MOTORES ELECTROMECANIC",
+      "cuit": "33711308429",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 209,
+      "nombre": "MURESCO S.A",
+      "cuit": "30522520086",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 220,
+      "nombre": "OTI ALIMENTOS SA",
+      "cuit": "33707336469",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 224,
+      "nombre": "PABLO GABRIEL ESPINOSA",
+      "cuit": "20225724955",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 235,
+      "nombre": "PINTURERIA DEL FONDO S.A",
+      "cuit": "30646127064",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 236,
+      "nombre": "PINTURERIAS REX S.A",
+      "cuit": "30646512952",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 240,
+      "nombre": "PRUDENCIAL SEGUROS",
+      "cuit": "30698953752",
+      "emailProveedor": null,
+      "tipo": "SEG",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 250,
+      "nombre": "DC LIMPIEZA DE CAMPANAS",
+      "cuit": "30717707202",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 251,
+      "nombre": "SAKER, BEDER JAVIER",
+      "cuit": "23289840389",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 265,
+      "nombre": "JOSE RAMON AREAN Y CIA S",
+      "cuit": "30538271310",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 266,
+      "nombre": "BIRRIEL VILLANI, ANILEGNA",
+      "cuit": "27961014897",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Monotributo",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 276,
+      "nombre": "SIS SOLUCIONES INTEGRALE",
+      "cuit": "30711930287",
+      "emailProveedor": null,
+      "tipo": "RRHH",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 281,
+      "nombre": "SOCIEDAD HOTELERA S.R.L.",
+      "cuit": "30711764107",
+      "emailProveedor": null,
+      "tipo": "COM",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "coordinacioncomercial@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gerenciacomercial@rochester-hotel.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 282,
+      "nombre": "SOCORRO MEDICO PRIVADO",
+      "cuit": "30612213417",
+      "emailProveedor": null,
+      "tipo": "RRHH",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 285,
+      "nombre": "GNA HOTEL SOLUTIONS ARG",
+      "cuit": "30718407067",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 286,
+      "nombre": "INSTALACIONES TERMOMEC",
+      "cuit": "30718161416",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 295,
+      "nombre": "BRESSAN, HERNAN",
+      "cuit": "20275926001",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 299,
+      "nombre": "PIRIZ, ANA ISABEL",
+      "cuit": "27251853539",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Monotributo",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 300,
+      "nombre": "TELEFÓNICA MÓVILES ARGE",
+      "cuit": "30678814357",
+      "emailProveedor": null,
+      "tipo": "SER",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 300,
+      "nombre": "PEREZ AQUINO, ALEJANDRO",
+      "cuit": "20131209607",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 304,
+      "nombre": "TOSTADERO PARANA SA",
+      "cuit": "30690799665",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 314,
+      "nombre": "VAZQUEZ S.A.C.I.E.I.",
+      "cuit": "30502551155",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 328,
+      "nombre": "BANCO CREDICOOP COOP. L",
+      "cuit": "30571421352",
+      "emailProveedor": null,
+      "tipo": "ADM",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 329,
+      "nombre": "BANCO DE GALICIA Y BUENO",
+      "cuit": "30500001735",
+      "emailProveedor": null,
+      "tipo": "ADM",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 339,
+      "nombre": "CQR SISTEMA S.R.L.",
+      "cuit": "30699011807",
+      "emailProveedor": null,
+      "tipo": "ADM",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 348,
+      "nombre": "GC GESTION COMPARTIDA S.",
+      "cuit": "30707419543",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 349,
+      "nombre": "MINOTTI, PABLO DAVID",
+      "cuit": "20224196270",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 350,
+      "nombre": "DAGOSTINO, DANIEL SALVA",
+      "cuit": "23117030989",
+      "emailProveedor": null,
+      "tipo": "ADM",
+      "condicionFiscal": "Monotributo",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 354,
+      "nombre": "VILLALBA, MELANIE ANDRE",
+      "cuit": "27331114109",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 355,
+      "nombre": "MSM ADVANCE SOLUTIONS S",
+      "cuit": "33709384479",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 356,
+      "nombre": "MARTINEZ, GONZALO",
+      "cuit": "23380483939",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 357,
+      "nombre": "EMPRENDIMIENTOS GARDI S",
+      "cuit": "30718118987",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 358,
+      "nombre": "CASA EL TUCUMANO S A",
+      "cuit": "30540920822",
+      "emailProveedor": null,
+      "tipo": "ADM",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 359,
+      "nombre": "BANCO DE LA NACION ARGE",
+      "cuit": "30500010912",
+      "emailProveedor": null,
+      "tipo": "ADM",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 360,
+      "nombre": "LONGHITANO, HUGO FRANC",
+      "cuit": "20103305137",
+      "emailProveedor": "ventas@frunch.com.ar",
+      "tipo": "OPE",
+      "condicionFiscal": "Monotributo",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "ventas@frunch.com.ar"
+      ]
+    },
+    {
+      "codigo": 360,
+      "nombre": "ROSENFELD, MARA",
+      "cuit": "27263534005",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Monotributo",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 361,
+      "nombre": "GRUPO MACROCOR S. A. S.",
+      "cuit": "30716194945",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 362,
+      "nombre": "HIERROS TORRENT S.A.",
+      "cuit": "30710804245",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 363,
+      "nombre": "MENA IMPORTER S.R.L.",
+      "cuit": "30718038517",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 365,
+      "nombre": "CAGNI FAZZIO, JUAN MARTIN",
+      "cuit": "20187781222",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 366,
+      "nombre": "BENS HOTELS GROUP S.R.L.",
+      "cuit": "30715428373",
+      "emailProveedor": "luciana@bens.com.ar",
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "luciana@bens.com.ar",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 366,
+      "nombre": "GASTRONOMIA EN MOVIMIE",
+      "cuit": "30709717541",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 367,
+      "nombre": "BANCO PATAGONIA SOCIED",
+      "cuit": "30500006613",
+      "emailProveedor": null,
+      "tipo": "ADM",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 368,
+      "nombre": "LIFE SEGUROS DE PERSONAS",
+      "cuit": "30500051546",
+      "emailProveedor": null,
+      "tipo": "SEG",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 369,
+      "nombre": "DELICIAS VEGETALES S. R. L.",
+      "cuit": "30719175003",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 370,
+      "nombre": "DEW",
+      "cuit": "30717682471",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Exento",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 371,
+      "nombre": "COMERCIAL ANTARTICA S.R.",
+      "cuit": "30717269663",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 373,
+      "nombre": "GAZAPO, JUAN JOSE",
+      "cuit": "20257755453",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 373,
+      "nombre": "PIRAGINE, ALFREDO ESTEBA",
+      "cuit": "20170830661",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 374,
+      "nombre": "CLEAR Y PACKAGIN S.A.",
+      "cuit": "30711478899",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 374,
+      "nombre": "MYBEDS SOCIEDAD ANONIM",
+      "cuit": "30714625167",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 375,
+      "nombre": "PATAGONIA CANDLES SRL",
+      "cuit": null,
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": null,
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 376,
+      "nombre": "POLO, ARIEL EDGARDO",
+      "cuit": "20277455359",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 378,
+      "nombre": "MJPS SRL",
+      "cuit": "30714644315",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 380,
+      "nombre": "LAURENZANO, MARTIN DAM",
+      "cuit": "20270471146",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Monotributo",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 381,
+      "nombre": "LONFOC SRL",
+      "cuit": "30716577038",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 388,
+      "nombre": "LENISA, CRISTIAN ARIEL",
+      "cuit": "23268858059",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 413,
+      "nombre": "BIDCOM SRL",
+      "cuit": "30711069360",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 414,
+      "nombre": "ALBA, ENRIQUE EDUARDO",
+      "cuit": "20149578014",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Monotributo",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 427,
+      "nombre": "ALLIATI, NICOLAS HORACIO",
+      "cuit": "20251876054",
+      "emailProveedor": null,
+      "tipo": "RRHH",
+      "condicionFiscal": "Monotributo",
+      "emailsAutorizados": [
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "rrhh@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com",
+        "wriccomini@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 429,
+      "nombre": "PALMA, MARTIN DARIO",
+      "cuit": "20261239885",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Monotributo",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 430,
+      "nombre": "LA CASA DEL CELULOIDE SR",
+      "cuit": "30528587700",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 431,
+      "nombre": "GARCIA, AGUSTIN GABRIEL",
+      "cuit": "20357291381",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 436,
+      "nombre": "ALMUNDO.COM SRL",
+      "cuit": "30659514628",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 439,
+      "nombre": "TINTORERIAS MAROB S.R.L.",
+      "cuit": "30718112490",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 440,
+      "nombre": "AZCOM SRL",
+      "cuit": "30709369896",
+      "emailProveedor": "azfacturas@azcom.com.ar",
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "azfacturas@azcom.com.ar",
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 440,
+      "nombre": "JEIFETZ, ISAIAS ABRAHAM",
+      "cuit": "20044203813",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 450,
+      "nombre": "D A C DISTRIBUIDORA ARGEN",
+      "cuit": "30535803710",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 462,
+      "nombre": "LASSIZUK, MARIANO PABLO",
+      "cuit": "20211510758",
+      "emailProveedor": null,
+      "tipo": "OPE",
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 463,
+      "nombre": "ESSENS SRL",
+      "cuit": "30714466557",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 500,
+      "nombre": "DASA METALURGICA S.R.L.",
+      "cuit": "30711977100",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 998,
+      "nombre": "SERVICIOS PARA LA HIGIENE",
+      "cuit": "30711585423",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 999,
+      "nombre": "LUSTROL ARGENTINA S. R. L.",
+      "cuit": "30538138009",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    },
+    {
+      "codigo": 1000,
+      "nombre": "FARIA, CARLOS WALTER",
+      "cuit": "20431079705",
+      "emailProveedor": null,
+      "tipo": null,
+      "condicionFiscal": "Responsable Inscripto",
+      "emailsAutorizados": [
+        "compras@rochester-hotel.com",
+        "danieldagostino@hotmail.com",
+        "gestiondeprocesos@rochester-hotel.com",
+        "msanguinetti@rochester-hotel.com",
+        "pagoaproveedores@rochester-hotel.com",
+        "tesoreria@rochester-hotel.com"
+      ]
+    }
+  ]
+}

@@ -45,6 +45,15 @@ describe("evaluarRemitente", () => {
     expect(r.decision).toBe("aceptar");
   });
 
+  it("acepta tesorería con tilde contra el maestro sin tilde", () => {
+    const r = evaluarRemitente({
+      from: "Tesoreria <tesorería@rochester-hotel.com>",
+      auth: verificado,
+      maestro: [{ email: "tesoreria@rochester-hotel.com", activo: true }],
+    });
+    expect(r.decision).toBe("aceptar");
+  });
+
   it("rebota a un remitente verificado que no está en el maestro", () => {
     expect(evaluarRemitente({ from: "x@desconocido.com", auth: verificado, maestro })).toEqual({
       decision: "rebotar",

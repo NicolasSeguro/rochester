@@ -1,3 +1,4 @@
+import { normalizarEmail } from "../emails/normalizar.js";
 import { remitenteVerificado, type AuthResults } from "./auth-results.js";
 
 export type Causal = "remitente_no_autorizado" | "remitente_inactivo" | "remitente_no_verificado";
@@ -45,7 +46,8 @@ export function evaluarRemitente(input: {
     return { decision: "ignorar", causal: "remitente_no_verificado" };
   }
 
-  const coincidencias = input.maestro.filter((m) => m.email?.trim().toLowerCase() === email);
+  const emailNorm = normalizarEmail(email);
+  const coincidencias = input.maestro.filter((m) => m.email != null && normalizarEmail(m.email) === emailNorm);
   if (coincidencias.length === 0) return { decision: "rebotar", causal: "remitente_no_autorizado" };
   if (!coincidencias.some((m) => m.activo)) return { decision: "rebotar", causal: "remitente_inactivo" };
 

@@ -31,15 +31,23 @@ try {
   for (const e of EMPRESAS) {
     await db
       .insert(empresas)
-      .values({ tenantId: tenant.id, slug: e.slug, nombre: e.nombre, cuit: e.cuit })
+      .values({
+        tenantId: tenant.id,
+        slug: e.slug,
+        nombre: e.nombre,
+        cuit: e.cuit,
+        activo: e.activaEnFacturas,
+      })
       .onConflictDoUpdate({
         target: [empresas.tenantId, empresas.slug],
-        // Solo el nombre: el CUIT NO se pisa (puede haberse cargado a mano cuando lo pase el cliente).
-        set: { nombre: e.nombre },
+        // El CUIT NO se pisa (puede haberse cargado a mano cuando lo pase el cliente).
+        set: { nombre: e.nombre, activo: e.activaEnFacturas },
       });
   }
 
+  const activas = EMPRESAS.filter((e) => e.activaEnFacturas).map((e) => e.slug);
   console.log(`Seed OK -> tenant "${tenant.slug}" (${tenant.id}) con ${EMPRESAS.length} empresas`);
+  console.log(`Facturas activas en esta etapa: ${activas.join(", ")}. CUIT de empresas sigue pendiente.`);
 } finally {
   await cerrar();
 }
