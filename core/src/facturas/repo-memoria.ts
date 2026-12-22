@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ControlFila, FilaFacturaConControles } from "../extraccion/decidir-factura.js";
-import { errorItemOtroMensaje, errorMensajeInexistente, errorOtroTenantFactura, type EmpresaRef, type FacturaDeMensaje, type FacturasRepo, type ResultadoGuardar } from "./repo.js";
+import { errorItemOtroMensaje, errorMensajeInexistente, errorOtroTenantFactura, type EmpresaRef, type FacturaDeMensaje, type FacturasRepo, type ProveedorRef, type ResultadoGuardar } from "./repo.js";
 
 export type FilaFacturaMemoria = FilaFacturaConControles & { id: string };
 
@@ -18,6 +18,7 @@ export type FacturasRepoMemoria = FacturasRepo & {
 export function crearFacturasRepoMemoria(
   semilla: {
     empresas?: Record<string, EmpresaRef[]>;
+    proveedores?: Record<string, ProveedorRef[]>;
     /** ids de mensaje que existen, por tenant. Si se omite, cualquier mensaje "existe". */
     mensajes?: Record<string, string[]>;
     antesDe?: (evento: "factura" | "controles") => void;
@@ -25,6 +26,7 @@ export function crearFacturasRepoMemoria(
 ): FacturasRepoMemoria {
   const guardadas: FilaFacturaMemoria[] = [];
   const empresas = semilla.empresas ?? {};
+  const proveedores = semilla.proveedores ?? {};
 
   /** Stagea y confirma al final: si algo lanza, no queda nada (atomicidad). */
   function insertar(tenantId: string, items: FilaFacturaConControles[]): ResultadoGuardar {
@@ -52,6 +54,10 @@ export function crearFacturasRepoMemoria(
   return {
     async cargarEmpresas(tenantId) {
       return (empresas[tenantId] ?? []).map((e) => ({ ...e }));
+    },
+
+    async cargarProveedores(tenantId) {
+      return (proveedores[tenantId] ?? []).map((p) => ({ ...p, emails: [...p.emails] }));
     },
 
     async existeCae(tenantId, cae) {

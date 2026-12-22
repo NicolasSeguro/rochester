@@ -3,6 +3,8 @@
  * Sin I/O: recibe el texto y devuelve filas válidas + errores por línea.
  */
 
+import { emailValido, normalizarEmail } from "../emails/normalizar.js";
+
 export const COLUMNAS_REQUERIDAS = [
   "nombre",
   "email",
@@ -29,7 +31,6 @@ export type ErrorCsv = { linea: number; mensaje: string };
 
 export type ResultadoCsv = { filas: FilaAutorizacion[]; errores: ErrorCsv[] };
 
-const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 const NUMERO_RE = /^\d+(\.\d{1,2})?$/;
 
 type Registro = { linea: number; celdas: string[]; error?: string };
@@ -182,7 +183,7 @@ export function parsearAutorizacionesCsv(texto: string): ResultadoCsv {
     const valor = (col: (typeof COLUMNAS_REQUERIDAS)[number]) => (celdas[idx[col]] ?? "").trim();
 
     const nombre = valor("nombre");
-    const email = valor("email").toLowerCase();
+    const email = normalizarEmail(valor("email"));
 
     if (nombre === "") {
       errores.push({ linea, mensaje: "nombre es obligatorio" });
@@ -192,7 +193,7 @@ export function parsearAutorizacionesCsv(texto: string): ResultadoCsv {
       errores.push({ linea, mensaje: "email es obligatorio (es la clave del upsert)" });
       continue;
     }
-    if (!EMAIL_RE.test(email)) {
+    if (!emailValido(email)) {
       errores.push({ linea, mensaje: `email inválido: "${email}"` });
       continue;
     }

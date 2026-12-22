@@ -11,6 +11,7 @@ import {
 import {
   sqlBloquearMensaje,
   sqlCargarEmpresas,
+  sqlCargarProveedores,
   sqlExisteCae,
   sqlFacturasDeMensaje,
   sqlHayFacturasDeMensaje,
@@ -56,6 +57,18 @@ export function crearFacturasRepoDrizzle(db: EjecutorTx): FacturasRepo {
     async cargarEmpresas(tenantId) {
       const rs = await filas(db, sqlCargarEmpresas(tenantId));
       return rs.map((r) => ({ id: String(r.id), cuit: (r.cuit as string | null) ?? null }));
+    },
+
+    async cargarProveedores(tenantId) {
+      const rs = await filas(db, sqlCargarProveedores(tenantId));
+      return rs.map((r) => ({
+        id: String(r.id),
+        empresaId: String(r.empresa_id),
+        cuit: (r.cuit as string | null) ?? null,
+        nombre: String(r.nombre),
+        codigo: r.codigo === null || r.codigo === undefined ? null : Number(r.codigo),
+        emails: Array.isArray(r.emails) ? (r.emails as unknown[]).map(String) : [],
+      }));
     },
 
     async existeCae(tenantId, cae) {

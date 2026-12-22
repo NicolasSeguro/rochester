@@ -37,9 +37,19 @@ function factura(over: Partial<FacturaExtraida> = {}): FacturaExtraida {
 
 const EMPRESA_A = { id: "e-a", cuit: "30-50001091-2" };
 const EMPRESA_B = { id: "e-b", cuit: "30-71234567-1" };
+const PROVEEDOR_A = {
+  id: "p-a",
+  empresaId: "e-a",
+  cuit: "30-71234567-1",
+  nombre: "Proveedor SA",
+  codigo: 10,
+  emails: ["ana@prov.com", "tesoreria@rochester-hotel.com"],
+};
 const AHORA = new Date("2026-10-05T12:00:00.000Z");
 const ctx = (over: Partial<CtxControles> = {}): CtxControles => ({
   empresas: [EMPRESA_A, EMPRESA_B],
+  proveedores: [PROVEEDOR_A],
+  remitente: "ana@prov.com",
   caeRepetido: false,
   ahora: AHORA,
   ...over,
@@ -165,6 +175,8 @@ describe("controlesDeFactura: nombres y forma", () => {
       "datos_comprobante",
       "empresa_por_cuit",
       "cae_repetido",
+      "proveedor_padron",
+      "remitente_del_proveedor",
     ]);
     expect(new Set(controles.map((c) => c.nombre)).size).toBe(controles.length);
     expect([...NOMBRES_CONTROL]).toEqual(controles.map((c) => c.nombre));
@@ -173,8 +185,9 @@ describe("controlesDeFactura: nombres y forma", () => {
 
   it("factura sana: todo ok", () => {
     const r = controlesDe(factura());
-    expect(r.controles.map((c) => c.resultado)).toEqual(Array(8).fill("ok"));
+    expect(r.controles.map((c) => c.resultado)).toEqual(Array(10).fill("ok"));
     expect(r.empresaId).toBe("e-a");
+    expect(r.proveedorId).toBe("p-a");
   });
 
   it("los controles de verificar se mapean con su resultado", () => {
@@ -360,6 +373,83 @@ describe("empresa_por_cuit", () => {
   });
 });
 
+describe("proveedor_padron y remitente_del_proveedor", () => {
+  it("sin padrón: warn y no cambia la causal pendiente_validacion_cqr", () => {
+    const r = controlesDe(factura(), ctx({ proveedores: [] }));
+    expect(r.controles.find((c) => c.nombre === "proveedor_padron")!.resultado).toBe("warn");
+    const fila = construirFilaFactura(factura(), verificarFactura(factura()), ctx({ proveedores: [] }), meta)!;
+    expect(fila.estado).toBe("en_espera");
+    expect(fila.causal).toBe("pendiente_validacion_cqr");
+    expect(fila.proveedorId).toBeNull();
+  });
+
+  it("CUIT emisor en el padrón y remitente habilitado: ok y proveedorId", () => {
+    const r = controlesDe(factura());
+    expect(r.proveedorId).toBe("p-a");
+    expect(r.controles.find((c) => c.nombre === "proveedor_padron")!.resultado).toBe("ok");
+    expect(r.controles.find((c) => c.nombre === "remitente_del_proveedor")!.resultado).toBe("ok");
+  });
+
+  it("normaliza tesorería con tilde al cruzar el remitente", () => {
+    const r = controlesDe(factura(), ctx({ remitente: "Tesorería@Rochester-Hotel.com" }));
+    expect(r.controles.find((c) => c.nombre === "remitente_del_proveedor")!.resultado).toBe("ok");
+  });
+
+  it("remitente del Gate 0 pero no habilitado para ESE proveedor: fail", () => {
+    const fila = construirFilaFactura(factura(), verificarFactura(factura()), ctx({ remitente: "compras@rochester-hotel.com" }), {
+      ...meta,
+      remitente: "compras@rochester-hotel.com",
+    })!;
+    expect(fila.estado).toBe("rechazada");
+    expect(fila.causal).toContain("remitente_del_proveedor");
+  });
+
+  it("CUIT emisor fuera del padrón: en_espera con causal proveedor_padron (alta manual)", () => {
+    const f = factura({ emisor: { cuit: "20-11111111-2", razon_social: "Nuevo" } });
+    const fila = construirFilaFactura(f, verificarFactura(f), ctx(), meta)!;
+    expect(fila.estado).toBe("en_espera");
+    expect(fila.causal).toBe("proveedor_padron,remitente_del_proveedor");
+    expect(fila.proveedorId).toBeNull();
+    expect(fila.controles.find((c) => c.nombre === "proveedor_padron")!.detalle).toContain("alta manual");
+  });
+
+  it("factura sin CUIT emisor: no rompe y deja causal clara", () => {
+    const f = factura({ emisor: { cuit: null, razon_social: "PATAGONIA CANDLES SRL" } });
+    const fila = construirFilaFactura(f, verificarFactura(f), ctx(), meta)!;
+    expect(fila.estado).toBe("rechazada");
+    expect(fila.causal).toContain("cuit_emisor");
+    expect(fila.controles.find((c) => c.nombre === "proveedor_padron")!.detalle).toContain("CUIT emisor ausente");
+  });
+
+  it("padrón con proveedor sin CUIT: el match avisa y no inventa el cruce", () => {
+    const f = factura({ emisor: { cuit: "30-71234567-1", razon_social: "Otro" } });
+    const padron = [
+      PROVEEDOR_A,
+      { id: "p-pc", empresaId: "e-a", cuit: null, nombre: "PATAGONIA CANDLES SRL", codigo: 375, emails: ["compras@rochester-hotel.com"] },
+    ];
+    const r = controlesDe(f, ctx({ proveedores: padron }));
+    expect(r.proveedorId).toBe("p-a");
+    const sinMatch = controlesDe(
+      factura({ emisor: { cuit: "20-11111111-2", razon_social: "PATAGONIA CANDLES SRL" } }),
+      ctx({ proveedores: padron }),
+    );
+    expect(sinMatch.controles.find((c) => c.nombre === "proveedor_padron")!.detalle).toContain("PATAGONIA CANDLES SRL");
+  });
+
+  it("empresas.cuit pendiente no bloquea el cruce del proveedor", () => {
+    const fila = construirFilaFactura(
+      factura(),
+      verificarFactura(factura()),
+      ctx({ empresas: [{ id: "e-a", cuit: null }] }),
+      meta,
+    )!;
+    expect(fila.empresaId).toBeNull();
+    expect(fila.proveedorId).toBe("p-a");
+    expect(fila.estado).toBe("en_espera");
+    expect(fila.controles.find((c) => c.nombre === "empresa_por_cuit")!.resultado).toBe("warn");
+  });
+});
+
 describe("cae_repetido", () => {
   it("warn si el CAE ya existe en otra factura del tenant, ok si no", () => {
     expect(porNombre(factura(), ctx({ caeRepetido: true })).cae_repetido!.resultado).toBe("warn");
@@ -438,8 +528,9 @@ describe("construirFilaFactura", () => {
       causal: "pendiente_validacion_cqr",
     });
     expect(JSON.parse(fila.rawJson)).toEqual(f);
-    expect(fila.controles).toHaveLength(8);
-    expect(new Set(fila.controles.map((x) => x.nombre)).size).toBe(8);
+    expect(fila.proveedorId).toBe("p-a");
+    expect(fila.controles).toHaveLength(10);
+    expect(new Set(fila.controles.map((x) => x.nombre)).size).toBe(10);
   });
 
   it("controles fallidos => rechazada con la causal", () => {

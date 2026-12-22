@@ -1,6 +1,6 @@
-import type { EmpresaRef, EstadoDecidido, FilaFacturaConControles } from "../extraccion/decidir-factura.js";
+import type { EmpresaRef, EstadoDecidido, FilaFacturaConControles, ProveedorRef } from "../extraccion/decidir-factura.js";
 
-export type { EmpresaRef };
+export type { EmpresaRef, ProveedorRef };
 
 export type FacturaGuardada = { id: string; claveDedup: string | null };
 export type FacturaDuplicada = { claveDedup: string };
@@ -16,6 +16,8 @@ export type FacturaDeMensaje = {
 export interface FacturasRepo {
   /** Empresas activas del tenant (id + cuit, que hoy puede ser null). Alimenta el control empresa_por_cuit. */
   cargarEmpresas(tenantId: string): Promise<EmpresaRef[]>;
+  /** Padrón activo del tenant, con los emails habilitados por proveedor. */
+  cargarProveedores(tenantId: string): Promise<ProveedorRef[]>;
   /** ¿Hay otra factura del tenant con ese CAE (ya normalizado)? Alimenta el control cae_repetido. */
   existeCae(tenantId: string, cae: string): Promise<boolean>;
   /**

@@ -1,3 +1,4 @@
+import { normalizarEmail } from "../emails/normalizar.js";
 import { limpiarCadenas, limpiarTexto } from "./limpiar-cadenas.js";
 import type { FacturaExtraida } from "./schema.js";
 import { claveDedup, normalizarCuit, type Control, type Verificacion } from "./verificar.js";
@@ -22,8 +23,22 @@ export type ResultadoDb = "ok" | "fail" | "warn";
 export type ControlFila = { nombre: string; resultado: ResultadoDb; detalle: string };
 export type EstadoDecidido = "en_espera" | "rechazada";
 export type EmpresaRef = { id: string; cuit: string | null };
+export type ProveedorRef = {
+  id: string;
+  empresaId: string;
+  cuit: string | null;
+  nombre: string;
+  codigo: number | null;
+  emails: string[];
+};
 /** `ahora` se inyecta (reloj fijo en tests): la plausibilidad de fechas no puede depender de Date.now() dentro de una función pura. */
-export type CtxControles = { empresas: EmpresaRef[]; caeRepetido: boolean; ahora: Date };
+export type CtxControles = {
+  empresas: EmpresaRef[];
+  proveedores?: ProveedorRef[];
+  remitente?: string;
+  caeRepetido: boolean;
+  ahora: Date;
+};
 export type MetaFactura = { tenantId: string; mensajeId: string | null; remitente: string; canal: "email" | "whatsapp" };
 
 export const CAUSAL_PENDIENTE_CQR = "pendiente_validacion_cqr";
@@ -39,6 +54,8 @@ export const NOMBRES_CONTROL = [
   "datos_comprobante",
   "empresa_por_cuit",
   "cae_repetido",
+  "proveedor_padron",
+  "remitente_del_proveedor",
 ] as const;
 
 // ─── Conversores exactos ──────────────────────────────────────────────────────
@@ -230,14 +247,113 @@ function resolverEmpresa(f: FacturaExtraida, empresas: EmpresaRef[]): { control:
   return { control: ctl("empresa_por_cuit", "fail", "El CUIT receptor no pertenece a ninguna empresa del grupo."), empresaId: null };
 }
 
+function padronSinCuit(proveedores: ProveedorRef[]): ProveedorRef[] {
+  return proveedores.filter((p) => normalizarCuit(p.cuit) === null);
+}
+
+function resolverProveedor(
+  f: FacturaExtraida,
+  ctx: CtxControles,
+  empresaId: string | null,
+): { control: ControlFila; proveedorId: string | null; match: ProveedorRef | null; padronCargado: boolean } {
+  const padron = ctx.proveedores ?? [];
+  if (padron.length === 0) {
+    return {
+      control: ctl("proveedor_padron", "warn", "Padrón de proveedores no cargado: no se cruza el CUIT emisor."),
+      proveedorId: null,
+      match: null,
+      padronCargado: false,
+    };
+  }
+
+  const sinCuit = padronSinCuit(padron);
+  const avisoSinCuit =
+    sinCuit.length === 0
+      ? ""
+      : ` El padrón tiene ${sinCuit.length} proveedor(es) sin CUIT (${sinCuit
+          .slice(0, 3)
+          .map((p) => p.nombre)
+          .join(", ")}${sinCuit.length > 3 ? ", …" : ""}): no se pueden matchear por CUIT.`;
+
+  const emisor = normalizarCuit(f.emisor.cuit);
+  if (emisor === null) {
+    return {
+      control: ctl(
+        "proveedor_padron",
+        "warn",
+        `CUIT emisor ausente: no se puede cruzar contra el padrón autorizado.${avisoSinCuit}`,
+      ),
+      proveedorId: null,
+      match: null,
+      padronCargado: true,
+    };
+  }
+
+  const ambito = empresaId === null ? padron : padron.filter((p) => p.empresaId === empresaId);
+  const coincidencias = ambito.filter((p) => normalizarCuit(p.cuit) === emisor);
+  if (coincidencias.length === 1) {
+    const p = coincidencias[0]!;
+    return {
+      control: ctl("proveedor_padron", "ok", `CUIT emisor coincide con ${p.nombre} (código ${p.codigo ?? "s/d"}).`),
+      proveedorId: p.id,
+      match: p,
+      padronCargado: true,
+    };
+  }
+  if (coincidencias.length > 1) {
+    return {
+      control: ctl("proveedor_padron", "warn", "El CUIT emisor coincide con más de un proveedor del padrón: revisar."),
+      proveedorId: null,
+      match: null,
+      padronCargado: true,
+    };
+  }
+  return {
+    control: ctl(
+      "proveedor_padron",
+      "warn",
+      `CUIT emisor ${emisor} no está en el padrón autorizado: queda en espera para alta manual.${avisoSinCuit}`,
+    ),
+    proveedorId: null,
+    match: null,
+    padronCargado: true,
+  };
+}
+
+function controlRemitenteProveedor(
+  match: ProveedorRef | null,
+  padronCargado: boolean,
+  remitente: string | undefined,
+): ControlFila {
+  if (!padronCargado) {
+    return ctl("remitente_del_proveedor", "warn", "Sin padrón: no se cruza el remitente con el proveedor.");
+  }
+  if (match === null) {
+    return ctl("remitente_del_proveedor", "warn", "Sin proveedor matcheado: no se valida el remitente contra ese padrón.");
+  }
+  if (!remitente) {
+    return ctl("remitente_del_proveedor", "fail", "Remitente ausente: no se puede validar contra las cuentas del proveedor.");
+  }
+  const email = normalizarEmail(remitente);
+  const habilitados = match.emails.map(normalizarEmail);
+  return habilitados.includes(email)
+    ? ctl("remitente_del_proveedor", "ok", `Remitente ${email} autorizado para ${match.nombre}.`)
+    : ctl(
+        "remitente_del_proveedor",
+        "fail",
+        `Remitente ${email} no está autorizado para ${match.nombre}.`,
+      );
+}
+
 export function controlesDeFactura(
   f0: FacturaExtraida,
   v: Verificacion,
   ctx: CtxControles,
-): { controles: ControlFila[]; empresaId: string | null } {
+): { controles: ControlFila[]; empresaId: string | null; proveedorId: string | null } {
   const f = limpiarCadenas(f0);
   const { valores, invalidos } = convertirImportes(f);
   const empresa = resolverEmpresa(f, ctx.empresas);
+  const proveedor = resolverProveedor(f, ctx, empresa.empresaId);
   const controles: ControlFila[] = [
     { nombre: "sumas", ...mapearControl(v.sumas) },
     { nombre: "cuit_emisor", ...mapearControl(v.cuitEmisor) },
@@ -249,21 +365,41 @@ export function controlesDeFactura(
     ctx.caeRepetido
       ? ctl("cae_repetido", "warn", "El CAE ya figura en otra factura de este tenant: posible duplicado con la clave mal leída.")
       : ctl("cae_repetido", "ok", "CAE no registrado en otra factura."),
+    proveedor.control,
+    controlRemitenteProveedor(proveedor.match, proveedor.padronCargado, ctx.remitente),
   ];
-  return { controles, empresaId: empresa.empresaId };
+  return { controles, empresaId: empresa.empresaId, proveedorId: proveedor.proveedorId };
 }
 
 // ─── Decisión ─────────────────────────────────────────────────────────────────
 
 const ORDEN = new Map<string, number>(NOMBRES_CONTROL.map((n, i) => [n, i]));
 
+const AVISOS_PADRON = new Set(["proveedor_padron", "remitente_del_proveedor"]);
+
+function avisoPadronRelevante(c: { nombre: string; resultado: ResultadoDb; detalle?: string }): boolean {
+  if (c.resultado !== "warn" || !AVISOS_PADRON.has(c.nombre)) return false;
+  const d = c.detalle ?? "";
+  return !d.includes("no cargado") && !d.includes("Sin padrón");
+}
+
 /** fail => rechazada (causal = nombres fallidos, orden canónico). Si no, en_espera. warn nunca rechaza. */
-export function decidirEstado(controles: { nombre: string; resultado: ResultadoDb }[]): {
+export function decidirEstado(controles: { nombre: string; resultado: ResultadoDb; detalle?: string }[]): {
   estado: EstadoDecidido;
   causal: string;
 } {
   const fallidos = [...new Set(controles.filter((c) => c.resultado === "fail").map((c) => c.nombre))];
-  if (fallidos.length === 0) return { estado: "en_espera", causal: CAUSAL_PENDIENTE_CQR };
+  if (fallidos.length === 0) {
+    const avisos = [...new Set(controles.filter(avisoPadronRelevante).map((c) => c.nombre))];
+    if (avisos.length > 0) {
+      avisos.sort((a, b) => {
+        const [oa, ob] = [ORDEN.get(a) ?? Infinity, ORDEN.get(b) ?? Infinity];
+        return oa !== ob ? (oa < ob ? -1 : 1) : a < b ? -1 : a > b ? 1 : 0;
+      });
+      return { estado: "en_espera", causal: avisos.join(",") };
+    }
+    return { estado: "en_espera", causal: CAUSAL_PENDIENTE_CQR };
+  }
   fallidos.sort((a, b) => {
     const [oa, ob] = [ORDEN.get(a) ?? Infinity, ORDEN.get(b) ?? Infinity];
     return oa !== ob ? (oa < ob ? -1 : 1) : a < b ? -1 : a > b ? 1 : 0;
@@ -279,6 +415,7 @@ export type FilaFactura = {
   canal: "email" | "whatsapp";
   remitente: string;
   empresaId: string | null;
+  proveedorId: string | null;
   claveDedup: string | null;
   /** `tipo` de la extracción + letra si hay ("factura A"). El detalle completo queda en rawJson. */
   tipo: string;
@@ -307,7 +444,8 @@ export function construirFilaFactura(
   if (!f0.es_comprobante) return null;
   // Defensa en profundidad: aunque quien llame se saltee extraerFacturasDeBytes, nada con NUL llega a la DB.
   const f = limpiarCadenas(f0);
-  const { controles, empresaId } = controlesDeFactura(f, v, ctx);
+  const ctxConRemitente = { ...ctx, remitente: ctx.remitente ?? meta.remitente };
+  const { controles, empresaId, proveedorId } = controlesDeFactura(f, v, ctxConRemitente);
   const { estado, causal } = decidirEstado(controles);
   const { valores } = convertirImportes(f);
   return {
@@ -316,6 +454,7 @@ export function construirFilaFactura(
     canal: meta.canal,
     remitente: meta.remitente,
     empresaId,
+    proveedorId,
     claveDedup: claveDedup(f),
     tipo: f.letra ? `${f.tipo} ${f.letra}` : f.tipo,
     puntoVenta: f.punto_venta === null ? null : aEnteroPositivo(f.punto_venta),

@@ -16,6 +16,7 @@
     "db:studio": "drizzle-kit studio",
     "seed": "tsx src/scripts/seed-dev.ts",
     "import:autorizaciones": "tsx src/scripts/importar-autorizaciones.ts",
+    "import:proveedores": "tsx src/scripts/importar-proveedores.ts",
     "gmail:auth": "tsx src/scripts/gmail-auth.ts",
     "typecheck": "tsc --noEmit",
     "grupos:convertir": "tsx src/scripts/grupos-convertir.ts",

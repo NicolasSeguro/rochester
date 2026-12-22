@@ -12,6 +12,15 @@ const iso = (d: Date | null) => (d === null ? null : d.toISOString());
 export const sqlCargarEmpresas = (tenantId: string): SQL =>
   sql`select id, cuit from empresas where tenant_id = ${tenantId} and activo = true order by creado_en, id`;
 
+export const sqlCargarProveedores = (tenantId: string): SQL => sql`
+  select p.id, p.empresa_id, p.cuit, p.nombre, p.codigo,
+    coalesce(array_agg(r.email) filter (where r.email is not null), '{}') as emails
+  from proveedores p
+  left join proveedor_remitentes r on r.proveedor_id = p.id
+  where p.tenant_id = ${tenantId} and p.activo = true
+  group by p.id, p.empresa_id, p.cuit, p.nombre, p.codigo
+  order by p.creado_en, p.id`;
+
 /** `cae = $2` implica `cae is not null`: el planner puede usar el índice parcial facturas_tenant_cae_idx. */
 export const sqlExisteCae = (tenantId: string, cae: string): SQL =>
   sql`select 1 as existe from facturas where tenant_id = ${tenantId} and cae = ${cae} limit 1`;
@@ -22,8 +31,8 @@ export const sqlExisteCae = (tenantId: string, cae: string): SQL =>
  * Una fila con clave_dedup null no cae en el índice parcial: siempre se inserta. Sin fila en `returning` = duplicada.
  */
 export const sqlInsertarFactura = (f: FilaFactura): SQL => sql`
-  insert into facturas (tenant_id, mensaje_id, canal, remitente, empresa_id, clave_dedup, tipo, punta_venta, numero, cae, fecha_emision, fecha_vencimiento, neto, iva, total, moneda, estado, causal, raw_json)
-  values (${f.tenantId}, ${f.mensajeId}, ${f.canal}, ${f.remitente}, ${f.empresaId}, ${f.claveDedup}, ${f.tipo}, ${f.puntoVenta}, ${f.numero}, ${f.cae}, ${iso(f.fechaEmision)}::timestamp, ${iso(f.fechaVencimiento)}::timestamp, ${f.neto}::numeric, ${f.iva}::numeric, ${f.total}::numeric, ${f.moneda}, ${f.estado}, ${f.causal}, ${f.rawJson})
+  insert into facturas (tenant_id, mensaje_id, canal, remitente, empresa_id, proveedor_id, clave_dedup, tipo, punta_venta, numero, cae, fecha_emision, fecha_vencimiento, neto, iva, total, moneda, estado, causal, raw_json)
+  values (${f.tenantId}, ${f.mensajeId}, ${f.canal}, ${f.remitente}, ${f.empresaId}, ${f.proveedorId}, ${f.claveDedup}, ${f.tipo}, ${f.puntoVenta}, ${f.numero}, ${f.cae}, ${iso(f.fechaEmision)}::timestamp, ${iso(f.fechaVencimiento)}::timestamp, ${f.neto}::numeric, ${f.iva}::numeric, ${f.total}::numeric, ${f.moneda}, ${f.estado}, ${f.causal}, ${f.rawJson})
   on conflict (tenant_id, clave_dedup) where clave_dedup is not null do nothing
   returning id`;
 
