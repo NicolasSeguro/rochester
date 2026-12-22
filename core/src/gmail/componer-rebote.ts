@@ -93,11 +93,16 @@ function decodificarPalabras(texto: string): string {
   });
 }
 
-/** Asunto de la respuesta: sin CR/LF ni control, truncado, y encoded-word UTF-8 si no es ASCII. */
-function codificarAsunto(original: string | null): string {
+/** Asunto visible de la respuesta (sin encoded-word ni folding). */
+export function asuntoVisibleRebote(original: string | null): string {
   const limpio = Array.from(colapsar(decodificarPalabras(original ?? ""))).slice(0, MAX_ASUNTO).join("").trim();
   const base = limpio === "" ? "(sin asunto)" : limpio;
-  const completo = /^re:/i.test(base) ? base : `Re: ${base}`;
+  return /^re:/i.test(base) ? base : `Re: ${base}`;
+}
+
+/** Asunto de la respuesta: sin CR/LF ni control, truncado, y encoded-word UTF-8 si no es ASCII. */
+function codificarAsunto(original: string | null): string {
+  const completo = asuntoVisibleRebote(original);
   if (/^[\x20-\x7e]*$/.test(completo)) return plegarAscii(completo);
 
   // RFC 2047: palabras de <= 75 chars, partidas por code point (nunca en medio de un carácter multibyte).
@@ -177,8 +182,6 @@ export function componerRebote(e: EntradaRebote): RespuestaSaliente {
   if (causal === "remitente_no_verificado") {
     throw new Error("No se responde a remitentes no verificados (remitente_no_verificado): riesgo de backscatter");
   }
-  const lineasCuerpo = cuerpoPorCausal(e.causal);
-
   const para = extraerEmail(e.from);
   if (!para || !ASCII_IMPRIMIBLE.test(para) || !EMAIL_ESTRICTO.test(para)) {
     throw new DestinatarioNoRespondibleError("No se pudo determinar un destinatario único y válido desde el From original", "invalido");
@@ -190,16 +193,7 @@ export function componerRebote(e: EntradaRebote): RespuestaSaliente {
     throw new DestinatarioNoRespondibleError("No se responde a direcciones automáticas (mailer-daemon, postmaster, no-reply)", "automatico");
   }
 
-  const contacto = colapsar(e.contactoSoporte ?? "").slice(0, 200);
-  const cuerpo = [
-    ...lineasCuerpo,
-    "",
-    "Si necesitás enviar facturas, comunicate con la persona o el área que administra tu relación con el grupo para que revisen tu habilitación.",
-    ...(contacto ? ["", `Contacto: ${contacto}`] : []),
-    "",
-    "Este mensaje fue generado automáticamente.",
-    "",
-  ].join("\r\n");
+  const cuerpo = cuerpoVisibleRebote(e.causal, e.contactoSoporte).replace(/\n/g, "\r\n");
 
   const headers = [
     `From: ${desde}`,
@@ -216,4 +210,69 @@ export function componerRebote(e: EntradaRebote): RespuestaSaliente {
 
   const mensaje = `${headers.join("\r\n")}\r\n\r\n${base64En76(cuerpo)}\r\n`;
   return { threadId: e.threadId, raw: Buffer.from(mensaje, "utf8").toString("base64url") };
+}
+
+export type VistaPreviaRebote = {
+  destinatario: string;
+  asunto: string;
+  cuerpo: string;
+};
+
+function cuerpoVisibleRebote(causal: CausalRebotable, contactoSoporte?: string): string {
+  const contacto = colapsar(contactoSoporte ?? "").slice(0, 200);
+  return [
+    ...cuerpoPorCausal(causal),
+    "",
+    "Si necesitás enviar facturas, comunicate con la persona o el área que administra tu relación con el grupo para que revisen tu habilitación.",
+    ...(contacto ? ["", `Contacto: ${contacto}`] : []),
+    "",
+    "Este mensaje fue generado automáticamente.",
+    "",
+  ].join("\n");
+}
+
+/**
+ * Texto que se le respondería al remitente, sin armar el MIME ni enviar nada.
+ * Sirve para persistir la vista previa en dry-run y para reconstruir filas viejas.
+ */
+export function vistaPreviaRebote(e: {
+  causal: Causal;
+  from: string;
+  asunto: string | null;
+  contactoSoporte?: string;
+}): VistaPreviaRebote {
+  if (e.causal === "remitente_no_verificado") {
+    throw new Error("No se responde a remitentes no verificados (remitente_no_verificado): riesgo de backscatter");
+  }
+  const para = extraerEmail(e.from);
+  if (!para || !ASCII_IMPRIMIBLE.test(para) || !EMAIL_ESTRICTO.test(para)) {
+    throw new DestinatarioNoRespondibleError("No se pudo determinar un destinatario único y válido desde el From original", "invalido");
+  }
+  if (LOCAL_AUTOMATICO.test(para.slice(0, para.lastIndexOf("@")))) {
+    throw new DestinatarioNoRespondibleError("No se responde a direcciones automáticas (mailer-daemon, postmaster, no-reply)", "automatico");
+  }
+  return {
+    destinatario: para,
+    asunto: asuntoVisibleRebote(e.asunto),
+    cuerpo: cuerpoVisibleRebote(e.causal, e.contactoSoporte),
+  };
+}
+
+/** Decodifica el `raw` de `componerRebote` a destinatario, asunto y cuerpo legibles. */
+export function decodificarVistaPrevia(raw: string): VistaPreviaRebote {
+  const rawMsg = Buffer.from(raw, "base64url").toString("utf8");
+  const corte = rawMsg.indexOf("\r\n\r\n");
+  if (corte < 0) throw new Error("rebote ilegible: falta el cuerpo");
+  const headers = rawMsg.slice(0, corte).split("\r\n");
+  const valor = (nombre: string) => {
+    const i = headers.findIndex((h) => h.toLowerCase().startsWith(nombre.toLowerCase() + ":"));
+    if (i < 0) return "";
+    let v = headers[i]!.slice(nombre.length + 1).trim();
+    for (let j = i + 1; j < headers.length && /^[ \t]/.test(headers[j]!); j++) v += headers[j];
+    return v.replace(/\?=\s+=\?/g, "?==?").replace(/=\?UTF-8\?B\?([A-Za-z0-9+/=]+)\?=/g, (_m, b64: string) =>
+      Buffer.from(b64, "base64").toString("utf8"),
+    );
+  };
+  const cuerpo = Buffer.from(rawMsg.slice(corte + 4).replace(/\r\n/g, ""), "base64").toString("utf8").replace(/\r\n/g, "\n");
+  return { destinatario: valor("To"), asunto: valor("Subject"), cuerpo };
 }

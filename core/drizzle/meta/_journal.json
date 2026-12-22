@@ -43,6 +43,13 @@
       "when": 1797968636058,
       "tag": "0005_concept_proveedores",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797970050411,
+      "tag": "0006_respuesta_preview",
+      "breakpoints": true
     }
   ]
 }

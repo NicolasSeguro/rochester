@@ -114,6 +114,12 @@ describe("e2e Gate 0: Gmail falso -> adapter -> poller -> gate -> repo en memori
       motivoIgnorado: "dry_run",
       reboteEnviadoEn: null,
     });
+    expect(f.repo.fila("m1")?.respuestaPreview).toMatchObject({
+      tipo: "rebote",
+      dryRun: true,
+      enviado: false,
+    });
+    expect(f.repo.fila("m1")?.respuestaPreview?.cuerpo).toContain("NO fue procesada");
     // La decisión queda registrada en el log (visible en el video).
     expect(f.logs.info).toContainEqual(expect.objectContaining({ accion: "rebotar", causal: "remitente_no_autorizado", dryRun: true }));
   });

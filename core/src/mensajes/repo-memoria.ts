@@ -9,6 +9,7 @@ import {
   type CambiosMensaje,
   type EstadoMensaje,
   type MensajesRepo,
+  type RespuestaPreview,
 } from "./repo.js";
 
 export type FilaMensaje = {
@@ -26,6 +27,7 @@ export type FilaMensaje = {
   error: string | null;
   extraccionResultado: string | null;
   extraccionResumen: Record<string, unknown> | null;
+  respuestaPreview: RespuestaPreview | null;
 };
 
 export type MensajesRepoMemoria = MensajesRepo & {
@@ -80,6 +82,7 @@ export function crearMensajesRepoMemoria(
         error: null,
         extraccionResultado: null,
         extraccionResumen: null,
+        respuestaPreview: null,
       };
       porGmailId.set(fila.gmailMessageId, fila);
       porId.set(fila.id, fila);
@@ -112,6 +115,7 @@ export function crearMensajesRepoMemoria(
       if (c.reboteEnviadoEn !== undefined) f.reboteEnviadoEn = c.reboteEnviadoEn;
       if (c.extraccionResultado !== undefined) f.extraccionResultado = c.extraccionResultado;
       if (c.extraccionResumen !== undefined) f.extraccionResumen = c.extraccionResumen;
+      if (c.respuestaPreview !== undefined) f.respuestaPreview = c.respuestaPreview;
       if (c.error !== undefined) f.error = c.error === null ? null : c.error.slice(0, MAX_LARGO_ERROR);
     },
 

@@ -1,0 +1,1 @@
+ALTER TABLE "mensajes_entrantes" ADD COLUMN "respuesta_preview" jsonb;

@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Rochester · Facturas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#F6F0E6; --panel:#FFFBF5; --ink:#1C1915; --muted:#6F675C;
+    --line:#E6DCCB; --line-strong:#D4C6B0;
+    --accent:#F04E0F; --accent-soft:#FDE8DF;
+    --ok:#2E7D5B; --ok-soft:#E4F1EA;
+    --wait:#B7791F; --wait-soft:#FaF0DC;
+    --no:#C0392B; --no-soft:#F8E4E1;
+    --info:#3D5A73; --info-soft:#E7EEF3;
+    --radius:14px; --shadow:0 1px 2px rgba(28,25,21,.05),0 10px 28px rgba(28,25,21,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:"DM Sans",system-ui,sans-serif;font-size:15px;line-height:1.5}
+  button,input,select{font-family:inherit}
+  button{cursor:pointer}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 80px}
+  header{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-bottom:18px}
+  .brand{font-family:"Bebas Neue",sans-serif;font-size:34px;letter-spacing:.6px;line-height:1}
+  .brand span{color:var(--accent)}
+  .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  h1{font-family:"Bebas Neue",sans-serif;font-size:42px;letter-spacing:.4px;margin:0 0 6px}
+  .lead{color:var(--muted);margin:0 0 18px}
+  .banner{border-radius:var(--radius);padding:12px 16px;margin-bottom:16px;font-size:14px}
+  .banner.dry{background:var(--wait-soft);border:1px solid #E6C98A;color:#7A5410}
+  .banner.live{background:var(--no-soft);border:1px solid #E3B2AC;color:#8A2A20}
+  .banner.off{background:var(--info-soft);border:1px solid #C5D4E0;color:var(--info)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .login{padding:22px;max-width:560px}
+  .login label{display:block;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin:12px 0 6px}
+  .login input{width:100%;border:1px solid var(--line-strong);border-radius:10px;padding:10px 12px;background:#fff}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .btn{border:0;background:var(--accent);color:#fff;border-radius:10px;padding:10px 16px;font-weight:600}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line-strong)}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+  .kpi .lbl{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+  .kpi .num{font-family:"Bebas Neue",sans-serif;font-size:34px;line-height:1.1}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+  .fbtn{border:1px solid var(--line-strong);background:var(--panel);border-radius:20px;padding:7px 14px;color:var(--muted)}
+  .fbtn.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);padding:12px 14px;border-bottom:1px solid var(--line)}
+  td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr.click{cursor:pointer}
+  tr.click:hover{background:#FBF6EE}
+  .pill{display:inline-block;align-self:start;height:fit-content;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;line-height:1.3}
+  .pill.ok{background:var(--ok-soft);color:var(--ok)}
+  .pill.wait{background:var(--wait-soft);color:var(--wait)}
+  .pill.no{background:var(--no-soft);color:var(--no)}
+  .pill.info{background:var(--info-soft);color:var(--info)}
+  .muted{color:var(--muted)}
+  .mono{font-family:"DM Mono",monospace;font-size:12.5px}
+  .empty{padding:28px;text-align:center;color:var(--muted)}
+  .modal{position:fixed;inset:0;background:rgba(28,25,21,.38);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+  .modal.show{display:flex}
+  .modal-card{background:var(--panel);width:min(860px,100%);border-radius:16px;border:1px solid var(--line);box-shadow:var(--shadow)}
+  .modal-h{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+  .modal-h h3{margin:0;font-size:18px}
+  .modal-h .x{margin-left:auto;border:1px solid var(--line);background:#fff;border-radius:8px;width:32px;height:32px}
+  .modal-b{padding:18px}
+  .block{margin-bottom:18px}
+  .block h4{margin:0 0 8px;font-size:13px;letter-spacing:.7px;text-transform:uppercase;color:var(--muted)}
+  .checks{display:grid;gap:8px}
+  .check{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:start;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .preview{background:#fff;border:1px dashed var(--line-strong);border-radius:12px;padding:14px}
+  .preview .meta{display:grid;gap:6px;margin-bottom:10px}
+  pre{white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-family:"DM Mono",monospace;font-size:12px}
+  .err{color:var(--no);margin-top:10px}
+  @media (max-width:800px){
+    .kpis{grid-template-columns:1fr 1fr}
+    .check{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">ROCHESTER <span>OPS</span></div>
+      <div class="sub">Facturas · datos reales del backend · prueba Concept</div>
+    </div>
+    <div class="row" id="sessionBar" hidden>
+      <button class="btn ghost" id="btnRefresh">Actualizar</button>
+      <button class="btn ghost" id="btnSalir">Salir</button>
+    </div>
+  </header>
+
+  <section class="card login" id="login">
+    <h1>Facturas</h1>
+    <p class="lead">Esta vista lee <span class="mono">GET /panel/mensajes</span>. El token queda solo en esta sesión del navegador.</p>
+    <label for="apiUrl">URL del backend</label>
+    <input id="apiUrl" autocomplete="off" />
+    <label for="token">Token de lectura (PANEL_LECTURA_TOKEN)</label>
+    <input id="token" type="password" autocomplete="off" />
+    <div class="row">
+      <button class="btn" id="btnEntrar">Ver datos reales</button>
+    </div>
+    <div class="err" id="loginErr" hidden></div>
+  </section>
+
+  <section id="panel" hidden>
+    <h1>Facturas</h1>
+    <p class="lead">Cada fila es un mail real. El resultado se decide por factura: Gate 0, extracción con IA y controles determinísticos (incluye <span class="mono">empresa_por_cuit</span>, padrón por CUIT emisor y cuentas autorizantes).</p>
+    <div id="modoBanner"></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="filters" id="filters">
+      <button class="fbtn active" data-f="all">Todos</button>
+      <button class="fbtn" data-f="aceptado">Aceptados</button>
+      <button class="fbtn" data-f="dry">Rebote no enviado</button>
+      <button class="fbtn" data-f="en_espera">En espera</button>
+      <button class="fbtn" data-f="rechazada">Rechazadas</button>
+      <button class="fbtn" data-f="ignorado">Ignorados</button>
+    </div>
+    <div class="card" style="overflow:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Recibido</th>
+            <th>Remitente / asunto</th>
+            <th>Gate 0</th>
+            <th>Facturas</th>
+            <th>Respuesta</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty" id="empty" hidden>No hay mails con este filtro.</div>
+    </div>
+  </section>
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-card">
+    <div class="modal-h">
+      <h3 id="mTitle">Detalle</h3>
+      <button class="x" id="mClose">✕</button>
+    </div>
+    <div class="modal-b" id="mBody"></div>
+  </div>
+</div>
+
+<script>
+const API_DEFAULT = "https://facturas-poller-production.up.railway.app";
+const state = { data: null, filtro: "all", timer: null };
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
+
+const CLAVE_TOKEN = "rochester.panel.token";
+const CLAVE_API = "rochester.panel.api";
+const CLAVE_ORIGEN = "rochester.panel.origin";
+
+function normalizarApi(url) {
+  return String(url || "").trim().replace(/\/$/, "");
+}
+
+function origenDe(url) {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
+/** La URL de la API sale solo del default o de lo que el usuario guardó a mano. Nunca de ?api=. */
+function apiBase() {
+  return normalizarApi(sessionStorage.getItem(CLAVE_API) || API_DEFAULT);
+}
+
+function limpiarSesion() {
+  sessionStorage.removeItem(CLAVE_TOKEN);
+  sessionStorage.removeItem(CLAVE_API);
+  sessionStorage.removeItem(CLAVE_ORIGEN);
+}
+
+function tokenDeSesion(api) {
+  const token = sessionStorage.getItem(CLAVE_TOKEN);
+  const origenGuardado = sessionStorage.getItem(CLAVE_ORIGEN);
+  const origenActual = origenDe(api);
+  if (!token) return null;
+  if (!origenActual || origenGuardado !== origenActual) {
+    limpiarSesion();
+    return null;
+  }
+  return token;
+}
+
+function pillEstadoMensaje(m) {
+  if (m.motivo === "dry_run") return `<span class="pill wait">Rebote no enviado</span>`;
+  if (m.estado === "aceptado") return `<span class="pill ok">Aceptado</span>`;
+  if (m.estado === "rebotado") return `<span class="pill no">Rebotado</span>`;
+  if (m.estado === "ignorado") return `<span class="pill info">Ignorado</span>`;
+  if (m.estado === "error") return `<span class="pill no">Error</span>`;
+  return `<span class="pill wait">${esc(m.estado)}</span>`;
+}
+
+function pillFactura(estado) {
+  if (estado === "autorizada") return `<span class="pill ok">Autorizada</span>`;
+  if (estado === "en_espera") return `<span class="pill wait">En espera</span>`;
+  if (estado === "rechazada") return `<span class="pill no">Rechazada</span>`;
+  return `<span class="pill info">${esc(estado || "—")}</span>`;
+}
+
+function resumenFacturas(m) {
+  if (!m.facturas || !m.facturas.length) {
+    if (m.estado === "aceptado") return `<span class="muted">${esc(m.extraccionResultado || "sin facturas")}</span>`;
+    return `<span class="muted">no se leyó</span>`;
+  }
+  return m.facturas.map((f) => `${pillFactura(f.estado)} <span class="mono">${esc(f.tipo || "s/tipo")} ${esc(f.total || "")}</span>`).join("<br>");
+}
+
+function resumenRespuesta(m) {
+  const r = m.respuesta || {};
+  if (r.corresponde && !r.enviada) return `<span class="pill wait">Se enviaría · no enviada</span>`;
+  if (r.corresponde && r.enviada) return `<span class="pill no">Enviada</span>`;
+  return `<span class="muted">No corresponde</span>`;
+}
+
+function pasaFiltro(m) {
+  if (state.filtro === "all") return true;
+  if (state.filtro === "dry") return m.motivo === "dry_run";
+  if (state.filtro === "en_espera" || state.filtro === "rechazada") {
+    return (m.facturas || []).some((f) => f.estado === state.filtro);
+  }
+  return m.estado === state.filtro;
+}
+
+function renderKpis(data) {
+  const c = data.conteos || {};
+  const facturas = (data.mensajes || []).flatMap((m) => m.facturas || []);
+  $("kpis").innerHTML = [
+    ["Mails", data.total ?? (data.mensajes || []).length],
+    ["Aceptados", c.aceptado || 0],
+    ["Rebote no enviado", c.ignorado_dry_run || 0],
+    ["Facturas en espera / rechazadas", `${facturas.filter((f) => f.estado === "en_espera").length} / ${facturas.filter((f) => f.estado === "rechazada").length}`],
+  ].map(([lbl, num]) => `<div class="kpi"><div class="lbl">${lbl}</div><div class="num">${esc(num)}</div></div>`).join("");
+}
+
+function renderBanner(data) {
+  const modo = data.modo || {};
+  if (modo.bounceDryRun) {
+    $("modoBanner").innerHTML = `<div class="banner dry"><b>Modo prueba.</b> <span class="mono">BOUNCE_DRY_RUN=true</span>: el sistema decide y muestra la respuesta, pero <b>no envía ningún mail</b> a clientes ni proveedores.</div>`;
+  } else {
+    $("modoBanner").innerHTML = `<div class="banner live"><b>Envío real activo.</b> Los rebotes se mandan de verdad. Esta prueba pidió dry-run.</div>`;
+  }
+  if (modo.extraccion === false) {
+    $("modoBanner").innerHTML += `<div class="banner off">La extracción con IA está apagada (<span class="mono">EXTRACCION_ENABLED</span>).</div>`;
+  }
+}
+
+function renderTabla() {
+  const rows = (state.data.mensajes || []).filter(pasaFiltro);
+  $("empty").hidden = rows.length > 0;
+  $("tbody").innerHTML = rows.map((m, i) => `
+    <tr class="click" data-i="${i}">
+      <td class="mono">${esc((m.recibidoEn || "").replace("T", " ").slice(0, 19))}</td>
+      <td><b>${esc(m.remitente || "sin remitente")}</b><div class="muted">${esc(m.asunto || "(sin asunto)")}</div></td>
+      <td>${pillEstadoMensaje(m)}<div class="muted">${esc(m.causal || m.motivo || "")}</div></td>
+      <td>${resumenFacturas(m)}</td>
+      <td>${resumenRespuesta(m)}</td>
+    </tr>`).join("");
+  [...$("tbody").querySelectorAll("tr")].forEach((tr) => {
+    tr.onclick = () => abrir(rows[Number(tr.dataset.i)]);
+  });
+}
+
+function checkClass(r) {
+  if (r === "ok") return "ok";
+  if (r === "warn") return "wait";
+  if (r === "fail") return "no";
+  return "info";
+}
+
+function bloqueRespuesta(m) {
+  const r = m.respuesta || {};
+  if (!r.corresponde) {
+    return `<div class="block"><h4>Respuesta que se enviaría (modo prueba / no enviada)</h4>
+      <div class="preview"><b>No corresponde responder.</b><div class="muted">${esc(r.motivo || "")}</div></div></div>`;
+  }
+  const titulo = r.enviada
+    ? "Respuesta enviada"
+    : "Respuesta que se enviaría (modo prueba / no enviada)";
+  return `<div class="block"><h4>${titulo}</h4>
+    <div class="preview">
+      <div class="meta">
+        <div><b>Estado:</b> ${r.enviada ? "enviada" : "NO enviada"} ${r.dryRun ? "· dry-run" : ""}</div>
+        <div><b>Destinatario:</b> <span class="mono">${esc(r.destinatario || "—")}</span></div>
+        <div><b>Asunto:</b> ${esc(r.asunto || "—")}</div>
+        <div class="muted">${esc(r.motivo || "")}</div>
+      </div>
+      <pre>${esc(r.cuerpo || "(sin cuerpo persistido)")}</pre>
+    </div></div>`;
+}
+
+function bloqueFactura(f) {
+  const controles = (f.controles || []).map((c) => `
+    <div class="check">
+      <span class="pill ${checkClass(c.resultado)}">${esc(c.resultado)}</span>
+      <div><b>${esc(c.nombre)}</b><div class="muted">${esc(c.detalle || "")}</div></div>
+    </div>`).join("") || `<div class="muted">Sin checklist persistido.</div>`;
+  const raw = f.rawJson ? JSON.stringify(f.rawJson, null, 2) : "La IA no dejó JSON para esta factura.";
+  return `<div class="block">
+    <h4>Factura · ${esc(f.tipo || "comprobante")}</h4>
+    <div>${pillFactura(f.estado)} <span class="muted">${esc(f.causal || "")}</span></div>
+    <p class="muted">${esc(f.proveedorNombre || "proveedor sin match")} · ${esc(f.empresaNombre || "empresa sin resolver")} · PV ${esc(f.puntoVenta ?? "—")} · Nº ${esc(f.numero ?? "—")} · total ${esc(f.total || "—")} ${esc(f.moneda || "")}</p>
+    <div class="checks">${controles}</div>
+    <h4 style="margin-top:12px">Datos extraídos por IA</h4>
+    <pre>${esc(raw)}</pre>
+  </div>`;
+}
+
+function abrir(m) {
+  $("mTitle").textContent = m.asunto || "Mail";
+  const gate = `<div class="block"><h4>Gate 0</h4>
+    <div>${pillEstadoMensaje(m)}</div>
+    <p class="muted">Remitente ${esc(m.remitente || "—")} · causal ${esc(m.causal || "—")} · motivo ${esc(m.motivo || "—")} · extracción ${esc(m.extraccionResultado || "no corrió")}</p>
+  </div>`;
+  const facturas = (m.facturas || []).map(bloqueFactura).join("") || `<div class="block"><h4>Facturas</h4><div class="muted">Este mail no tiene facturas persistidas.</div></div>`;
+  $("mBody").innerHTML = gate + facturas + bloqueRespuesta(m);
+  $("modal").classList.add("show");
+}
+
+async function cargar() {
+  const api = apiBase();
+  const token = tokenDeSesion(api);
+  if (!token) return;
+  $("loginErr").hidden = true;
+  const res = await fetch(api + "/panel/mensajes?limite=200", {
+    headers: { Authorization: "Bearer " + token },
+  });
+  if (res.status === 401) throw new Error("Token inválido o panel apagado.");
+  if (!res.ok) throw new Error("No se pudo leer el panel (" + res.status + ").");
+  state.data = await res.json();
+  $("login").hidden = true;
+  $("panel").hidden = false;
+  $("sessionBar").hidden = false;
+  renderBanner(state.data);
+  renderKpis(state.data);
+  renderTabla();
+}
+
+function entrar() {
+  const token = $("token").value.trim();
+  const api = normalizarApi($("apiUrl").value.trim() || API_DEFAULT);
+  const origen = origenDe(api);
+  if (!origen) {
+    $("loginErr").hidden = false;
+    $("loginErr").textContent = "La URL del backend no es válida.";
+    return;
+  }
+  if (token.length < 24) {
+    $("loginErr").hidden = false;
+    $("loginErr").textContent = "El token tiene que tener al menos 24 caracteres.";
+    return;
+  }
+  const origenPrevio = sessionStorage.getItem(CLAVE_ORIGEN);
+  if (origenPrevio && origenPrevio !== origen) limpiarSesion();
+  sessionStorage.setItem(CLAVE_TOKEN, token);
+  sessionStorage.setItem(CLAVE_API, api);
+  sessionStorage.setItem(CLAVE_ORIGEN, origen);
+  cargar().catch((e) => {
+    $("loginErr").hidden = false;
+    $("loginErr").textContent = e.message;
+    sessionStorage.removeItem(CLAVE_TOKEN);
+  });
+}
+
+$("apiUrl").value = apiBase();
+$("btnEntrar").onclick = entrar;
+$("btnRefresh").onclick = () => cargar().catch((e) => alert(e.message));
+$("btnSalir").onclick = () => {
+  limpiarSesion();
+  location.reload();
+};
+$("mClose").onclick = () => $("modal").classList.remove("show");
+$("modal").onclick = (e) => { if (e.target.id === "modal") $("modal").classList.remove("show"); };
+$("filters").onclick = (e) => {
+  const b = e.target.closest(".fbtn");
+  if (!b) return;
+  state.filtro = b.dataset.f;
+  [...$("filters").children].forEach((x) => x.classList.toggle("active", x === b));
+  renderTabla();
+};
+
+if (tokenDeSesion(apiBase())) {
+  cargar().catch(() => {});
+  state.timer = setInterval(() => cargar().catch(() => {}), 15000);
+}
+</script>
+</body>
+</html>

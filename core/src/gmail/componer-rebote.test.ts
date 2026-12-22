@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DestinatarioNoRespondibleError, componerRebote } from "./componer-rebote.js";
+import { DestinatarioNoRespondibleError, componerRebote, decodificarVistaPrevia, vistaPreviaRebote } from "./componer-rebote.js";
 
 type Parseado = { headers: { name: string; value: string }[]; bodyRaw: string; body: string; rawMsg: string };
 
@@ -451,5 +451,20 @@ describe("DestinatarioNoRespondibleError (skip, no retry)", () => {
     }
     expect(e).toBeInstanceOf(Error);
     expect(e).not.toBeInstanceOf(DestinatarioNoRespondibleError);
+  });
+});
+
+describe("vista previa del rebote", () => {
+  it("devuelve destinatario, asunto y cuerpo legibles, iguales a lo que se enviaría", () => {
+    const vista = vistaPreviaRebote({ causal: base.causal, from: base.from, asunto: base.asunto });
+    const decoded = decodificarVistaPrevia(componerRebote(base).raw);
+    expect(vista.destinatario).toBe("juan@proveedor.com");
+    expect(vista.asunto).toBe("Re: Factura 0001-00001234");
+    expect(vista.cuerpo).toContain("La factura NO fue procesada ni cargada.");
+    expect(decoded).toEqual(vista);
+  });
+
+  it("no arma vista previa para remitente no verificado", () => {
+    expect(() => vistaPreviaRebote({ causal: "remitente_no_verificado", from: base.from, asunto: base.asunto })).toThrow(/backscatter/);
   });
 });

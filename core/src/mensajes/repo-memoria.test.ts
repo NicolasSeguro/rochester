@@ -41,4 +41,19 @@ describe("crearMensajesRepoMemoria (extras de test)", () => {
     await repo.marcar("t", id, { extraccionResultado: null, extraccionResumen: null });
     expect(repo.fila("m1")).toMatchObject({ extraccionResultado: null, extraccionResumen: null });
   });
+
+  it("marcar guarda la vista previa de respuesta: undefined no toca, null limpia", async () => {
+    const repo = crearMensajesRepoMemoria({ tenants: { r: "t" } });
+    const { id } = await repo.registrarSiNuevo({ tenantId: "t", gmailMessageId: "m1", threadId: "th", remitente: "eve@otro.com", asunto: "Factura 1" });
+    const preview = {
+      tipo: "rebote" as const, destinatario: "eve@otro.com", asunto: "Re: Factura 1",
+      cuerpo: "Hola", causal: "remitente_no_autorizado", dryRun: true, enviado: false,
+    };
+    await repo.marcar("t", id, { estado: "ignorado", motivoIgnorado: "dry_run", respuestaPreview: preview });
+    expect(repo.fila("m1")?.respuestaPreview).toEqual(preview);
+    await repo.marcar("t", id, { error: "x" });
+    expect(repo.fila("m1")?.respuestaPreview).toEqual(preview);
+    await repo.marcar("t", id, { respuestaPreview: null });
+    expect(repo.fila("m1")?.respuestaPreview).toBeNull();
+  });
 });

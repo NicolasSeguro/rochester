@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/facturas", "destination": "/facturas.html" }
+  ]
+}

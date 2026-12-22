@@ -29,6 +29,18 @@ export type CambiosMensaje = {
   extraccionResultado?: string | null;
   /** Solo contadores (jsonb). `null` limpia, `undefined` no toca. */
   extraccionResumen?: Record<string, unknown> | null;
+  /** Vista previa de la respuesta que se enviaría o se envió. `null` limpia, `undefined` no toca. */
+  respuestaPreview?: RespuestaPreview | null;
+};
+
+export type RespuestaPreview = {
+  tipo: "rebote";
+  destinatario: string;
+  asunto: string;
+  cuerpo: string;
+  causal: string;
+  dryRun: boolean;
+  enviado: boolean;
 };
 
 export interface MensajesRepo {

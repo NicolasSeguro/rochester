@@ -252,7 +252,7 @@
     <nav id="nav">
       <div class="nav-group">Operación</div>
       <button class="nav-item active" data-view="resumen"><span class="ic">◧</span>Resumen</button>
-      <button class="nav-item" data-view="facturas"><span class="ic">🧾</span>Facturas<span class="badge" id="badgeFact">2</span></button>
+      <button class="nav-item" data-view="facturas" onclick="location.href='/facturas'"><span class="ic">🧾</span>Facturas</button>
       <button class="nav-item" data-view="proveedores"><span class="ic">🏷️</span>Proveedores</button>
       <button class="nav-item" data-view="empresas"><span class="ic">🏨</span>Empresas</button>
       <div class="nav-group">Inteligencia</div>
@@ -299,7 +299,7 @@
 
       <div class="grid2">
         <div class="card">
-          <div class="card-h"><h3>Alertas activas</h3><button class="link" data-view="facturas">ver facturas →</button></div>
+          <div class="card-h"><h3>Alertas activas</h3><button class="link" onclick="location.href='/facturas'">ver facturas →</button></div>
           <div id="alertList"></div>
         </div>
         <div class="card">
@@ -314,20 +314,8 @@
     <!-- FACTURAS -->
     <section class="section" id="facturas">
       <h1>Facturas</h1>
-      <p class="lead">Todo lo que entró por los canales oficiales, con su resultado. La IA extrae; las reglas validan y deciden.</p>
-      <div class="filters" id="factFilters">
-        <button class="fbtn active" data-f="all">Todas</button>
-        <button class="fbtn" data-f="ok">Autorizadas</button>
-        <button class="fbtn" data-f="wait">En espera</button>
-        <button class="fbtn" data-f="no">Rechazadas</button>
-      </div>
-      <div class="tablewrap">
-        <table>
-          <thead><tr><th>Proveedor</th><th>Empresa</th><th>Monto</th><th>Canal</th><th>Fecha</th><th>Resultado</th></tr></thead>
-          <tbody id="factBody"></tbody>
-        </table>
-      </div>
-      <div class="hint"><span>👆</span> Tocá una fila para abrir el <b>comprobante original</b>, ver lo que leyó la IA y el checklist de controles.</div>
+      <p class="lead">El listado operativo con datos reales está en <a href="/facturas">/facturas</a>: estado, controles, extracción con IA y la respuesta que se enviaría en modo prueba.</p>
+      <div class="callout"><span class="em">🧾</span><div>Esta vitrina ya no muestra facturas de muestra. Abrí <a href="/facturas"><b>/facturas</b></a> para ver lo que procesó el backend.</div></div>
     </section>
 
     <!-- PROVEEDORES -->
@@ -511,23 +499,7 @@ function verdict(f){
 
 // --- render ---
 function renderFact(){
-  const rows = F.filter(f => (state.emp==="all"||f.emp===state.emp) && (state.resFilter==="all"||f.res===state.resFilter));
-  const body = document.getElementById("factBody");
-  if(!rows.length){
-    body.innerHTML = `<tr><td colspan="6" class="emptytab">No hay facturas con este filtro para ${state.emp==="all"?"el grupo":EMP[state.emp].nombre}.</td></tr>`;
-  } else {
-    body.innerHTML = rows.map(f=>`
-      <tr onclick="openCbte(${f.id})">
-        <td>${f.prov}</td>
-        <td>${EMP[f.emp].nombre}</td>
-        <td class="num-cell">${money(f.monto)}</td>
-        <td class="chn">${CANAL[f.canal]}</td>
-        <td class="num-cell">${f.fecha}</td>
-        <td><span class="pill ${RES[f.res].pill}">${RES[f.res].label}</span></td>
-      </tr>`).join("");
-  }
-  const pend = F.filter(f => (state.emp==="all"||f.emp===state.emp) && f.res!=="ok").length;
-  document.getElementById("badgeFact").textContent = pend;
+  // El listado real vive en /facturas. Esta vitrina ya no pinta facturas de muestra.
 }
 
 function renderKPIs(){
@@ -697,6 +669,7 @@ const CRUMB={resumen:"Operación · Resumen",facturas:"Operación · Facturas",p
 document.querySelectorAll("[data-view]").forEach(b=>{
   b.addEventListener("click",()=>{
     const v=b.dataset.view;
+    if(v==="facturas"){ location.href="/facturas"; return; }
     document.querySelectorAll(".nav-item").forEach(n=>n.classList.toggle("active",n.dataset.view===v));
     document.querySelectorAll(".section").forEach(s=>s.classList.toggle("show",s.id===v));
     document.getElementById("crumb").textContent=CRUMB[v];
@@ -731,7 +704,6 @@ document.querySelectorAll("#factFilters .fbtn").forEach(b=>{
   b.addEventListener("click",()=>{
     state.resFilter = b.dataset.f;
     document.querySelectorAll("#factFilters .fbtn").forEach(x=>x.classList.toggle("active",x===b));
-    renderFact();
   });
 });
 

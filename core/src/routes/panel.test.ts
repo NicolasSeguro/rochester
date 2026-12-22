@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
-import { LIMITE_MAX, iso, montarPanel, type LecturaPanel } from "./panel.js";
+import { LIMITE_MAX, armarRespuestaPanel, iso, montarPanel, type LecturaPanel } from "./panel.js";
 
 const TOKEN = "token-de-prueba-panel-0123456789";
 const MODO = { bounceDryRun: true, extraccion: false, polling: true };
@@ -15,7 +15,14 @@ function lecturaFalsa(llamadas: number[]) {
       mensajes: [{
         recibidoEn: "2026-12-15T15:19:00.000Z", remitente: "x@ejemplo.com", asunto: "A".repeat(300),
         estado: "ignorado", causal: "remitente_no_autorizado", motivo: "dry_run", seHabriaRebotado: true,
-        reboteEnviadoEn: null, extraccionResultado: null, facturas: [],
+        reboteEnviadoEn: null, extraccionResultado: null,
+        respuesta: {
+          corresponde: true, enviada: false, dryRun: true, tipo: "rebote",
+          destinatario: "x@ejemplo.com", asunto: "Re: A", cuerpo: "Hola,\n\nLa factura NO fue procesada ni cargada.",
+          causal: "remitente_no_autorizado",
+          motivo: "Respuesta que se enviaría (modo prueba / no enviada).",
+        },
+        facturas: [],
       }],
     };
   };
@@ -54,6 +61,9 @@ describe("panel de lectura", () => {
     expect(body.modo.bounceDryRun).toBe(true);
     expect(body.mensajes[0].asunto.length).toBeLessThanOrEqual(120);
     expect(body.mensajes[0].seHabriaRebotado).toBe(true);
+    expect(body.mensajes[0].respuesta.dryRun).toBe(true);
+    expect(body.mensajes[0].respuesta.enviada).toBe(false);
+    expect(body.mensajes[0].respuesta.cuerpo).toContain("NO fue procesada");
     expect(llamadas).toEqual([LIMITE_MAX]);
     await app.close();
   });
@@ -68,6 +78,48 @@ describe("panel de lectura", () => {
     expect(res.statusCode).toBe(503);
     expect(res.body).not.toContain("secreto");
     await app.close();
+  });
+});
+
+describe("armarRespuestaPanel", () => {
+  it("usa la vista previa persistida y marca dry-run / no enviada", () => {
+    const r = armarRespuestaPanel({
+      estado: "ignorado", causal: "remitente_no_autorizado", motivo: "dry_run",
+      remitente: "eve@otro.com", asunto: "Factura 1", reboteEnviadoEn: null, bounceDryRun: true,
+      preview: {
+        tipo: "rebote", destinatario: "eve@otro.com", asunto: "Re: Factura 1",
+        cuerpo: "Hola,\n\nLa factura NO fue procesada ni cargada.",
+        causal: "remitente_no_autorizado", dryRun: true, enviado: false,
+      },
+    });
+    expect(r).toMatchObject({
+      corresponde: true, enviada: false, dryRun: true, destinatario: "eve@otro.com",
+    });
+    expect(r.motivo).toMatch(/no enviada/);
+    expect(r.cuerpo).toContain("NO fue procesada");
+  });
+
+  it("reconstruye el rebote de filas viejas en dry-run aunque no haya preview persistida", () => {
+    const r = armarRespuestaPanel({
+      estado: "ignorado", causal: "remitente_inactivo", motivo: "dry_run",
+      remitente: "inactivo@prov.com", asunto: "Factura vieja", reboteEnviadoEn: null,
+      preview: null, bounceDryRun: true,
+    });
+    expect(r.corresponde).toBe(true);
+    expect(r.enviada).toBe(false);
+    expect(r.destinatario).toBe("inactivo@prov.com");
+    expect(r.asunto).toBe("Re: Factura vieja");
+    expect(r.cuerpo).toContain("no está vigente");
+  });
+
+  it("si el mail fue aceptado indica que no corresponde responder", () => {
+    const r = armarRespuestaPanel({
+      estado: "aceptado", causal: null, motivo: null, remitente: "ana@prov.com",
+      asunto: "Factura", reboteEnviadoEn: null, preview: null, bounceDryRun: true,
+    });
+    expect(r.corresponde).toBe(false);
+    expect(r.cuerpo).toBeNull();
+    expect(r.motivo).toMatch(/no responde/);
   });
 });
 

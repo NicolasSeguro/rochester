@@ -87,6 +87,24 @@ describe("mensajes_entrantes: resultado de extracción (schema.ts + migración)"
   });
 });
 
+describe("mensajes_entrantes: vista previa de respuesta (schema.ts + migración)", () => {
+  it("tiene respuesta_preview (jsonb) nullable", () => {
+    const cols = getTableConfig(mensajesEntrantes).columns;
+    const c = cols.find((x) => x.name === "respuesta_preview");
+    expect(c?.getSQLType()).toBe("jsonb");
+    expect(c!.notNull).toBe(false);
+  });
+
+  it("la migración agrega la columna y está en el journal", () => {
+    const { f, c } = migracion("respuesta_preview");
+    expect(compact(c)).toContain("ALTER TABLE mensajes_entrantes ADD COLUMN respuesta_preview jsonb");
+    const journal = JSON.parse(readFileSync(join(dir, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
+    expect(journal.entries.map((e) => e.tag)).toContain(f.replace(/\.sql$/, ""));
+    expect(f).toMatch(/^0006_/);
+    expect(readdirSync(join(dir, "meta"))).toContain("0006_snapshot.json");
+  });
+});
+
 describe("migración de facturas", () => {
   const { f, c } = migracion("facturas_tenant_clave_dedup_uq");
   const sql = compact(c);
