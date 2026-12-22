@@ -299,7 +299,7 @@
 
       <div class="grid2">
         <div class="card">
-          <div class="card-h"><h3>Alertas activas</h3><button class="link" data-view="facturas">ver facturas →</button></div>
+          <div class="card-h"><h3>Alertas activas</h3><button class="link" onclick="location.href='/facturas'">ver facturas →</button></div>
           <div id="alertList"></div>
         </div>
         <div class="card">
@@ -669,6 +669,7 @@ const CRUMB={resumen:"Operación · Resumen",facturas:"Operación · Facturas",p
 document.querySelectorAll("[data-view]").forEach(b=>{
   b.addEventListener("click",()=>{
     const v=b.dataset.view;
+    if(v==="facturas"){ location.href="/facturas"; return; }
     document.querySelectorAll(".nav-item").forEach(n=>n.classList.toggle("active",n.dataset.view===v));
     document.querySelectorAll(".section").forEach(s=>s.classList.toggle("show",s.id===v));
     document.getElementById("crumb").textContent=CRUMB[v];

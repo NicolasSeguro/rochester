@@ -157,9 +157,43 @@ const state = { data: null, filtro: "all", timer: null };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
 
+const CLAVE_TOKEN = "rochester.panel.token";
+const CLAVE_API = "rochester.panel.api";
+const CLAVE_ORIGEN = "rochester.panel.origin";
+
+function normalizarApi(url) {
+  return String(url || "").trim().replace(/\/$/, "");
+}
+
+function origenDe(url) {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
+/** La URL de la API sale solo del default o de lo que el usuario guardó a mano. Nunca de ?api=. */
 function apiBase() {
-  const q = new URLSearchParams(location.search).get("api");
-  return (q || sessionStorage.getItem("rochester.panel.api") || API_DEFAULT).replace(/\/$/, "");
+  return normalizarApi(sessionStorage.getItem(CLAVE_API) || API_DEFAULT);
+}
+
+function limpiarSesion() {
+  sessionStorage.removeItem(CLAVE_TOKEN);
+  sessionStorage.removeItem(CLAVE_API);
+  sessionStorage.removeItem(CLAVE_ORIGEN);
+}
+
+function tokenDeSesion(api) {
+  const token = sessionStorage.getItem(CLAVE_TOKEN);
+  const origenGuardado = sessionStorage.getItem(CLAVE_ORIGEN);
+  const origenActual = origenDe(api);
+  if (!token) return null;
+  if (!origenActual || origenGuardado !== origenActual) {
+    limpiarSesion();
+    return null;
+  }
+  return token;
 }
 
 function pillEstadoMensaje(m) {
@@ -298,10 +332,11 @@ function abrir(m) {
 }
 
 async function cargar() {
-  const token = sessionStorage.getItem("rochester.panel.token");
+  const api = apiBase();
+  const token = tokenDeSesion(api);
   if (!token) return;
   $("loginErr").hidden = true;
-  const res = await fetch(apiBase() + "/panel/mensajes?limite=200", {
+  const res = await fetch(api + "/panel/mensajes?limite=200", {
     headers: { Authorization: "Bearer " + token },
   });
   if (res.status === 401) throw new Error("Token inválido o panel apagado.");
@@ -317,18 +352,27 @@ async function cargar() {
 
 function entrar() {
   const token = $("token").value.trim();
-  const api = $("apiUrl").value.trim() || API_DEFAULT;
+  const api = normalizarApi($("apiUrl").value.trim() || API_DEFAULT);
+  const origen = origenDe(api);
+  if (!origen) {
+    $("loginErr").hidden = false;
+    $("loginErr").textContent = "La URL del backend no es válida.";
+    return;
+  }
   if (token.length < 24) {
     $("loginErr").hidden = false;
     $("loginErr").textContent = "El token tiene que tener al menos 24 caracteres.";
     return;
   }
-  sessionStorage.setItem("rochester.panel.token", token);
-  sessionStorage.setItem("rochester.panel.api", api);
+  const origenPrevio = sessionStorage.getItem(CLAVE_ORIGEN);
+  if (origenPrevio && origenPrevio !== origen) limpiarSesion();
+  sessionStorage.setItem(CLAVE_TOKEN, token);
+  sessionStorage.setItem(CLAVE_API, api);
+  sessionStorage.setItem(CLAVE_ORIGEN, origen);
   cargar().catch((e) => {
     $("loginErr").hidden = false;
     $("loginErr").textContent = e.message;
-    sessionStorage.removeItem("rochester.panel.token");
+    sessionStorage.removeItem(CLAVE_TOKEN);
   });
 }
 
@@ -336,7 +380,7 @@ $("apiUrl").value = apiBase();
 $("btnEntrar").onclick = entrar;
 $("btnRefresh").onclick = () => cargar().catch((e) => alert(e.message));
 $("btnSalir").onclick = () => {
-  sessionStorage.removeItem("rochester.panel.token");
+  limpiarSesion();
   location.reload();
 };
 $("mClose").onclick = () => $("modal").classList.remove("show");
@@ -349,7 +393,7 @@ $("filters").onclick = (e) => {
   renderTabla();
 };
 
-if (sessionStorage.getItem("rochester.panel.token")) {
+if (tokenDeSesion(apiBase())) {
   cargar().catch(() => {});
   state.timer = setInterval(() => cargar().catch(() => {}), 15000);
 }
