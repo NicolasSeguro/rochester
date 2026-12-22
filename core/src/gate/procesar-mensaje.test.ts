@@ -223,8 +223,25 @@ describe("procesarMensaje: dry-run", () => {
       causal: "remitente_no_autorizado",
       reboteEnviadoEn: null,
     });
+    expect(e.repo.fila("m1")?.respuestaPreview).toMatchObject({
+      tipo: "rebote",
+      destinatario: "eve@otro.com",
+      asunto: "Re: Factura 1",
+      causal: "remitente_no_autorizado",
+      dryRun: true,
+      enviado: false,
+    });
+    expect(e.repo.fila("m1")?.respuestaPreview?.cuerpo).toContain("NO fue procesada");
     expect(e.enviados).toHaveLength(0);
     expect(e.logs.some((l) => l.nivel === "info" && l.obj.dryRun === true)).toBe(true);
+  });
+
+  it("dry-run NUNCA llama a enviar, aunque persista la vista previa", async () => {
+    const e = montar({ dryRun: true });
+    await correr(e, msg("m1", "eve@otro.com"));
+    expect(e.enviados).toHaveLength(0);
+    expect(e.eventos).not.toContain("enviar");
+    expect(e.repo.fila("m1")?.respuestaPreview?.enviado).toBe(false);
   });
 
   it("dry-run no consume el cooldown (no hay rebote enviado)", async () => {

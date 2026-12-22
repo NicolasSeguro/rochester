@@ -1,7 +1,7 @@
 import { esFalloPreRed, esRechazoExplicitoHttp, sanitizarError, sinSenales } from "../errores.js";
-import { DestinatarioNoRespondibleError, componerRebote } from "../gmail/componer-rebote.js";
+import { DestinatarioNoRespondibleError, componerRebote, decodificarVistaPrevia } from "../gmail/componer-rebote.js";
 import type { MensajeGmail, RespuestaSaliente } from "../gmail/port.js";
-import { esTerminal, type MensajesRepo } from "../mensajes/repo.js";
+import { esTerminal, type MensajesRepo, type RespuestaPreview } from "../mensajes/repo.js";
 import { resultadosConfiables } from "./auth-results.js";
 import { evaluarRemitente, extraerEmail, type Causal, type EntradaMaestro } from "./evaluar-remitente.js";
 import { getHeader } from "./headers.js";
@@ -136,13 +136,35 @@ export async function procesarMensaje(msg: MensajeGmail, deps: DepsProcesar): Pr
     throw e;
   }
 
+  const vista = decodificarVistaPrevia(aviso.raw);
+  const preview = (dryRun: boolean, enviado: boolean): RespuestaPreview => ({
+    tipo: "rebote",
+    destinatario: vista.destinatario,
+    asunto: vista.asunto,
+    cuerpo: vista.cuerpo,
+    causal,
+    dryRun,
+    enviado,
+  });
+
   if (deps.dryRun) {
     log.info({ gmailMessageId: msg.id, dominio, accion: "rebotar", causal, dryRun: true }, "dry-run: rebote NO enviado");
-    return ignorar({ causal, motivoIgnorado: "dry_run" });
+    await repo.marcar(deps.tenantId, fila.id, {
+      estado: "ignorado",
+      causal,
+      motivoIgnorado: "dry_run",
+      respuestaPreview: preview(true, false),
+    });
+    return { accion: "ignorado", causal, motivoIgnorado: "dry_run" };
   }
 
   // AT-MOST-ONCE: marcar primero, enviar después (ver cabecera).
-  await repo.marcar(deps.tenantId, fila.id, { estado: "rebotado", causal, reboteEnviadoEn: deps.ahora() });
+  await repo.marcar(deps.tenantId, fila.id, {
+    estado: "rebotado",
+    causal,
+    reboteEnviadoEn: deps.ahora(),
+    respuestaPreview: preview(false, true),
+  });
   try {
     await deps.enviar(aviso);
   } catch (e) {
@@ -171,7 +193,7 @@ export async function procesarMensaje(msg: MensajeGmail, deps: DepsProcesar): Pr
       return { accion: "rebotado", causal };
     }
     try {
-      await repo.marcar(deps.tenantId, fila.id, { estado: "pendiente", reboteEnviadoEn: null });
+      await repo.marcar(deps.tenantId, fila.id, { estado: "pendiente", reboteEnviadoEn: null, respuestaPreview: null });
     } catch (revertir) {
       // Queda 'rebotado' sin envío: se pierde este aviso (nunca un duplicado). Debe ser ruidoso.
       log.error(

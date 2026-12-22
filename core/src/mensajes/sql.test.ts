@@ -81,6 +81,18 @@ describe("sql de mensajes", () => {
     expect(a.params).toEqual(["aceptado", "ok", JSON.stringify(resumen), "id-1", "t1"]);
   });
 
+  it("marcar: vista previa de respuesta como JSON string con cast ::jsonb", () => {
+    const preview = {
+      tipo: "rebote" as const, destinatario: "eve@otro.com", asunto: "Re: Factura 1",
+      cuerpo: "Hola", causal: "remitente_no_autorizado", dryRun: true, enviado: false,
+    };
+    const a = compilar(sqlMarcar("t1", "id-1", { estado: "ignorado", motivoIgnorado: "dry_run", respuestaPreview: preview }));
+    expect(a.sql).toContain("respuesta_preview = $3::jsonb");
+    expect(a.params).toEqual(["ignorado", "dry_run", JSON.stringify(preview), "id-1", "t1"]);
+    const b = compilar(sqlMarcar("t1", "id-1", { respuestaPreview: null }));
+    expect(b.sql).toContain("respuesta_preview = null");
+  });
+
   it("marcar: extracción undefined no toca las columnas y null las limpia", () => {
     const a = compilar(sqlMarcar("t1", "id-1", { estado: "aceptado" }));
     expect(a.sql).not.toContain("extraccion");

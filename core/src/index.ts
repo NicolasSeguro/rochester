@@ -130,7 +130,7 @@ app.log.info(grupos.habilitado
 
 // Panel de solo lectura para el hotel (modo test). Apagado sin PANEL_LECTURA_TOKEN. Solo SELECT en transacción READ ONLY.
 const panel = await montarPanel(app, process.env, {
-  leer: crearLectorPanel(client as unknown as Parameters<typeof crearLectorPanel>[0]),
+  leer: crearLectorPanel(client as unknown as Parameters<typeof crearLectorPanel>[0], config.bounceDryRun),
   estadoPoller: poller ? () => poller!.estado() : undefined,
   modo: { bounceDryRun: config.bounceDryRun, extraccion: config.extraccion !== null, polling: config.gmail !== null },
 });

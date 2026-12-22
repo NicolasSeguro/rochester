@@ -71,6 +71,13 @@ export function sqlMarcar(tenantId: string, id: string, c: CambiosMensaje): SQL 
         : sql`extraccion_resumen = ${JSON.stringify(c.extraccionResumen)}::jsonb`,
     );
   }
+  if (c.respuestaPreview !== undefined) {
+    sets.push(
+      c.respuestaPreview === null
+        ? sql`respuesta_preview = null`
+        : sql`respuesta_preview = ${JSON.stringify(c.respuestaPreview)}::jsonb`,
+    );
+  }
   sets.push(sql`actualizado_en = ${AHORA_UTC}`);
   return sql`update mensajes_entrantes set ${sql.join(sets, sql`, `)} where id = ${id} and tenant_id = ${tenantId} returning id`;
 }

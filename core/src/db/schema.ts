@@ -129,6 +129,9 @@ export const mensajesEntrantes = pgTable(
     extraccionResultado: text("extraccion_resultado"),
     // Solo contadores (adjuntos, elegidos, comprobantes, tokens...). Nunca nombres de archivo ni datos extraídos.
     extraccionResumen: jsonb("extraccion_resumen"),
+    // Vista previa de la respuesta/rebote: destinatario, asunto, cuerpo, tipo, dryRun, enviado.
+    // En BOUNCE_DRY_RUN se guarda con enviado=false. Nunca incluye el mail original.
+    respuestaPreview: jsonb("respuesta_preview"),
     creadoEn: timestamp("creado_en").notNull().defaultNow(),
     actualizadoEn: timestamp("actualizado_en").notNull().defaultNow(),
   },
